@@ -14,6 +14,8 @@ const programs = {
   camera: ["Photo Booth", "microsoft.windows.camera:"],
   spotify: ["Spotify", "spotify:"],
   chrome: ["Google Chrome", "chrome.exe"],
+  brave: ["Brave Browser", "brave.exe"],
+  whatsapp: ["WhatsApp", "whatsapp:"],
   slack: ["Slack", "slack:"],
   textedit: ["TextEdit", "notepad.exe"],
   notepad: ["TextEdit", "notepad.exe"],
@@ -32,6 +34,10 @@ const aliases = {
   "microsoft teams": "teams",
   "visual studio code": "vscode",
   "vs code": "vscode",
+  "brave browser": "brave",
+  whatsie: "whatsapp",
+  whatsiee: "whatsapp",
+  "whatsapp desktop": "whatsapp",
   finder: "files",
   "file explorer": "files",
   "system settings": "settings",
@@ -158,20 +164,16 @@ function local(input, language, platform = process.platform) {
     if (arrow) return { action: "press", text: arrows[arrow[1]] };
   }
   const text = spoken(input);
-  // "Open up Safari", "open the calculator app" and "open my pictures folder".
-  const open =
-    /^open (?:up )?(?:(?:my|the) )?([a-z ]+?)(?: (app|folder))?$/.exec(text);
-  if (open) {
-    const name = appName(open[1]);
-    const kind = open[2];
-    if (
-      (kind !== "app" && folders.includes(name)) ||
-      (kind !== "folder" &&
-        (Object.hasOwn(programs, name) ||
-          (platform === "win32" && windowsApps.includes(name))))
-    )
-      return { action: "open", text: name };
-  }
+  const open = /^open (?:(?:my|the) )?([a-z]+(?: [a-z]+)*?)( folder)?$/.exec(
+    text,
+  );
+  const openTarget = open && !open[2] ? appName(open[1]) : open?.[1];
+  if (
+    open &&
+    (folders.includes(open[1]) ||
+      (!open[2] && Object.hasOwn(programs, openTarget)))
+  )
+    return { action: "open", text: openTarget };
   const step = shortcut(text, platform);
   if (step) return step;
   // Keep punctuation keys (press primary+.) intact and accept key aliases.

@@ -466,6 +466,11 @@ test("open accepts listed programs in any case and common aliases", () => {
   for (const [text, name] of [
     ["Chrome", "chrome"],
     [" Google Chrome.app ", "chrome"],
+    ["Brave", "brave"],
+    ["Brave Browser", "brave"],
+    ["WhatsApp", "whatsapp"],
+    ["whatsie", "whatsapp"],
+    ["whatsiee", "whatsapp"],
     ["Safari", "browser"],
     ["Web Browser", "browser"],
     ["Finder", "files"],
@@ -474,6 +479,14 @@ test("open accepts listed programs in any case and common aliases", () => {
   ]) {
     const [step] = validate([{ action: "open", text }]);
     assert.equal(step.text, name, text);
+  }
+  for (const [input, name] of [
+    ["open google chrome", "chrome"],
+    ["open brave browser", "brave"],
+    ["open whatsapp", "whatsapp"],
+    ["open whatsiee", "whatsapp"],
+  ]) {
+    assert.deepEqual(local(input), { action: "open", text: name }, input);
   }
 });
 
