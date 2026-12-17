@@ -122,11 +122,13 @@ function createAdapter(lib) {
     saved = undefined;
   }
 
-  function run(target, press, signal) {
+  function run(target, press, signal, ownWindows) {
     const reading = target === null;
     const fail = reading ? null : false;
     const previousSnapshot = saved;
     const deadline = performance.now() + (reading ? 160 : 240);
+    // Bounds of our own windows, fresh from the main process per request.
+    const blockers = Array.isArray(ownWindows) ? ownWindows : [];
     const owned = [],
       keys = new Map();
     function check() {
@@ -211,6 +213,16 @@ function createAdapter(lib) {
         );
       }
       function hitControl(el, x, y) {
+        // A point over our own window is served by our own process, which
+        // runs AppKit off the main thread in the worker and crashes; treat
+        // our windows as occluding, like any other overlay.
+        if (
+          blockers.some(
+            ({ x: bx, y: by, width, height }) =>
+              x >= bx && x < bx + width && y >= by && y < by + height,
+          )
+        )
+          return false;
         // Some AX providers hit the caption/icon inside a control. Do not
         // follow an interactive child, a different process or an overlay.
         const top = copy(hit, desktop, x, y);
@@ -353,9 +365,12 @@ function createAdapter(lib) {
     }
   }
   return {
-    snapshot: ({ signal } = {}) => run(null, false, signal),
-    matches: (target) => run(target ?? {}, false, target?.signal),
-    press: (target) => run(target ?? {}, true, target?.signal),
+    snapshot: ({ signal, ownWindows } = {}) =>
+      run(null, false, signal, ownWindows),
+    matches: (target) =>
+      run(target ?? {}, false, target?.signal, target?.ownWindows),
+    press: (target) =>
+      run(target ?? {}, true, target?.signal, target?.ownWindows),
     dispose,
   };
 }

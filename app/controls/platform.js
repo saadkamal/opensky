@@ -2,6 +2,31 @@ const { Worker } = require("node:worker_threads");
 
 function macAdapter() {
   let worker;
+  // Bounds of our own windows, in global coordinates. The AX adapter works
+  // on a worker thread; a system-wide hit test whose point lands inside one
+  // of our windows is served in-process and runs AppKit off the main thread,
+  // which crashes the worker. The adapter skips those points, so they must
+  // be collected fresh for every request: windows move.
+  function ownWindowBounds() {
+    const windows = [];
+    try {
+      const { BrowserWindow } = require("electron");
+      for (const window of BrowserWindow.getAllWindows()) {
+        if (!window.isVisible()) continue;
+        const { x, y, width, height } = window.getBounds();
+        if (
+          ![x, y, width, height].every(Number.isFinite) ||
+          width <= 0 ||
+          height <= 0
+        )
+          return null;
+        windows.push({ x, y, width, height });
+      }
+    } catch {
+      return null;
+    }
+    return windows;
+  }
   function close() {
     const old = worker;
     if (!old) return;
@@ -13,6 +38,13 @@ function macAdapter() {
   }
   function invoke(method, { signal, check, ...target }) {
     if (signal.aborted || (!worker && method !== "snapshot")) return null;
+    const ownWindows = ownWindowBounds();
+    if (!ownWindows) {
+      // A window can close mid-read. A partial list cannot rule out hitting
+      // another of our windows. Discard the old AX target until a fresh scan.
+      close();
+      return null;
+    }
     if (!worker) {
       worker = new Worker(require.resolve("./worker"), {
         env: {},
@@ -40,7 +72,11 @@ function macAdapter() {
       };
       signal.addEventListener("abort", abort, { once: true });
       current.once("message", finish).once("error", abort).once("exit", abort);
-      current.postMessage({ method, target, aborted });
+      current.postMessage({
+        method,
+        target: { ...target, ownWindows },
+        aborted,
+      });
     });
   }
   return {
