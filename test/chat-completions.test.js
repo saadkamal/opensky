@@ -73,6 +73,35 @@ function toolResponse(args, finish_reason) {
   });
 }
 
+test("GLM pixel coordinates use a 1000-square image while local checks keep the original", async () => {
+  for (const model of ["zai-org/GLM-5.3-Flash", "vision/model"]) {
+    const seen = [],
+      sent = [],
+      errors = [];
+    const client = makeClient(async (_, options) => {
+      const last = JSON.parse(options.body).messages.at(-1);
+      sent.push(last.content.at(-1).image_url.url);
+      if (sent.length === 1) return toolResponse(steps);
+      return Response.json({ choices: [{ message: { content: "ok" } }] });
+    }, errors);
+    client.model = model;
+    client.frame = async () => "wide" + seen.length;
+    client.observe = (url) => {
+      seen.push(url);
+    };
+    client.squareFrame = (url) => "square-" + url;
+    client.act = async () => "Executed";
+    client.done = () => {};
+    await client.ask("Select the sample tab");
+    assert.deepEqual(errors, []);
+    assert.deepEqual(seen, ["wide0", "wide1"]);
+    assert.deepEqual(
+      sent,
+      model === "vision/model" ? seen : ["square-wide0", "square-wide1"],
+    );
+  }
+});
+
 test("malformed tool call arguments report clean errors instead of raw TypeError or SyntaxError", async () => {
   const errors = [];
   await makeClient(async () => toolResponse("{truncated"), errors).ask(

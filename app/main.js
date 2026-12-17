@@ -316,7 +316,7 @@ const guard = new Guard({
       display: shared(),
       anchor: driver.gnome ? undefined : layout.anchor(),
       globalKeys: !driver.gnome,
-      listen: spoken && listenForAnswer,
+      listen: spoken ? listenForAnswer : undefined,
       onEnd: (why, question) => {
         answered = { why, question, effect: proposal.kind };
       },
@@ -1027,6 +1027,7 @@ function listeningTip() {
     : tr("Opensky · Listening");
 }
 function finish(message, kind = "done") {
+  openedEpoch = undefined;
   if (guard.unverified || guard.unverifiedClick) {
     kind = "notice";
     message = unsure(tr);
@@ -1198,11 +1199,15 @@ const steps = {
   "Connecting to ChatGPT…": "Connecting to ChatGPT",
 };
 function progress(text) {
-  if (text === "Listening…") return ui("listening");
+  if (text === "Listening…") {
+    // The speaker can interrupt a request while its screenshot is in flight.
+    visibility?.restore();
+    return ui("listening");
+  }
   if (Object.hasOwn(steps, text)) return status(tr(steps[text]));
   ui("answering", text);
 }
-let executing;
+let executing, openedEpoch;
 async function act(steps, localOnly = false) {
   validate(steps);
   if (!steps.every((s) => ["label", "line", "box", "wait"].includes(s.action)))
@@ -1225,6 +1230,7 @@ async function keyboardTarget(signal) {
   signal.throwIfAborted();
   let target;
   if (process.platform === "win32") target = driver.active();
+  else if (mac) target = frontApp()?.id;
   else if (driver.keyboardTarget) target = await driver.keyboardTarget(signal);
   else return null;
   signal.throwIfAborted();
@@ -1238,20 +1244,37 @@ async function execute(steps, localOnly, resolveStep) {
   const { signal } = guard;
   const bounds = compositor ? await driver.monitor() : primary().bounds;
   const mode = pointerMode(config.pointerMode);
+  let expectCalculator = false;
   let last = await cursor(),
     result = "";
-  const check = async (reviewed = false) => {
+  const sample = async () => {
     if (token !== epoch) throw Error("Cancelled");
     const current = await cursor();
-    if (reviewed) last = current;
     if (token !== epoch) throw Error("Cancelled");
-    if (
-      movedDuringAction(mode, last, current) ||
-      bar.isFocused() ||
-      driver.typing()
-    )
+    if (bar.isFocused() || driver.typing())
       throw Error("Paused · You took control");
     return current;
+  };
+  const check = async (reviewed = false) => {
+    const current = await sample();
+    if (reviewed) last = current;
+    if (movedDuringAction(mode, last, current))
+      throw Error("Paused · You took control");
+    return current;
+  };
+  // Quartz queues a move. The next cursor read can still show its exact
+  // origin. Wait only for that stale sample, never send another move.
+  const waitForMove = async (origin) => {
+    if (origin.x === last.x && origin.y === last.y) return;
+    for (let i = 0; i <= 10; i++) {
+      const point = await sample();
+      if (point.x !== origin.x || point.y !== origin.y) {
+        if (movedDuringAction(mode, last, point)) break;
+        return;
+      }
+      if (i < 10) await delay(8);
+    }
+    throw Error("Paused · You took control");
   };
   for (const [index, step] of steps.entries()) {
     let s = step;
@@ -1283,18 +1306,31 @@ async function execute(steps, localOnly, resolveStep) {
     // select a window, but approval must never transfer to another one.
     const target =
       a === "type" || a === "press" ? await keyboardTarget(signal) : null;
+    const calculator = mac && target === "com.apple.calculator";
+    // A launch can return before Calculator takes focus. Never hand the
+    // expression or its final Return to another app in the same batch.
+    if (mac) {
+      if (a === "open") expectCalculator = s.text === "calculator";
+      else if (a.includes("click")) expectCalculator = false;
+      else if (calculator) expectCalculator = true;
+      else if (target && expectCalculator)
+        throw Error(tr("Paused · The target changed. Ask again."));
+    }
     const checkKeys = async () => {
-      if (
-        target &&
-        process.platform !== "win32" &&
-        (await keyboardTarget(signal)) !== target
-      )
+      if (target && linux && (await keyboardTarget(signal)) !== target)
         throw Error(tr("Paused · The target changed. Ask again."));
       // A focus lookup can itself await a helper. Check takeover again.
       await check();
-      if (process.platform === "win32" && driver.active() !== target)
+      if (
+        (process.platform === "win32" && driver.active() !== target) ||
+        (mac && frontApp()?.id !== target)
+      )
         throw Error(tr("Paused · The target changed. Ask again."));
     };
+    // A file button can launch an app during native activation in before(),
+    // or later when dispatching the pointer click.
+    const macClick = mac && a.includes("click");
+    if (macClick) openedEpoch = token;
     const before = localOnly
       ? {}
       : await guard.before(s, check, { requireReview: !!resolveStep });
@@ -1302,7 +1338,29 @@ async function execute(steps, localOnly, resolveStep) {
     const verify = async () => {
       if (localOnly) return;
       if (token !== epoch) throw Error("Cancelled");
-      const feedback = await guard.after(s, index < steps.length - 1);
+      const more = index < steps.length - 1;
+      // Window activation, tab shortcuts and scrolling can briefly show an
+      // intermediate frame. Wait for redraw before caching the observation.
+      // Never reissue input or let another app inherit a queued step.
+      const redraw =
+        macClick || (mac && !calculator && (a === "press" || a === "scroll"));
+      const queuedInput =
+        redraw && steps.slice(index + 1).some((step) => step.action !== "wait");
+      const selected = queuedInput ? frontApp()?.id : null;
+      const checkRedraw = async () => {
+        await check();
+        if (queuedInput && (!selected || frontApp()?.id !== selected))
+          throw Error(tr("Paused · The target changed. Ask again."));
+      };
+      if (redraw) {
+        await checkRedraw();
+        for (let i = 0; i < 4; i++) {
+          await delay(55);
+          await checkRedraw();
+        }
+      }
+      const feedback = await guard.after(s, more);
+      if (redraw) await checkRedraw();
       if (feedback) result = [result, feedback].filter(Boolean).join(" ");
     };
     if (before.pressed) {
@@ -1345,14 +1403,26 @@ async function execute(steps, localOnly, resolveStep) {
       continue;
     }
     if (a === "open") {
+      if (mac) openedEpoch = token;
       await openProgram(s.text);
       if (!localOnly) await delay(220);
+      if (!localOnly && expectCalculator) {
+        // Calculator takes focus before its keypad appears. Let the window
+        // settle before capturing the baseline for the next action.
+        for (let i = 0; i <= 5; i++) {
+          if (i) await delay(100);
+          await check();
+          if (frontApp()?.id !== "com.apple.calculator")
+            throw Error(tr("Paused · The target changed. Ask again."));
+        }
+      }
       await verify();
       if (guard.unverified) break;
       continue;
     }
     if (a === "wait") {
       await delay(400);
+      await check();
       continue;
     }
     if (mac && !systemPreferences.isTrustedAccessibilityClient(false))
@@ -1369,7 +1439,7 @@ async function execute(steps, localOnly, resolveStep) {
       const start = last;
       const frames = config.slow ? 16 : 1;
       for (let i = 1; i <= frames; i++) {
-        await check();
+        const origin = await check();
         last = {
           x: Math.round(start.x + ((p.x - start.x) * i) / frames),
           y: Math.round(start.y + ((p.y - start.y) * i) / frames),
@@ -1377,6 +1447,7 @@ async function execute(steps, localOnly, resolveStep) {
         await driver.move(
           mac || compositor ? last : screen.dipToScreenPoint(last),
         );
+        if (mac) await waitForMove(origin);
         if (frames > 1) await delay(12);
       }
       if (a.includes("click")) await delay(15);
@@ -1452,16 +1523,28 @@ async function execute(steps, localOnly, resolveStep) {
         target,
       );
     else if (a === "type") {
-      for (const chunk of linux && !driver.gnome
-        ? [s.text]
-        : s.text.match(/.{1,60}/gsu)) {
+      // Calculator reads only the first character of a Unicode key event.
+      // Keep one approval for the text, but check focus before every key.
+      const chunks = calculator
+        ? s.text
+        : linux && !driver.gnome
+          ? [s.text]
+          : s.text.match(/.{1,60}/gsu);
+      for (const chunk of chunks) {
         await checkKeys();
         await driver.type(chunk, signal);
-        await delay(12);
+        await delay(calculator ? 45 : 12);
       }
+      if (calculator) await checkKeys();
     }
     if (a === "type") guard.wrote(s.text);
-    if (!localOnly) await delay(config.slow ? 250 : 55);
+    // A snapshot mid-animation makes the next key look like a stale action.
+    if (!localOnly && calculator) {
+      for (let i = 0; i < 4; i++) {
+        await delay(90);
+        await checkKeys();
+      }
+    } else if (!localOnly) await delay(config.slow ? 250 : 55);
     await verify();
     if (guard.unverified) break;
   }
@@ -1507,7 +1590,9 @@ function connect() {
   function prepare() {
     if (!reviewing() && visibility.park()) {
       presence?.setToolTip(voice ? listeningTip() : tr("Opensky · Working"));
-      settled = delay(55);
+      // A 24 fps Mac capture may still contain the prior sheet for a few
+      // frames after the bar hides. Take the proposal after it clears.
+      settled = delay(mac ? 170 : 55);
     }
   }
   return (live = new Client(key, {
@@ -1537,6 +1622,16 @@ function connect() {
     },
     observe: (frame, share = true) =>
       guard.observe(frame, share && config.shareControls === true),
+    squareFrame: (url) => {
+      const image = nativeImage.createFromDataURL(url);
+      if (image.isEmpty()) throw Error("No screen image from the desktop.");
+      const square = image.resize({
+        width: 1000,
+        height: 1000,
+        quality: "best",
+      });
+      return "data:image/jpeg;base64," + square.toJPEG(88).toString("base64");
+    },
     point: (text) => guard.point(text, config.language),
     partial: (text) => ui("partial", text),
     numbers: (text) => {
@@ -2128,9 +2223,21 @@ else
       )
         open();
     });
-    function displayChanged() {
+    function displayChanged(_event, _display, metrics) {
       if (bar.isDestroyed()) return;
-      if (busy || reviewing() || numbers.active || numberedEpoch === epoch)
+      // The Dock can resize after an open or click. Only the work area changes,
+      // leaving screenshot coordinates intact. Limit this to that request.
+      const dockResize =
+        mac &&
+        openedEpoch === epoch &&
+        metrics?.length === 1 &&
+        metrics[0] === "workArea";
+      if (
+        (busy && !dockResize) ||
+        reviewing() ||
+        numbers.active ||
+        numberedEpoch === epoch
+      )
         stop(tr("Display changed. Ask again."));
       position();
     }

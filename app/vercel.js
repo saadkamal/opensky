@@ -56,6 +56,17 @@ class CustomGateway extends WhisperGateway {
     const root = normalizeBaseUrl(options.baseUrl);
     this.endpoint = root + chatCompletionsPath(root);
   }
+  modelFrame(url) {
+    // This model reports image pixels even when asked for 0–1000 units.
+    // Align the image sent to it with that grid. Local guards, previews and
+    // target checks must still see the original, unscaled capture.
+    if (
+      this.model?.toLowerCase() === "zai-org/glm-5.3-flash" &&
+      this.squareFrame
+    )
+      return this.squareFrame(url);
+    return url;
+  }
 }
 
 module.exports = { Vercel, CustomGateway, WhisperGateway, gatewayModels };

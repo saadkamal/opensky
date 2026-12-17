@@ -306,7 +306,13 @@ function createAdapter(lib) {
           return false;
         // Preserve identity across a fresh snapshot, but never replay an
         // activation, including when the application fails to acknowledge it.
-        if (press) saved.used = true;
+        if (press) {
+          // AppKit can animate a button and launch another app before
+          // acknowledging AXPress. Keep reads at 40 ms. Allow just this
+          // one response longer, inside the worker's 520 ms overall limit.
+          if (timeout(el, 0.25)) return false;
+          saved.used = true;
+        }
         check();
         return !press || perform(el, action) === 0;
       }

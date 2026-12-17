@@ -73,8 +73,15 @@ function fixture(t) {
     },
     AXIsProcessTrusted: () => state.trusted,
     AXUIElementCreateSystemWide: () => retain(desktop),
-    AXUIElementSetMessagingTimeout: (el, seconds) =>
-      +(el === desktop || seconds > 0.04),
+    AXUIElementSetMessagingTimeout(el, seconds) {
+      if (el === desktop || seconds > 0.25) return 1;
+      if (seconds > 0.04) {
+        assert.equal(el.AXRole, "AXButton");
+        state.onPressTimeout?.();
+      }
+      el.timeout = seconds;
+      return 0;
+    },
     AXUIElementGetPid(el, out) {
       out[0] = el.pid;
       return 0;
@@ -108,6 +115,7 @@ function fixture(t) {
     AXUIElementCopyActionNames: (el, out) => put(out, el.actions),
     AXUIElementPerformAction(el, name) {
       state.performed.push([el, name]);
+      if (state.acknowledgeAfter > el.timeout) return -25204;
       return state.result || 0;
     },
   };
@@ -233,6 +241,29 @@ test("macOS accepts a caption only as a direct child of its control", (t) => {
   ax.overlay.AXParent = { ...ax.button };
   assert.equal(ax.matches(request), false);
   assert.deepEqual(ax.performed, []);
+});
+
+test("macOS allows a delayed button acknowledgment only at the final press", (t) => {
+  const ax = fixture(t);
+  const request = target(ax);
+  assert.equal(ax.button.timeout, 0.04);
+  assert(ax.matches(request));
+  assert.equal(ax.button.timeout, 0.04);
+  ax.acknowledgeAfter = 0.16;
+  assert.equal(ax.press(request), true);
+  assert.equal(ax.press(request), false);
+  assert.equal(ax.performed.length, 1);
+});
+
+test("macOS rechecks cancellation before requesting a slow activation", (t) => {
+  const ax = fixture(t);
+  const request = target(ax);
+  const signal = { aborted: false };
+  ax.onPressTimeout = () => {
+    signal.aborted = true;
+  };
+  assert.equal(ax.press({ ...request, signal }), false);
+  assert.equal(ax.performed.length, 0);
 });
 
 test("macOS stops after cancellation or lost focus at the last check, never retries a timeout", (t) => {

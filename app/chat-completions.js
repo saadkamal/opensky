@@ -147,7 +147,7 @@ class ChatCompletions {
               ? { type: "text", text: "Updated screen after your actions." }
               : prompt,
             ...(hint ? [{ type: "text", text: hint }] : []),
-            { type: "image_url", image_url: { url } },
+            { type: "image_url", image_url: { url: this.modelFrame(url) } },
           ];
           messages.push({ role: "user", content });
         }
@@ -240,6 +240,9 @@ class ChatCompletions {
           : e.message,
       );
     }
+  }
+  modelFrame(url) {
+    return url;
   }
   // Services with another request format replace these two.
   payload(messages, dialogue) {

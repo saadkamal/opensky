@@ -529,6 +529,83 @@ app
       Updates.prototype.shouldTell = shouldTell;
       console.log("Daily update checks name GitHub and wait for an answer");
     }
+    if (process.platform === "darwin") {
+      // Opening a program can resize the Dock without changing the display.
+      // Simulate it during open and after it returns, without a real app.
+      const openPath = shell.openPath;
+      const click = driver.click;
+      const cursor = screen.getCursorScreenPoint;
+      const typing = driver.typing;
+      const trusted = access.input;
+      const { CustomGateway } = require("../app/vercel");
+      const ask = CustomGateway.prototype.ask;
+      const change = (metrics) =>
+        screen.emit(
+          "display-metrics-changed",
+          {},
+          screen.getPrimaryDisplay(),
+          metrics,
+        );
+      try {
+        for (const metrics of [
+          ["workArea"],
+          ["workArea", "bounds"],
+          ["scaleFactor"],
+          ["rotation"],
+          [],
+        ]) {
+          shell.openPath = async () => {
+            change(metrics);
+            return "";
+          };
+          await send("open downloads");
+          if (metrics.length === 1 && metrics[0] === "workArea")
+            await check('mode === "done" && said === "Done"');
+          else await notice("Display changed. Ask again.");
+        }
+        shell.openPath = async () => "";
+        CustomGateway.prototype.ask = async function (text) {
+          const sample = nativeImage
+            .createFromBitmap(Buffer.alloc(1440 * 936 * 4, 255), {
+              width: 1440,
+              height: 936,
+            })
+            .toDataURL();
+          assert.deepEqual(
+            nativeImage.createFromDataURL(this.squareFrame(sample)).getSize(),
+            { width: 1000, height: 1000 },
+          );
+          if (text === "Launch test")
+            await this.act([{ action: "open", text: "downloads" }]);
+          change(["workArea"]);
+          if (!this.closed) this.done("Opened");
+        };
+        await send("Launch test");
+        await check('mode === "done" && said === "Opened"');
+        await send("Another request");
+        await notice("Display changed. Ask again.");
+        // A file button can start a new app, just like an explicit open.
+        access.input = true;
+        driver.typing = () => false;
+        screen.getCursorScreenPoint = () => ({ x: 100, y: 100 });
+        driver.click = () => change(["workArea"]);
+        await send("click");
+        await check('mode === "done" && said === "Done"');
+        driver.click = () => change(["bounds"]);
+        await send("click");
+        await notice("Display changed. Ask again.");
+      } finally {
+        screen.getCursorScreenPoint = cursor;
+        access.input = trusted;
+        driver.click = click;
+        driver.typing = typing;
+        shell.openPath = openPath;
+        CustomGateway.prototype.ask = ask;
+      }
+      console.log(
+        "Dock resizing during launch and display cancellation passed",
+      );
+    }
     const t = performance.now();
     await send("label Hello");
     await check('mode === "done" && said === "Done"');
