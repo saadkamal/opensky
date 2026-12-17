@@ -59,10 +59,10 @@ Keep the executable and its resources together. Add `~/.local/bin` to your deskt
 
 Hyprland can intercept Ctrl + Space and Esc. Run `omarchy menu keybindings --print` to check for conflicts, then copy the [Opensky shortcuts and window rules](../packaging/omarchy/opensky.lua) into `~/.config/hypr/bindings.lua`. These rules use Omarchy’s Lua configuration and keep the bar floating.
 
-| Shortcut | Terminal command | What it does |
-| --- | --- | --- |
-| Super + Alt + O | `opensky` | Open Opensky or bring the bar back. |
-| Super + Alt + Esc | `opensky --stop` | End the session and hide the bar. |
+| Shortcut          | Terminal command | What it does                        |
+| ----------------- | ---------------- | ----------------------------------- |
+| Super + Alt + O   | `opensky`        | Open Opensky or bring the bar back. |
+| Super + Alt + Esc | `opensky --stop` | End the session and hide the bar.   |
 
 If Opensky is outside your `PATH`, use the absolute path in both bindings. Try the stop shortcut before asking a model to control your desktop.
 
@@ -78,13 +78,31 @@ Opensky asks GNOME for permission through the desktop portal. It doesn’t need 
 
 **Set a shortcut.** GNOME doesn’t let Opensky register Ctrl + Space. In GNOME **Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts**, add one that runs `opensky`, and another that runs `opensky --stop`. Use the full path if it isn’t in your `PATH`.
 
+**More than one display.** Plasma shares every display as one surface and does not say where it sits. Opensky matches the surface against the combined displays and maps clicks across the whole workspace. If the surface matches no layout — an older portal build, a layout that changed mid-session, or scaled displays — Opensky stops with an error instead of clicking the wrong place. Screen preview is unavailable on a shared workspace.
+
 **Take back control.** Move the mouse, click or press any key while Opensky works.
 
 Opensky waits for GNOME to confirm the pointer position before clicking. Recording requires an exact match between the selected display and the source Electron offers. If the match is missing or ambiguous, recording stops.
 
+**Dragging.** The `drag` action presses the left button at its start, walks the pointer in eight steps so the tracked window follows, and releases at the end. Like clicks, a drag refuses to start once the pointer has moved off its confirmed position. Hyprland cannot hold a pointer drag, and the niri and Sway experimental mode accepts only scrolling, so `drag` stops with an error there.
+
 **Typing in other languages.** GNOME can only press keys on your active keyboard layout. For other characters, Opensky pastes the text and then puts your clipboard back. If you copy something in the meantime, it keeps your new copy. If it can’t save what’s on the clipboard first, it doesn’t paste.
 
 **If Electron reports a sandbox error**, keep the sandbox enabled. Ask your system administrator to check the sandbox policy for your installation.
+
+## KDE Plasma on Wayland
+
+Plasma implements the same desktop portals, so Opensky uses the GNOME path above with a few differences. Tested on Plasma 6.8 with one display.
+
+1. Click **Test** under **Settings → Permissions → Desktop control**, or run your first command.
+2. Plasma asks to share the screen and allow remote control. Allow both and keep the option to remember the choice.
+3. Later sessions start without the dialog.
+
+**Set a shortcut.** In **System Settings → Keyboard → Shortcuts**, add a command that runs `opensky`, and another that runs `opensky --stop`.
+
+**Take back control.** Move the mouse, click or press any key while Opensky works. Plasma reports key presses and clicks through the `ext-idle-notify-v1` Wayland protocol. If the compositor lacks it, only pointer movement pauses Opensky.
+
+**Typing.** Opensky reads the active layout from Plasma. Characters that need a dead key, such as `ã` on a Brazilian layout, are pasted like on GNOME.
 
 ## niri and Sway
 
@@ -134,12 +152,12 @@ The experimental niri and Sway mode skips login settings. If you use that mode, 
 
 For niri or Sway, use the four commands [above](#niri-and-sway). On other supported desktops, close private windows and open a blank document. Try these commands in the Opensky bar.
 
-| Type in the bar | What to check |
-| --- | --- |
-| `label Hello` | A temporary label appears on the desktop. |
-| `screenshot` | Paste the captured image into a local image editor. |
-| `type Hello` | The word “Hello” appears in the document when focus returns. |
-| `scroll down` | Point at a scrollable page and check that it moves. |
+| Type in the bar | What to check                                                |
+| --------------- | ------------------------------------------------------------ |
+| `label Hello`   | A temporary label appears on the desktop.                    |
+| `screenshot`    | Paste the captured image into a local image editor.          |
+| `type Hello`    | The word “Hello” appears in the document when focus returns. |
+| `scroll down`   | Point at a scrollable page and check that it moves.          |
 
 If you use display scaling, check that the pointer lands where you expect. **Stop if a click is off target.** On Linux, Opensky can detect pointer movement during a task but can’t reliably detect when you start typing.
 

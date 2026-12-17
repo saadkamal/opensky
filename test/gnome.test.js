@@ -7,6 +7,7 @@ const {
   gnome,
   isGnomeWayland,
   portalDisplay,
+  portalRect,
   portalSource,
 } = require("../app/gnome");
 const { linux } = require("../app/linux");
@@ -58,10 +59,12 @@ function helper(reply) {
   return { spawn, started, sent };
 }
 
-test("use the portal on GNOME Wayland only", () => {
+test("use the portal on GNOME and Plasma Wayland only", () => {
   const wayland = { WAYLAND_DISPLAY: "wayland-0" };
   assert(isGnomeWayland({ ...wayland, XDG_CURRENT_DESKTOP: "ubuntu:GNOME" }));
-  assert(!isGnomeWayland({ ...wayland, XDG_CURRENT_DESKTOP: "KDE" }));
+  assert(isGnomeWayland({ ...wayland, XDG_CURRENT_DESKTOP: "KDE" }));
+  assert(!isGnomeWayland({ ...wayland, XDG_CURRENT_DESKTOP: "sway" }));
+  assert(!isGnomeWayland({ XDG_CURRENT_DESKTOP: "KDE" }));
   assert(!isGnomeWayland({ XDG_CURRENT_DESKTOP: "GNOME" }));
   assert(
     !isGnomeWayland({
@@ -71,6 +74,7 @@ test("use the portal on GNOME Wayland only", () => {
     }),
   );
   assert(linux({ ...wayland, XDG_CURRENT_DESKTOP: "GNOME" }).gnome);
+  assert(linux({ ...wayland, XDG_CURRENT_DESKTOP: "KDE" }).gnome);
 });
 
 test("recording on the secondary display never guesses a source", () => {
@@ -93,6 +97,79 @@ test("recording on the secondary display never guesses a source", () => {
   assert.equal(portalSource(sources, screens, null), null);
 });
 
+test("a Plasma workspace stream spans every display as one surface", () => {
+  const screens = [
+    { id: 33, bounds: { x: 430, y: 0, width: 2560, height: 1080 } },
+    { id: 35, bounds: { x: 0, y: 1080, width: 3440, height: 1440 } },
+  ];
+  const selected = {
+    positioned: false,
+    x: 0,
+    y: 0,
+    width: 3440,
+    height: 2520,
+  };
+  const display = portalDisplay(screens, selected);
+  assert.deepEqual(display.bounds, { x: 0, y: 0, width: 3440, height: 2520 });
+  assert.ok(display.id < 0, "a shared workspace is not one display to capture");
+  assert.equal(portalSource([{ display_id: "33" }], screens, selected), null);
+});
+
+test("a workspace stream whose size matches no layout fails closed", () => {
+  const screens = [
+    { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 } },
+    { id: 2, bounds: { x: 1920, y: 0, width: 1920, height: 1080 } },
+  ];
+  assert.equal(
+    portalDisplay(screens, { positioned: false, width: 1920, height: 1080 }),
+    null,
+  );
+  assert.equal(
+    portalDisplay([screens[0]], {
+      positioned: false,
+      width: 2560,
+      height: 1080,
+    }),
+    null,
+  );
+  // A single display that matches maps to itself, origin included.
+  const solo = { id: 1, bounds: { x: -1920, y: 0, width: 1920, height: 1080 } };
+  assert.deepEqual(
+    portalDisplay([solo], { positioned: false, width: 1920, height: 1080 })
+      .bounds,
+    solo.bounds,
+  );
+  // The origin comes from the displays, never from the stream's own (0, 0).
+  const left = { id: 1, bounds: { x: -1920, y: 0, width: 1920, height: 1080 } };
+  const right = { id: 2, bounds: { x: 0, y: 0, width: 1920, height: 1080 } };
+  assert.deepEqual(
+    portalRect([left, right], {
+      positioned: false,
+      width: 3840,
+      height: 1080,
+    }),
+    { x: -1920, y: 0, width: 3840, height: 1080 },
+  );
+});
+
+test("an unmatchable shared workspace errors instead of guessing", async () => {
+  const fake = helper({
+    start: ({ id }, child) =>
+      child.say({
+        id,
+        monitor: { positioned: false, x: 0, y: 0, width: 1920, height: 1080 },
+      }),
+  });
+  const screens = [
+    { id: 1, bounds: { x: 0, y: 0, width: 2560, height: 1080 } },
+    { id: 2, bounds: { x: 2560, y: 0, width: 3440, height: 1440 } },
+  ];
+  const driver = gnome({ spawn: fake.spawn, displays: () => screens });
+  await driver.open();
+  await assert.rejects(driver.monitor(), /can’t match the shared screen/);
+  driver.close();
+});
+
 test("the portal confirms movement before allowing a click", (t) => {
   const result = spawnSync(
     process.platform === "win32" ? "python" : "python3",
@@ -101,6 +178,22 @@ test("the portal confirms movement before allowing a click", (t) => {
   );
   if (result.error?.code === "ENOENT") return t.skip("Python 3 is unavailable");
   assert.equal(result.status, 0, String(result.stderr));
+});
+
+test("drag is one portal call that holds the button between motions", async () => {
+  const fake = helper({});
+  const driver = gnome({ spawn: fake.spawn });
+  await driver.open();
+  await driver.drag({ x: 10, y: 20 }, { x: 300, y: 400 });
+  assert.deepEqual(fake.sent.map(({ id, ...rest }) => rest).at(-1), {
+    op: "drag",
+    x: 10,
+    y: 20,
+    toX: 300,
+    toY: 400,
+    button: "left",
+  });
+  driver.close();
 });
 
 test("share once, remember the permission and reuse the session", async () => {
@@ -448,6 +541,10 @@ assert run([(1.09, "key"), (1.1, "reviewed")]) is None
 assert 1.15 < run([(1.1, "reviewed"), (1.15, "key")]) < 1.35
 assert portal.layout_keys("us")["A"] == (65, 30)
 assert "A" not in portal.layout_keys("ir") and "س" in portal.layout_keys("ir")
+assert "ß" in portal.layout_keys("de")
+assert portal.layout_keys("") is None
+assert portal.layout_keys("zz_unknown") is None
+assert portal.layout_keys("us", "zz_unknown") is None
 `;
   const file = path.join(__dirname, "../app/gnome-portal.py");
   const ready = spawnSync("/usr/bin/python3", [

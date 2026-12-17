@@ -134,6 +134,7 @@ class ChatCompletions {
           }
         : { type: "text", text };
       const seen = new Set();
+      let corrections = 0;
       for (let i = 0; i < 20; i++) {
         this.arm();
         if (!dialogue) {
@@ -215,14 +216,33 @@ class ChatCompletions {
         const call = message.tool_calls[0];
         if (typeof call.id !== "string" || seen.has(call.id))
           throw Error("Paused · Duplicate tool request.");
-        seen.add(call.id);
         let parsed;
         try {
           parsed = JSON.parse(call.function.arguments);
         } catch {
           throw Error("Invalid tool arguments from " + label + ".");
         }
-        const result = await this.act(validate(parsed?.steps));
+        let steps;
+        try {
+          steps = validate(parsed?.steps);
+        } catch (error) {
+          // Nothing ran, so the plan can be corrected: hand the reason back
+          // twice before the turn fails.
+          if (corrections >= 2) throw error;
+          corrections += 1;
+          messages.at(-1).content.splice(1);
+          messages.push(message, {
+            role: "tool",
+            tool_call_id: call.id,
+            content:
+              "The steps were rejected: " +
+              error.message +
+              ". Send corrected steps, or answer in text when no action is needed.",
+          });
+          continue;
+        }
+        seen.add(call.id);
+        const result = await this.act(steps);
         if (turn.signal.aborted) return;
         messages.at(-1).content.splice(1);
         messages.push(message, {

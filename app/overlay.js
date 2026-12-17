@@ -15,12 +15,12 @@ function add(action) {
   return el;
 }
 // A box stands a little outside its target, but never off the screen.
-function drawBox(el, x, y, w, h) {
+function drawBox(el, x, y, w, h, floor = innerHeight) {
   const edge = 4;
   const left = Math.max(edge, x - 10);
   const top = Math.max(edge, y - 10);
   const right = Math.min(innerWidth - edge, x + w + 10);
-  const bottom = Math.min(innerHeight - edge, y + h + 10);
+  const bottom = Math.min(floor - edge, y + h + 10);
   place(el, left, top, Math.max(0, right - left), Math.max(0, bottom - top));
 }
 function drawLine(el, x, y, w, h) {
@@ -59,6 +59,8 @@ sky.on("clear", () => document.body.replaceChildren());
 sky.on("mark", (s) => {
   if (s.action === "pointer") return movePointer(s);
   if (s.action === "tap") return tapPointer();
+  // The surface can span several displays; a mark stays on its own monitor.
+  const floor = s.floor ?? innerHeight;
   if (s.action === "numbers") {
     document.body.replaceChildren();
     for (const [i, { x, y }] of s.points.entries()) {
@@ -74,11 +76,11 @@ sky.on("mark", (s) => {
   const y = (s.y * innerHeight) / 1000;
   if (s.action === "label") {
     place(el, x, y, 0, 0);
-    return placeLabel(el, s);
+    return placeLabel(el, s, floor);
   }
   const w = ((s.w || 0) * innerWidth) / 1000;
   const h = ((s.h || 0) * innerHeight) / 1000;
   if (s.action === "line") drawLine(el, x, y, w, h);
-  else drawBox(el, x, y, w, h);
-  if (s.text) placeCaption(el, s.text);
+  else drawBox(el, x, y, w, h, floor);
+  if (s.text) placeCaption(el, s.text, floor);
 });

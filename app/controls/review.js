@@ -11,11 +11,15 @@ const { everywhere } = require("../visibility");
 
 // Compare the same patch of the proposed and current view. This catches a
 // moving target even when the app offers no usable accessibility metadata.
+// A drag presses where a click presses, so it gets the same local patch:
+// comparing whole frames would pause on any unrelated motion on the desktop.
+const pressFamily = (step) =>
+  step.action.includes("click") || step.action === "drag";
 function region(frame, step, marker) {
   const image = nativeImage.createFromDataURL(frame);
   const { width, height } = image.getSize();
   if (!width || !height) throw Error("Cannot check the current screen.");
-  if (!step.action.includes("click")) return image;
+  if (!pressFamily(step)) return image;
   const w = Math.min(240, width),
     h = Math.min(108, height);
   const x = Math.min(
@@ -46,17 +50,42 @@ function patchMatches(old, current, step) {
   // Ignore small JPEG fluctuations and a blinking caret, not a new button.
   let different = 0;
   const limit = Math.min(320, Math.ceil((first.length / 4) * 0.003));
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -1,
+    maxY = -1;
+  const width = size.width;
   for (let i = 0; i < first.length; i += 4) {
     if (
       Math.abs(first[i] - second[i]) +
         Math.abs(first[i + 1] - second[i + 1]) +
         Math.abs(first[i + 2] - second[i + 2]) >
-        84 &&
-      ++different > limit
-    )
-      return false;
+      84
+    ) {
+      ++different;
+      const at = i / 4;
+      const x = at % width;
+      const y = (at - x) / width;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
   }
-  return true;
+  if (different <= limit) return true;
+  // A drag presses at a point, so a hover glyph or caret that faded in at
+  // the start point between the look and the press must not pause it. The
+  // allowance stays small, compact and drag-only: a target that moved,
+  // resized or closed spreads across the patch and still fails.
+  if (
+    step &&
+    step.action === "drag" &&
+    different <= (first.length / 4) * 0.03 &&
+    maxX - minX <= size.width / 2 &&
+    maxY - minY <= size.height / 2
+  )
+    return true;
+  return false;
 }
 
 let pending,
@@ -68,7 +97,7 @@ const wait = 24000;
 const settle = 400;
 
 function pictureOf(step, frame, item) {
-  if (step.action.includes("click")) {
+  if (pressFamily(step)) {
     const marker = {};
     const picture = region(frame, step, marker).toDataURL();
     // Ring the whole control when its size is known.
@@ -194,17 +223,19 @@ function approve(
         });
       // Start after the question is on screen. Only a whole “Allow” counts,
       // and paying, deleting and running commands can’t be allowed this way.
-      if (listen)
-        voice = listen({
-          words: { yes: words.yes, no: words.no },
-          answer: (yes) => {
-            if (pending !== panel) return;
-            if (!yes) finish(false, "no");
-            else if (words.spoken && read) finish(true, "allow");
-          },
-          level: (value) =>
-            panel.isDestroyed() || panel.webContents.send("level", value),
-        });
+      voice =
+        typeof listen === "function"
+          ? listen({
+              words: { yes: words.yes, no: words.no },
+              answer: (yes) => {
+                if (pending !== panel) return;
+                if (!yes) finish(false, "no");
+                else if (words.spoken && read) finish(true, "allow");
+              },
+              level: (value) =>
+                panel.isDestroyed() || panel.webContents.send("level", value),
+            })
+          : undefined;
     };
     const finish = (answer = false, why = "gone") => {
       if (pending !== panel) return;

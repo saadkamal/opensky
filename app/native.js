@@ -92,6 +92,28 @@ function quartz() {
         }
     },
     scroll: (dy) => emit(wheel(null, 0, 1, "int", -dy)),
+    drag(from, to) {
+      // Left-button drag: down (1), dragged (6), up (2). Steps keep the
+      // tracked window from seeing one teleporting jump.
+      const down = mouse(null, 1, from, 1);
+      field(down, 1, 1);
+      emit(down);
+      try {
+        for (let i = 1; i <= 8; i++) {
+          const p = {
+            x: from.x + ((to.x - from.x) * i) / 8,
+            y: from.y + ((to.y - from.y) * i) / 8,
+          };
+          const drag = mouse(null, 6, p, 1);
+          field(drag, 1, 1);
+          emit(drag);
+        }
+      } finally {
+        const up = mouse(null, 2, to, 1);
+        field(up, 1, 1);
+        emit(up);
+      }
+    },
     key(code, down, mask) {
       const e = keyboard(null, code, down);
       flags(e, mask);
@@ -189,6 +211,19 @@ function windows() {
         throw Error("Windows blocked input to this window.");
     },
     scroll: (dy) => mouse(2048, 0, 0, -dy >>> 0, 0),
+    drag(from, to) {
+      // Left-button hold (2) then release (4); SetCursorPos walks the path.
+      mouse(2, 0, 0, 0, 0);
+      try {
+        for (let i = 1; i <= 8; i++)
+          move(
+            Math.round(from.x + ((to.x - from.x) * i) / 8),
+            Math.round(from.y + ((to.y - from.y) * i) / 8),
+          );
+      } finally {
+        mouse(4, 0, 0, 0, 0);
+      }
+    },
     key: (code, down) => key(code, down),
     type(value) {
       for (let i = 0; i < value.length; i++)

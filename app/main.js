@@ -13,11 +13,16 @@ const {
   nativeImage,
   shell,
 } = require("electron");
+const _dbgFs = require("fs");
 // The request must survive failed session detection. Exit before registering
 // provider handlers or loading saved auto-listen preferences on any fallback.
 const waylandOnly = process.env.OPENSKY_WAYLAND_LOCAL === "1";
 const linux = process.platform === "linux";
-const driver = linux ? require("./linux").linux() : require("./native");
+const driver = linux
+  ? require("./linux").linux(undefined, undefined, () =>
+      screen.getAllDisplays(),
+    )
+  : require("./native");
 const { wayland } = driver;
 if (waylandOnly && !wayland) {
   console.error(
@@ -109,10 +114,11 @@ const {
   reviewCount,
 } = require("./controls/review");
 const { paste } = require("./paste");
-const { portalDisplay, portalSource } = require("./gnome");
+const { portalDisplay, portalSource, UNVERIFIED } = require("./gnome");
 const { createShare, primarySource } = require("./share");
 const { Login, LOGIN_FLAG } = require("./login");
 const {
+  alignWindowsPointer,
   pointerMode,
   movedDuringAction,
   watchMovement,
@@ -276,7 +282,7 @@ function problem(message) {
     return end("notice", {
       title: tr("Paused"),
       text: tr(message).replace(/^[^·]+· /, ""),
-      left: { label: tr("Stop"), act: "dismiss" },
+      left: { label: tr("Stop"), act: "stop" },
       right: { label: tr("Carry on"), act: "carry" },
     });
   end(
@@ -294,7 +300,7 @@ const primary = () => screen.getPrimaryDisplay();
 const shared = () => {
   if (!driver.gnome) return primary();
   const display = portalDisplay(screen.getAllDisplays(), driver.portal.bounds);
-  if (!display) throw Error("Can't verify the display selected in GNOME.");
+  if (!display) throw Error(UNVERIFIED);
   return display;
 };
 const apiKey = () => readKey(provider(), config, safeStorage, providerEnv);
@@ -963,19 +969,29 @@ async function show({ listen = true } = {}) {
   tellNews();
   if (opened && !busy && !voice) ui("opened");
 }
-// The bar stays above other windows, so it would cover GNOME's dialog.
+// The bar stays above other windows, so it would cover the portal's dialog.
+// Dropping the always-on-top level lets the dialog stack over the bar instead
+// of hiding the window: a hide/show cycle flickers for the portal's startup
+// time, and KWin can drop a remapped XWayland toolbar window from management.
+let shareDemoted = false;
 async function share() {
   if (!driver.gnome) return;
   const token = epoch;
-  if (!driver.ready() && bar.isVisible()) {
-    visibility.parked = true;
-    bar.hide();
+  if (!shareDemoted && !driver.ready() && bar.isVisible()) {
+    shareDemoted = true;
+    bar.setAlwaysOnTop(false);
   }
   try {
     await driver.open();
   } finally {
-    // After Stop, the bar may be hidden for the next request instead.
-    if (token === epoch) visibility.restore();
+    // After Stop, the bar may be demoted for the next request instead.
+    if (token === epoch) {
+      if (shareDemoted) {
+        shareDemoted = false;
+        if (!bar.isDestroyed()) bar.setAlwaysOnTop(true);
+      }
+      visibility.restore();
+    }
   }
 }
 // Checking the permission isn't a reason to keep sharing.
@@ -1012,8 +1028,9 @@ async function release() {
     return;
   }
   if (linux) {
-    bar.hide();
-    bar.showInactive();
+    // Blur instead of a hide/show cycle: unmapping the bar flickers, and
+    // KWin can drop the remapped XWayland toolbar window from management.
+    bar.blur();
     if (driver.gnome) await driver.release();
     return;
   }
@@ -1084,6 +1101,7 @@ function stop(message = "") {
   // Release the OCR pool with the session; a new one is built on demand.
   closeLabelWorker();
   voice = busy = holding = false;
+  presence?.refresh();
   visibility?.restore();
   presence?.setToolTip("Opensky");
   globalShortcut.unregister("Escape");
@@ -1104,8 +1122,13 @@ function finish(message, kind = "done") {
   restPointer();
   visibility?.restore();
   presence?.setToolTip(voice ? listeningTip() : "Opensky");
+  // Whatever was in flight ends with the request: pending checkpoints stop at
+  // the next epoch check. The overlay keeps its own clear timer, so a mark
+  // drawn for the person stays until then; only stop() wipes it at once.
+  epoch++;
   disarm();
   busy = false;
+  presence?.refresh();
   end(kind, message);
   ui("busy", false);
   if (!voice) {
@@ -1227,12 +1250,32 @@ async function takeMedia(kind, arg) {
 }
 function mark(s) {
   if (!overlay || overlay.isDestroyed()) return;
-  if (!overlay.isVisible()) overlay.setBounds(shared().bounds);
+  const surface = shared().bounds;
+  if (!overlay.isVisible()) overlay.setBounds(surface);
   overlay.showInactive();
-  overlay.webContents.send("mark", s);
+  overlay.webContents.send("mark", { ...s, floor: floorOf(surface, s) });
   clearTimeout(clearMarks);
   clearTimeout(pointerTimer);
   if (s.action !== "numbers") clearMarks = setTimeout(clearOverlay, 7000);
+}
+// On a surface that spans more than one display, a mark's box and label stay
+// on the monitor the action is on, not on the whole surface.
+function floorOf(surface, s) {
+  const x = surface.x + (s.x * surface.width) / 1000;
+  const y = surface.y + (s.y * surface.height) / 1000;
+  const home = screen
+    .getAllDisplays()
+    .find(
+      ({ bounds }) =>
+        x >= bounds.x &&
+        x < bounds.x + bounds.width &&
+        y >= bounds.y &&
+        y < bounds.y + bounds.height,
+    );
+  const bottom = home
+    ? home.bounds.y + home.bounds.height
+    : surface.y + surface.height;
+  return Math.round(((bottom - surface.y) * 1000) / surface.height);
 }
 // Opensky's own pointer glides to where it's about to act. It's kept out of
 // screenshots, or the check that nothing changed there would see it.
@@ -1351,11 +1394,19 @@ async function keyboardTarget(signal, expected) {
   return target;
 }
 async function execute(steps, localOnly, resolveStep) {
+  try {
+    return await _execute(steps, localOnly, resolveStep);
+  } catch (err) {
+    throw err;
+  }
+}
+async function _execute(steps, localOnly, resolveStep) {
   disarm();
   if (!localOnly) shortcuts.reset();
   const token = epoch;
   const { signal } = guard;
   const bounds = compositor ? await driver.monitor() : primary().bounds;
+  const mode = pointerMode(config.pointerMode);
   let last = await cursor(),
     result = "";
   const check = async (reviewed = false) => {
@@ -1514,7 +1565,7 @@ async function execute(steps, localOnly, resolveStep) {
         if (pointerInput) await send(pointer.toScreen(at));
         else await driver.move(pointer.toScreen(at));
       }
-    } else if (p) {
+    } else if (p || a === "drag") {
       const start = last;
       const frames = config.slow ? 16 : 1;
       for (let i = 1; i <= frames; i++) {
@@ -1549,6 +1600,35 @@ async function execute(steps, localOnly, resolveStep) {
         await check();
         await driver.scroll(s.dy);
       }
+    }
+    // A drag glides from the requested start to its end on every platform;
+    // the pointer branch above only carries clicks and scrolls.
+    if (a === "drag") {
+      if (visibility.park(last)) {
+        await delay(35);
+        await check();
+      }
+      if (!localOnly) {
+        await guard.recheck(before, s);
+        const current = await check();
+        if (process.platform === "win32")
+          alignWindowsPointer(last, current, screen, driver.move, mode);
+      }
+      const end = {
+        x:
+          bounds.x +
+          Math.min(bounds.width - 1, Math.round((s.toX * bounds.width) / 1000)),
+        y:
+          bounds.y +
+          Math.min(
+            bounds.height - 1,
+            Math.round((s.toY * bounds.height) / 1000),
+          ),
+      };
+      await driver.drag(
+        mac || compositor ? last : screen.dipToScreenPoint(last),
+        mac || compositor ? end : screen.dipToScreenPoint(end),
+      );
     }
     if (a === "press") {
       await checkKeys();
@@ -1710,7 +1790,9 @@ function connect() {
       // Keep the sharing indicator and Stop button visible between commands.
       if (background !== true) prepare();
       await settled;
-      if (token !== epoch || reviewing()) return "";
+      if (token !== epoch || reviewing()) {
+        return "";
+      }
       const count = reviewCount();
       const frame =
         (background !== true && guard.takeFrame()) || (await media("frame"));
@@ -1983,6 +2065,8 @@ ipcMain.on("next", (event, act) => {
   if (act === "update:restart") return updates.restart();
   if (act.startsWith("setup:")) return setup.open(act.slice(6));
   if (act === "listen") return ui("listen");
+  // The paused panel's Stop names a real stop, not just a dismissed sheet.
+  if (act === "stop") return stop();
   if (act !== "retry" && act !== "carry") return;
   // A live conversation has no words to repeat.
   if (!request) return ui("listen");
@@ -2201,6 +2285,13 @@ else
     });
     toBar = mail(bar.webContents);
     visibility = new Visibility(bar);
+    // A heal that re-adopts the bar with the compositor drops the level the
+    // compositor had given it; ask for it again, unless the demotion while
+    // the portal opens is deliberate.
+    visibility.top = () => {
+      if (!shareDemoted && !bar.isDestroyed() && bar.isVisible())
+        bar.setAlwaysOnTop(true);
+    };
     if (waylandOnly)
       bar.on("blur", () => {
         previous = undefined;

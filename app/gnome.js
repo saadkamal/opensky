@@ -1,5 +1,6 @@
-// GNOME Wayland only lets an app see the screen or send input through the
-// desktop portal. One helper holds that session, so the person approves once.
+// GNOME and KDE Plasma on Wayland only let an app see the screen or send input
+// through the desktop portal. One helper holds that session, so the person
+// approves once.
 const { spawn: start } = require("node:child_process");
 const path = require("node:path");
 
@@ -27,24 +28,76 @@ const symbols = {
   meta: 0xffeb,
 };
 
+// Plasma implements the same RemoteDesktop and ScreenCast portals.
 function isGnomeWayland(env) {
+  const desktops = (env.XDG_CURRENT_DESKTOP || "").split(":");
   return Boolean(
     env.WAYLAND_DISPLAY &&
     !env.HYPRLAND_INSTANCE_SIGNATURE &&
-    (env.XDG_CURRENT_DESKTOP || "").split(":").includes("GNOME"),
+    (desktops.includes("GNOME") || desktops.includes("KDE")),
   );
+}
+
+// A shared surface that matches no display cannot be clicked safely.
+const UNVERIFIED =
+  "Opensky can’t match the shared screen to this computer’s displays. Check your display settings, then try again.";
+
+function unite(bounds) {
+  if (!bounds.length) return null;
+  const [first, ...rest] = bounds;
+  const x = Math.min(first.x, ...rest.map((b) => b.x));
+  const y = Math.min(first.y, ...rest.map((b) => b.y));
+  const right = Math.max(
+    first.x + first.width,
+    ...rest.map((b) => b.x + b.width),
+  );
+  const bottom = Math.max(
+    first.y + first.height,
+    ...rest.map((b) => b.y + b.height),
+  );
+  return { x, y, width: right - x, height: bottom - y };
 }
 
 // Match the portal's logical monitor rectangle exactly. Electron can expose
 // only one screen even if the user selected another in the system dialog.
+// A stream with no position is Plasma's shared workspace, which covers every
+// display as one surface: accept it only when its size is the whole layout's
+// united bounds, and treat it as a single surface without a display id.
 function portalDisplay(displays, selected) {
-  if (!selected || selected.positioned === false) return null;
+  if (!selected) return null;
+  if (selected.positioned === false) {
+    const bounds = unite(displays.map(({ bounds }) => bounds));
+    if (
+      !bounds ||
+      selected.width !== bounds.width ||
+      selected.height !== bounds.height
+    )
+      return null;
+    return {
+      id: -1,
+      label: "",
+      touchSupport: false,
+      size: bounds,
+      workArea: bounds,
+      rotation: 0,
+      scaleFactor: 1,
+      bounds,
+    };
+  }
   const matches = displays.filter(({ bounds }) =>
     ["x", "y", "width", "height"].every(
       (key) => Number.isFinite(selected[key]) && bounds[key] === selected[key],
     ),
   );
   return matches.length === 1 ? matches[0] : null;
+}
+
+// The global rectangle the shared surface covers. Pointer coordinates and
+// marks are computed against this, never against the stream's own origin,
+// which is (0, 0) when the desktop does not report a position.
+function portalRect(displays, selected) {
+  const display = portalDisplay(displays, selected);
+  return display ? display.bounds : null;
 }
 
 function portalSource(sources, displays, selected) {
@@ -261,6 +314,7 @@ class Portal {
 
 function gnome(options) {
   const portal = new Portal(options);
+  const displays = options.displays || (() => []);
   return {
     gnome: true,
     portal,
@@ -282,7 +336,11 @@ function gnome(options) {
     },
     async monitor() {
       await portal.resume();
-      return portal.bounds;
+      const rect = portalRect(displays(), portal.bounds);
+      // A shared workspace that matches no layout cannot be clicked safely.
+      if (!rect && portal.bounds && portal.bounds.positioned === false)
+        throw Error(UNVERIFIED);
+      return rect || portal.bounds;
     },
     // Raw BGRA pixels. There is no image to compress or decode on the way.
     screenshot: () => portal.call("frame"),
@@ -297,6 +355,14 @@ function gnome(options) {
         y,
         button: button === "right" ? "right" : "left",
         count,
+      }),
+    drag: (from, to) =>
+      portal.call("drag", {
+        x: from.x,
+        y: from.y,
+        toX: to.x,
+        toY: to.y,
+        button: "left",
       }),
     async scroll(dy) {
       if (!dy) return;
@@ -314,4 +380,12 @@ function gnome(options) {
     paste: () => portal.call("paste"),
   };
 }
-module.exports = { gnome, isGnomeWayland, portalDisplay, portalSource, Portal };
+module.exports = {
+  gnome,
+  isGnomeWayland,
+  portalDisplay,
+  portalRect,
+  portalSource,
+  UNVERIFIED,
+  Portal,
+};

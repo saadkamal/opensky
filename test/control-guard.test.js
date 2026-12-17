@@ -402,7 +402,7 @@ test("reducing model prompts never waives sensitive workflow approvals", async (
 
 test("if an approved target changes, or a native press fails, never retry with the pointer", async () => {
   for (const options of [
-    { screen: ["changed"] },
+    { screen: ["changed", "changed"] },
     { press: () => false },
     {
       press: () => {
@@ -419,6 +419,12 @@ test("if an approved target changes, or a native press fails, never retry with t
     assert.deepEqual(events, options.screen ? ["ask"] : ["ask", "press"]);
   }
 });
+test("a transient change at the raw patch settles and the click proceeds", async () => {
+  const { guard, events } = setup({ screen: ["changed", "before"] });
+  await guard.observe("before");
+  await guard.before(click, noop);
+  assert.deepEqual(events, ["ask", "press"]);
+});
 test("a fresh patch is checked at the raw click even if the app lacks controls", async () => {
   const { guard, events } = setup({
     snapshot: () => null,
@@ -428,6 +434,44 @@ test("a fresh patch is checked at the raw click even if the app lacks controls",
   const result = await guard.before(click, noop);
   await assert.rejects(guard.recheck(result, click), /changed/);
   assert.deepEqual(events, ["ask"]);
+});
+test("a drag is guarded like a click: frame captured, reviewed and rechecked", async () => {
+  const drag = {
+    action: "drag",
+    x: 500,
+    y: 500,
+    toX: 700,
+    toY: 600,
+    effect: "move",
+  };
+  const { guard, events } = setup({
+    snapshot: () => null,
+    screen: ["before", "moved"],
+  });
+  await guard.observe("before");
+  const result = await guard.before(drag, noop);
+  assert.ok(result.frame, "a drag captures a frame to verify later");
+  assert.deepEqual(events, ["ask"]);
+  await assert.rejects(guard.recheck(result, drag), /changed/);
+});
+test("a drag on an unchanged screen rechecks clean and reports no effect", async () => {
+  const drag = {
+    action: "drag",
+    x: 500,
+    y: 500,
+    toX: 700,
+    toY: 600,
+    effect: "none",
+  };
+  const { guard } = setup({
+    snapshot: () => null,
+    screen: ["before", "before"],
+  });
+  await guard.observe("before");
+  const result = await guard.before(drag, noop);
+  await guard.recheck(result, drag);
+  const feedback = await guard.after(drag, false);
+  assert.match(feedback, /No visible change/);
 });
 test("no progress stops a dependent batch and blocks even a slightly shifted repeat of a native press", async () => {
   const { guard, events } = setup();

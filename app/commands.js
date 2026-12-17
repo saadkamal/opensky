@@ -230,6 +230,7 @@ const actions = [
   "click",
   "double_click",
   "right_click",
+  "drag",
   "scroll",
   "press",
   "type",
@@ -246,7 +247,7 @@ const maxSteps = 8;
 const tool = {
   type: "function",
   name: "desktop",
-  description: `Perform 1–${maxSteps} ordered actions per call, including waits. All positions and dimensions use 0 to 1000 on each axis. Inspect the new screen before the next batch.`,
+  description: `Perform 1–${maxSteps} ordered actions per call, including waits. All positions and dimensions use 0 to 1000 on each axis. Inspect the new screen before the next batch. Never call it with an empty steps list; answer in text when no action is needed.`,
   parameters: {
     type: "object",
     required: ["steps"],
@@ -273,6 +274,14 @@ const tool = {
             dy: {
               type: "integer",
               description: "Scroll amount. Positive down.",
+            },
+            toX: {
+              ...number,
+              description: "Drag end. drag starts at x,y and ends here.",
+            },
+            toY: {
+              ...number,
+              description: "Drag end on the other axis.",
             },
             seconds: {
               type: "number",
@@ -324,6 +333,13 @@ function validate(steps) {
     ) {
       if (![x, y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1000))
         throw Error("Invalid position");
+    }
+    if (a === "drag") {
+      if (x == null || y == null) throw Error("Invalid drag start");
+      if (
+        ![s.toX, s.toY].every((n) => Number.isFinite(n) && n >= 0 && n <= 1000)
+      )
+        throw Error("Invalid drag end");
     }
     if (
       ["box", "line", "copy_region"].includes(a) &&

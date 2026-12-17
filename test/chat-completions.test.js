@@ -83,6 +83,46 @@ test("malformed tool call arguments report clean errors instead of raw TypeError
   assert.match(errors[1], /Expected 1–8 actions/);
 });
 
+test("a rejected plan is handed back for correction before the turn fails", async () => {
+  const errors = [],
+    actions = [],
+    bodies = [],
+    answers = [];
+  const replies = [
+    toolResponse(JSON.stringify({ steps: [] })),
+    toolResponse(JSON.stringify({ steps: [{ action: "scroll", dy: 90 }] })),
+    Response.json({
+      choices: [
+        {
+          finish_reason: "stop",
+          message: { role: "assistant", content: "Scrolled." },
+        },
+      ],
+    }),
+  ];
+  const client = makeClient(async (url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return replies[bodies.length - 1];
+  }, errors);
+  client.act = async (steps) => actions.push(steps);
+  client.done = (text) => answers.push(text);
+  await client.ask("Scroll down");
+  assert.deepEqual(errors, []);
+  assert.equal(actions.length, 1);
+  assert.deepEqual(answers, ["Scrolled."]);
+  const toolResults = bodies[1].messages.filter((m) => m.role === "tool");
+  assert.match(toolResults.at(-1).content, /rejected/);
+});
+
+test("two rejected plans in a row fail the turn with the reason", async () => {
+  const errors = [];
+  await makeClient(
+    async () => toolResponse(JSON.stringify({ steps: [] })),
+    errors,
+  ).ask("Scroll down");
+  assert.deepEqual(errors, ["Expected 1–8 actions"]);
+});
+
 test("a truncated JSON tool reply cannot dispatch actions or capture a follow-up frame", async () => {
   const errors = [],
     actions = [];

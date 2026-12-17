@@ -70,9 +70,16 @@ test("reject malformed actions before executing a batch", () => {
     { action: "type", text: "" },
     { action: "scroll", dy: Infinity },
     { action: "record", seconds: 60 },
+    { action: "drag", toX: 1, toY: 2 },
+    { action: "drag", x: 1, y: 2, toX: 1 },
+    { action: "drag", x: 1, y: 2, toX: 1001, toY: 2 },
   ])
     assert.throws(() => validate([{ action: "click" }, step]));
-  validate([local("screenshot"), local("record 3")]);
+  validate([
+    local("screenshot"),
+    local("record 3"),
+    { action: "drag", x: 1, y: 2, toX: 3, toY: 4 },
+  ]);
 });
 test("cold request queues behind configuration and batches feedback on same socket", async () => {
   const { client, events, ws } = setup();

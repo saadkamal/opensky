@@ -4,19 +4,19 @@ Build new screens from these. Each entry names its selector in [prototype.html](
 
 Every component needs a hover, pressed, focused and disabled state, and works with the keyboard, Reduce Motion and a longer language. Entries below only mention what’s special.
 
-| In the bar | In setup | Shared | On the screen |
-| --- | --- | --- | --- |
-| [Bar](#bar) | [Setup window](#setup-window) | [Button](#button) | [Marks](#marks) |
-| [Sheet](#sheet) | [Sky](#sky) | [Text link](#text-link) | [Cursor](#cursor) |
-| [Voice shape](#voice-shape) | [Altimeter](#altimeter) | [Status circle](#status-circle) | [Highlight ring](#highlight-ring) |
-| [Approval](#approval) | [AI choice](#ai-choice) | [Row](#row) | |
-| [Notice](#notice) | [Microphone button](#microphone-button) | [Switch](#switch) | |
-| [Reply](#reply) | [Card](#card) | [Segmented control](#segmented-control) | |
-| [Settings page](#settings-page) | [Key or address field](#key-or-address-field) | [Choice list](#choice-list) | |
-| [Menu](#menu) | [Key caps](#key-caps) | [Progress line](#progress-line) | |
-| | [Permission helper](#permission-helper) | [Privacy line](#privacy-line) | |
-| | [Practice coach](#practice-coach) | | |
-| | [Summary chips](#summary-chips) | | |
+| In the bar                      | In setup                                      | Shared                                  | On the screen                     |
+| ------------------------------- | --------------------------------------------- | --------------------------------------- | --------------------------------- |
+| [Bar](#bar)                     | [Setup window](#setup-window)                 | [Button](#button)                       | [Marks](#marks)                   |
+| [Sheet](#sheet)                 | [Sky](#sky)                                   | [Text link](#text-link)                 | [Cursor](#cursor)                 |
+| [Voice shape](#voice-shape)     | [Altimeter](#altimeter)                       | [Status circle](#status-circle)         | [Highlight ring](#highlight-ring) |
+| [Approval](#approval)           | [AI choice](#ai-choice)                       | [Row](#row)                             |                                   |
+| [Notice](#notice)               | [Microphone button](#microphone-button)       | [Switch](#switch)                       |                                   |
+| [Reply](#reply)                 | [Card](#card)                                 | [Segmented control](#segmented-control) |                                   |
+| [Settings page](#settings-page) | [Key or address field](#key-or-address-field) | [Choice list](#choice-list)             |                                   |
+| [Menu](#menu)                   | [Key caps](#key-caps)                         | [Progress line](#progress-line)         |                                   |
+|                                 | [Permission helper](#permission-helper)       | [Privacy line](#privacy-line)           |                                   |
+|                                 | [Practice coach](#practice-coach)             |                                         |                                   |
+|                                 | [Summary chips](#summary-chips)               |                                         |                                   |
 
 ## Bar
 
@@ -28,25 +28,25 @@ Opensky’s home. Everything in daily use grows out of it and returns to it.
 [ logo 28 ] 9 [ words or voice shape ] 9 [ state ] [ round button 30 ]
 ```
 
-| Property | Value |
-| --- | --- |
-| Height | 42 |
-| Width | 240 idle, 320 pointed at or typing, otherwise fitted to its words, 400 at most |
-| Corner | `sheet` |
-| Fill | `surface-top` to `surface-bottom`, edge `line` |
-| Text | `label`, cut with … only as a last resort |
-| Place | Centered at the top of the work area, 7 below the menu bar. People can drag it, and it returns there |
+| Property | Value                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------- |
+| Height   | 42                                                                                                   |
+| Width    | 240 idle, 320 pointed at or typing, otherwise fitted to its words, 400 at most                       |
+| Corner   | `sheet`                                                                                              |
+| Fill     | `surface-top` to `surface-bottom`, edge `line`                                                       |
+| Text     | `label`, cut with … only as a last resort                                                            |
+| Place    | Centered at the top of the work area, 7 below the menu bar. People can drag it, and it returns there |
 
-| State | Middle | Right side |
-| --- | --- | --- |
-| Idle | “Ask Opensky…” in `text-3` | Microphone |
-| Pointed at or typing | Their words | Settings, microphone |
-| Listening | Voice shape | Stop |
-| Working | What it’s doing, such as “Reading your budget” | Spinner, stop |
-| Waiting | “Waiting for you” | Small voice shape, stop |
-| Recording | Red dot, “Recording, 0:04 of 0:10” | Stop |
-| Paused | “Paused. You took over.” | **Carry on** |
-| Done | What it did | Green tick, gone in 2 seconds |
+| State                | Middle                                         | Right side                    |
+| -------------------- | ---------------------------------------------- | ----------------------------- |
+| Idle                 | “Ask Opensky…” in `text-3`                     | Microphone                    |
+| Pointed at or typing | Their words                                    | Settings, microphone          |
+| Listening            | Voice shape                                    | Stop                          |
+| Working              | What it’s doing, such as “Reading your budget” | Spinner, stop                 |
+| Waiting              | “Waiting for you”                              | Small voice shape, stop       |
+| Recording            | Red dot, “Recording, 0:04 of 0:10”             | Stop                          |
+| Paused               | “Paused. You took over.”                       | **Carry on**                  |
+| Done                 | What it did                                    | Green tick, gone in 2 seconds |
 
 **Behavior.** Width changes in `move` from the center, so the middle never jumps. The settings button has no size until it’s needed, but is always in the Tab order. The stop button replaces the microphone in the same spot, so a second click there always stops.
 
@@ -60,12 +60,12 @@ Opensky’s home. Everything in daily use grows out of it and returns to it.
 
 The bar, opened downward. The bar stays as its top row.
 
-| Property | Value |
-| --- | --- |
-| Width | 352 |
-| Corner | `sheet`, the same as the bar, so it looks like one object |
-| Padding | 4 above, 16 at the sides and below |
-| Height | Fits its content, up to the bottom of the screen less 24. Then the content scrolls and the bar stays |
+| Property | Value                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------- |
+| Width    | 352                                                                                                  |
+| Corner   | `sheet`, the same as the bar, so it looks like one object                                            |
+| Padding  | 4 above, 16 at the sides and below                                                                   |
+| Height   | Fits its content, up to the bottom of the screen less 24. Then the content scrolls and the bar stays |
 
 Opens in `move`. Escape closes it. Only one is ever open. If it would leave the screen it shifts sideways, then returns.
 
@@ -119,13 +119,13 @@ A sheet whose first row is a 30 back button, a `heading` title and a 30 close bu
 
 `#menu` · see `menu-mac`, `menu-tray`
 
-| Property | Value |
-| --- | --- |
-| Width | 250 from the menu bar or tray, 216 from the Dock or taskbar |
-| Item | 32 high, 10 padding, corner `control`, text `label` |
-| Shortcut hint | `caption` in `text-3`, right aligned |
-| Selected item | `accent` with white text |
-| Top | Logo 32, “Opensky”, and its state with a colored dot |
+| Property      | Value                                                       |
+| ------------- | ----------------------------------------------------------- |
+| Width         | 250 from the menu bar or tray, 216 from the Dock or taskbar |
+| Item          | 32 high, 10 padding, corner `control`, text `label`         |
+| Shortcut hint | `caption` in `text-3`, right aligned                        |
+| Selected item | `accent` with white text                                    |
+| Top           | Logo 32, “Opensky”, and its state with a colored dot        |
 
 Order: the fix if something is off, Stop if busy, then Ask Opensky, Start listening, a line, Settings, Check for updates, a line, Quit. Leave out what can’t be used now. Don’t gray it out.
 
@@ -137,12 +137,12 @@ Order: the fix if something is off, Stop if busy, then Ask Opensky, Start listen
 
 `#win` · see `welcome`
 
-| Property | Value |
-| --- | --- |
-| Size | 720 by 596, fixed. On a smaller screen it scales down, 80% at most |
-| Corner | `window` |
-| Heading | 72 from the left, 92 from the bottom. Screens with a card put it at the top, 56 down |
-| Buttons | Back at the bottom left. Quiet link, then the main button, at the bottom right |
+| Property | Value                                                                                |
+| -------- | ------------------------------------------------------------------------------------ |
+| Size     | 720 by 596, fixed. On a smaller screen it scales down, 80% at most                   |
+| Corner   | `window`                                                                             |
+| Heading  | 72 from the left, 92 from the bottom. Screens with a card put it at the top, 56 down |
+| Buttons  | Back at the bottom left. Quiet link, then the main button, at the bottom right       |
 
 One thing to read, one thing to do. Content arrives in `arrive`, heading first. The window steps aside for practice and for System Settings, then returns.
 
@@ -220,11 +220,11 @@ One chip for each thing that’s on. Something that’s off is an amber button w
 
 `.btn` · `.btn.pri` is the main one, `.btn.sec` the quiet one
 
-| | Setup | Sheet | In a row or the bar |
-| --- | --- | --- | --- |
-| Height | 42 | 36 | 30 to 34 |
-| Text | `body` 600 | `label` 600 | `label` or `caption` 600 |
-| Padding | 22 | 12 | 13 to 16 |
+|         | Setup      | Sheet       | In a row or the bar      |
+| ------- | ---------- | ----------- | ------------------------ |
+| Height  | 42         | 36          | 30 to 34                 |
+| Text    | `body` 600 | `label` 600 | `label` or `caption` 600 |
+| Padding | 22         | 12          | 13 to 16                 |
 
 Corner `pill`, which becomes 8 on Windows. The main button is white with `on-light` text. In daylight it’s `accent` with white text. Pressed: 97% size. Disabled: `fill` with half-strength text, and the reason is visible nearby. While working, it keeps its width and changes its words.
 
@@ -282,14 +282,14 @@ A small lock and one sentence that says who receives what. Green when it stays p
 
 Drawn over other apps, so they need to stand out on any background: `accent` with a white 2 px edge and a soft shadow.
 
-| Mark | Size | Place |
-| --- | --- | --- |
-| Pointer | 40, with a `label` bubble | Outside the target, pointing in. Never covers it |
-| Box | 3 px line, corner `control` | 10 outside the target. Label below, or above near the bottom of the screen |
-| Underline | 4 px | Just under the words |
-| Number | 27 square or wider | Beside the target when there’s room, otherwise on its edge |
+| Mark      | Size                        | Place                                                                      |
+| --------- | --------------------------- | -------------------------------------------------------------------------- |
+| Pointer   | 40, with a `label` bubble   | Outside the target, pointing in. Never covers it                           |
+| Box       | 3 px line, corner `control` | 10 outside the target. Label below, or above near the bottom of the screen |
+| Underline | 4 px                        | Just under the words                                                       |
+| Number    | 27 square or wider          | Beside the target when there’s room, otherwise on its edge                 |
 
-They appear in 500 ms, take no clicks and are left out of Opensky’s own screenshots. Labels stay on one line up to 280 wide, then wrap.
+They appear in 500 ms, take no clicks and are left out of Opensky’s own screenshots. Labels stay on one line up to 280 wide, then wrap. On a desktop that shares every display as one surface, the mark and its label stay on the monitor the action happens on.
 
 **In the app.** `app/overlay.html`, `app/overlay.js`, `app/label.css`, `app/controls/numbers.js`.
 
