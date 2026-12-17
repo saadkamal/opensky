@@ -974,9 +974,17 @@ const screens = {
       show(
         copy(
           tr("Open it from the tray"),
-          tr(
-            "Other apps already use the usual shortcuts. You can choose your own keys in Settings.",
-          ),
+          prefs.sway
+            ? tr(
+                "Add a shortcut in your Sway config that runs opensky --toggle.",
+              )
+            : prefs.shortcutFixed
+              ? tr(
+                  "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Opensky.",
+                )
+              : tr(
+                  "Other apps already use the usual shortcuts. You can choose your own keys in Settings.",
+                ),
         ),
         foot(primary(tr("Continue"), after)),
       );

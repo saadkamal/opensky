@@ -4,6 +4,7 @@ const { homedir } = require("node:os");
 const { gnome, isGnomeWayland } = require("./gnome");
 const { normalizeShortcut } = require("./commands");
 const { waylandCommands, scrollSteps } = require("./wayland");
+const { isSwayWayland, sway: createSway } = require("./sway");
 
 function run(file, args, stdin, signal) {
   signal?.throwIfAborted();
@@ -119,6 +120,7 @@ function linux(env = process.env, exec = run) {
     const driver = gnome();
     return {
       ...driver,
+      globalKeys: false,
       launch: (name) => launch(name, gnomeApps),
       async press(value) {
         const names = normalizeShortcut(value).split("+");
@@ -128,9 +130,12 @@ function linux(env = process.env, exec = run) {
     };
   }
   const hypr = Boolean(env.HYPRLAND_INSTANCE_SIGNATURE);
+  const sway = env.OPENSKY_WAYLAND_LOCAL !== "1" && isSwayWayland(env);
+  const swayBackend = sway ? createSway(env, exec) : undefined;
+  const waylandInput = hypr || sway;
   function supported() {
-    if (!hypr && env.WAYLAND_DISPLAY)
-      throw Error("Input requires GNOME, Hyprland or an X11 session.");
+    if (!waylandInput && env.WAYLAND_DISPLAY)
+      throw Error("Input requires GNOME, Hyprland, Sway or an X11 session.");
   }
   async function dispatch(expr) {
     const output = await exec("hyprctl", ["dispatch", expr]);
@@ -139,13 +144,22 @@ function linux(env = process.env, exec = run) {
   }
   return {
     hypr,
+    sway,
+    // XWayland shortcuts cannot see keys while a native Wayland client has
+    // focus, so Sway reviews must not advertise one.
+    globalKeys: !sway,
     wayland: waylandCommands(env, exec),
     launch,
     typing: () => false,
+    active: swayBackend?.active,
+    selfFocused: swayBackend?.selfFocused,
+    focus: swayBackend?.focus,
+    sticky: swayBackend?.sticky,
     // Ask X for the actual input focus. A window manager's active window
     // can lag behind it, and the focused child may have no WM_CLASS.
-    keyboardTarget:
-      env.WAYLAND_DISPLAY || hypr
+    keyboardTarget: swayBackend
+      ? swayBackend.active
+      : env.WAYLAND_DISPLAY || hypr
         ? undefined
         : async (signal) => {
             const id = (
@@ -160,16 +174,20 @@ function linux(env = process.env, exec = run) {
               ? id
               : null;
           },
-    async release() {
+    async release(signal) {
+      if (swayBackend) return swayBackend.release(signal);
       if (hypr) await dispatch("hl.dsp.focus({ last = true })");
+      return undefined;
     },
-    async cursor() {
+    async cursor(signal) {
+      if (swayBackend) return swayBackend.cursor(signal);
       const { x, y } = JSON.parse(await exec("hyprctl", ["-j", "cursorpos"]));
       if (!Number.isFinite(x) || !Number.isFinite(y))
         throw Error("Cannot read the Hyprland pointer.");
       return { x, y };
     },
-    async monitor() {
+    async monitor(signal) {
+      if (swayBackend) return swayBackend.monitor(signal);
       const monitors = JSON.parse(await exec("hyprctl", ["-j", "monitors"]));
       if (monitors.length !== 1)
         throw Error(
@@ -192,13 +210,14 @@ function linux(env = process.env, exec = run) {
       supported();
       if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y))
         throw Error("Invalid pointer coordinates.");
+      if (swayBackend) return swayBackend.move({ x, y });
       if (hypr)
         return dispatch("hl.dsp.cursor.move({ x = " + x + ", y = " + y + " })");
       await exec("xdotool", ["mousemove", String(x), String(y)]);
     },
     async click(_, button, count) {
       supported();
-      if (hypr) {
+      if (waylandInput) {
         for (let i = 0; i < count; i++)
           await exec("wlrctl", ["pointer", "click", button]);
       } else
@@ -213,7 +232,8 @@ function linux(env = process.env, exec = run) {
       supported();
       if (!dy) return;
       const steps = scrollSteps(dy);
-      if (hypr) await exec("wlrctl", ["pointer", "scroll", String(steps), "0"]);
+      if (waylandInput)
+        await exec("wlrctl", ["pointer", "scroll", String(steps), "0"]);
       else
         await exec("xdotool", [
           "click",
@@ -228,7 +248,7 @@ function linux(env = process.env, exec = run) {
       supported();
       signal?.throwIfAborted();
       const { mods, key } = chord(value);
-      if (hypr) {
+      if (waylandInput) {
         const wtypeMods = mods.map((m) => (m === "super" ? "logo" : m));
         await exec("wtype", [
           ...wtypeMods.flatMap((m) => ["-M", m]),
@@ -253,9 +273,13 @@ function linux(env = process.env, exec = run) {
         throw error;
       }
     },
+    async copyImage(png, signal) {
+      if (!swayBackend) throw Error("Image clipboard copy requires Sway.");
+      await swayBackend.copyImage(png, signal);
+    },
     async type(text, signal) {
       supported();
-      if (hypr) await exec("wtype", ["-"], text, signal);
+      if (waylandInput) await exec("wtype", ["-"], text, signal);
       else
         await exec(
           "xdotool",

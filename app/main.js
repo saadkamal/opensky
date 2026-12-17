@@ -21,9 +21,7 @@ const linux = process.platform === "linux";
 const driver = linux ? require("./linux").linux() : require("./native");
 const { wayland } = driver;
 if (waylandOnly && !wayland) {
-  console.error(
-    "OPENSKY_WAYLAND_LOCAL requires a niri or Sway Wayland session.",
-  );
+  console.error("OPENSKY_WAYLAND_LOCAL requires a niri Wayland session.");
   return app.exit(1);
 }
 
@@ -85,6 +83,7 @@ const { Updates } = require("./updates");
 const { permissions, requestMicrophone, OldAccess } = require("./permissions");
 const { compact, BarBounds } = require("./bar-bounds");
 const { Visibility, watchActiveWindow } = require("./visibility");
+const { stickOnShow } = require("./sway-window");
 const { Guard, needsReview } = require("./controls/guard");
 const { Answer } = require("./controls/answer");
 const { frontApp } = require("./controls/front");
@@ -102,7 +101,8 @@ const {
 const { paste } = require("./paste");
 const { portalDisplay, portalSource } = require("./gnome");
 const { createShare, primarySource } = require("./share");
-const { Login, LOGIN_FLAG } = require("./login");
+const { Login } = require("./login");
+const { secondInstanceAction } = require("./instance");
 const {
   pointerMode,
   movedDuringAction,
@@ -163,15 +163,17 @@ function setupHandler(name, fn) {
   if (!waylandOnly) ipcMain.handle(name, fn);
 }
 const shortcuts = new LocalCommands();
-// Keep overlay bounds and input transparency under XWayland. Hyprland handles
-// actual input and capture, including native Wayland clients.
+// Keep overlay bounds and input transparency under XWayland. Electron cannot
+// position native Wayland toplevels, so Sway centers them. Hyprland and Sway
+// handle actual input and capture, including native Wayland clients.
 // GNOME does the same through its desktop portal.
-const compositor = Boolean(driver.hypr || driver.gnome);
+const compositor = Boolean(driver.hypr || driver.gnome || driver.sway);
 if (compositor) app.commandLine.appendSwitch("ozone-platform", "x11");
-// Electron selects Wayland or X11 before running this file. Let the GNOME
-// relaunch pass the original environment to Opensky itself, once.
+// Electron selects Wayland or X11 before running this file. Full compositor
+// control needs XWayland, so relaunch once with the original environment.
 const relaunch =
-  driver.gnome &&
+  compositor &&
+  !waylandOnly &&
   !process.argv.includes("--stop") &&
   !process.argv.some((arg) => arg.startsWith("--ozone-platform="));
 const providerEnv = relaunch ? {} : takeProviderEnvironment(process.env);
@@ -311,11 +313,14 @@ const guard = new Guard({
   approve: async (proposal) => {
     let keyboard = false;
     const spoken = await canHearAnswer(proposal.signal);
+    const bound = driver.sway
+      ? await driver.active(proposal.signal).catch(() => null)
+      : null;
     const allowed = await approve(proposal, tr, {
       locale,
       display: shared(),
       anchor: driver.gnome ? undefined : layout.anchor(),
-      globalKeys: !driver.gnome,
+      globalKeys: driver.globalKeys !== false,
       listen: spoken && listenForAnswer,
       onEnd: (why, question) => {
         answered = { why, question, effect: proposal.kind };
@@ -323,12 +328,16 @@ const guard = new Guard({
       onStop: () => stop(),
       onVisible: (visible) => {
         ui("review", visible);
-        visibility.review(visible);
+        if (!driver.sway) visibility.review(visible);
       },
       onShortcut: () => {
         keyboard = true;
       },
     });
+    // Pointer movement toward the Sway panel can change focus underneath it.
+    // Approval still belongs to the window bound before the panel appeared.
+    if (allowed && bound && !proposal.signal.aborted)
+      await driver.focus?.(bound, proposal.signal);
     if (allowed && keyboard && driver.waitForApprovalRelease) {
       const origin = screen.getCursorScreenPoint();
       const window = driver.active();
@@ -421,6 +430,7 @@ const permissionState = () =>
     undefined,
     undefined,
     driver.gnome,
+    driver.sway,
   );
 const login = new Login({ app });
 const updates = new Updates({
@@ -526,12 +536,12 @@ function settings() {
     reviewMode: reviewMode(),
     shareControls: config.shareControls === true,
     // Only these desktops can name their buttons.
-    controlNames: !driver.hypr && !driver.gnome,
+    controlNames: !driver.hypr && !driver.gnome && !driver.sway,
     pointerMode: pointerMode(config.pointerMode),
     speed: config.speed || "",
     shortcut,
     shortcutKeys: labels(shortcut),
-    shortcutFixed: !!driver.gnome,
+    shortcutFixed: !!driver.gnome || !!driver.sway,
     show: config.show || "both",
     startAtLogin: loginStatus.enabled,
     startAtLoginAvailable: loginStatus.available,
@@ -545,6 +555,7 @@ function settings() {
     platform: process.platform,
     hypr: !!driver.hypr,
     gnome: !!driver.gnome,
+    sway: !!driver.sway,
     permissions: permissionState(),
   };
 }
@@ -887,10 +898,14 @@ function choose(id) {
   if (id === "listen") ui("listen");
   if (id === "settings") ui("open", "main");
 }
+async function barFocused() {
+  if (!bar || bar.isDestroyed()) return false;
+  return driver.selfFocused ? driver.selfFocused() : bar.isFocused();
+}
 async function show() {
   if (!bar || bar.isDestroyed()) return;
   if (visibility) visibility.parked = false;
-  if (!bar.isFocused()) {
+  if (!(await barFocused())) {
     if (waylandOnly) {
       if (busy) stop();
       const { signal } = guard;
@@ -899,6 +914,7 @@ async function show() {
       previous = target;
     } else previous = driver.active?.();
   }
+  if (!bar || bar.isDestroyed()) return;
   bar.show();
   bar.focus();
   ui("focus");
@@ -933,15 +949,33 @@ async function testSharing() {
     }
   }
 }
+function waitBlur(win) {
+  if (!win.isFocused()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      win.removeListener("blur", done);
+      resolve();
+    };
+    const timer = setTimeout(done, 300);
+    win.once("blur", done);
+  });
+}
 async function release() {
   await share();
   if (!bar || bar.isDestroyed()) return;
-  if (!bar.isFocused()) {
+  if (!(await barFocused())) {
     if (driver.gnome) await driver.release();
     return;
   }
+  if (!bar || bar.isDestroyed()) return;
   if (driver.hypr) {
     await driver.release();
+    return;
+  }
+  if (driver.sway) {
+    if (!(await driver.release())) bar.hide();
+    else await waitBlur(bar);
     return;
   }
   if (linux) {
@@ -1001,6 +1035,20 @@ function cancel() {
   ui("cancel");
   if (!numbers.active) clearOverlay();
 }
+function restoreBar() {
+  if (!visibility?.restore() || !driver.sway || bar.isDestroyed()) return;
+  // showInactive() still maps the XWayland bar as a focused window in Sway.
+  // Give focus back to the previous app, as showInactive does on other desktops.
+  let timer;
+  const refocus = () => {
+    clearTimeout(timer);
+    bar.removeListener("focus", refocus);
+    if (!bar.isDestroyed() && bar.isFocused()) driver.release().catch(() => {});
+  };
+  timer = setTimeout(refocus, 250);
+  bar.once("focus", refocus);
+  if (bar.isFocused()) refocus();
+}
 function stop(message = "") {
   numbers.clear();
   shortcuts.reset();
@@ -1015,7 +1063,7 @@ function stop(message = "") {
   // Release the OCR pool with the session; a new one is built on demand.
   closeLabelWorker();
   voice = busy = false;
-  visibility?.restore();
+  restoreBar();
   presence?.setToolTip("Opensky");
   globalShortcut.unregister("Escape");
   ui("reset");
@@ -1032,7 +1080,7 @@ function finish(message, kind = "done") {
     message = unsure(tr);
   }
   guard.reset(numbers.active);
-  visibility?.restore();
+  restoreBar();
   presence?.setToolTip(voice ? listeningTip() : "Opensky");
   disarm();
   busy = false;
@@ -1051,6 +1099,12 @@ function finish(message, kind = "done") {
 // Only monitor physical input while a model is deciding what to do.
 const cursor = () =>
   compositor ? driver.cursor() : screen.getCursorScreenPoint();
+async function observePointer() {
+  const point = await cursor();
+  // Electron's XWayland focus can flip while Sway keeps focus on the previous
+  // window, especially with focus_follows_mouse and the bar under the pointer.
+  return { point, focused: await barFocused() };
+}
 let monitor;
 function disarm() {
   clearInterval(monitor);
@@ -1064,9 +1118,9 @@ function arm() {
     async () => {
       if (reading) return;
       reading = true;
-      let current;
+      let sample;
       try {
-        current = await cursor();
+        sample = await observePointer();
       } catch (e) {
         if (id === monitor) stop(e.message);
         return;
@@ -1075,12 +1129,12 @@ function arm() {
       }
       if (id !== monitor) return;
       if (bar.isDestroyed()) return disarm();
-      if (moved(current) || driver.typing() || bar.isFocused()) {
+      if (moved(sample.point) || sample.focused || driver.typing()) {
         live?.interrupt();
         finish(tr("Paused. You took over."), "paused");
       }
     },
-    driver.hypr ? 140 : 45,
+    driver.hypr || driver.sway ? 140 : 45,
   ));
 }
 let requestId = 0;
@@ -1238,16 +1292,17 @@ async function execute(steps, localOnly, resolveStep) {
   const { signal } = guard;
   const bounds = compositor ? await driver.monitor() : primary().bounds;
   const mode = pointerMode(config.pointerMode);
-  let last = await cursor(),
+  let last = (await observePointer()).point,
     result = "";
   const check = async (reviewed = false) => {
     if (token !== epoch) throw Error("Cancelled");
-    const current = await cursor();
+    const sample = await observePointer();
+    const current = sample.point;
     if (reviewed) last = current;
     if (token !== epoch) throw Error("Cancelled");
     if (
       movedDuringAction(mode, last, current) ||
-      bar.isFocused() ||
+      sample.focused ||
       driver.typing()
     )
       throw Error("Paused · You took control");
@@ -1316,17 +1371,19 @@ async function execute(steps, localOnly, resolveStep) {
       continue;
     }
     if (a === "copy_region") {
+      if (driver.sway && visibility.park()) await delay(35);
       const data = await media("crop", s);
       await check();
       const prefix = "data:image/png;base64,";
       if (!data.startsWith(prefix)) throw Error("Expected a PNG screenshot");
-      const image = new Blob(
-        [Buffer.from(data.slice(prefix.length), "base64")],
-        {
+      const png = Buffer.from(data.slice(prefix.length), "base64");
+      if (driver.sway) await driver.copyImage(png, signal);
+      else {
+        const image = new Blob([png], {
           type: "image/png",
-        },
-      );
-      await clipboard.write([new ClipboardItem({ "image/png": image })]);
+        });
+        await clipboard.write([new ClipboardItem({ "image/png": image })]);
+      }
       result = localOnly ? tr("Screenshot copied") : "Screenshot copied";
       continue;
     }
@@ -1452,9 +1509,13 @@ async function execute(steps, localOnly, resolveStep) {
         target,
       );
     else if (a === "type") {
-      for (const chunk of linux && !driver.gnome
-        ? [s.text]
-        : s.text.match(/.{1,60}/gsu)) {
+      const chunks =
+        linux && !driver.gnome
+          ? driver.sway
+            ? [...s.text]
+            : [s.text]
+          : s.text.match(/.{1,60}/gsu);
+      for (const chunk of chunks) {
         await checkKeys();
         await driver.type(chunk, signal);
         await delay(12);
@@ -1969,6 +2030,7 @@ function windowFor(file, options) {
   });
   win.setAlwaysOnTop(true, "floating");
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  if (driver.sticky) stickOnShow(win, (handle) => driver.sticky(handle));
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.loadFile(path.join(__dirname, file + ".html"));
@@ -1995,19 +2057,17 @@ function cleanup() {
   onDevice?.close();
   setup?.close();
 }
-if (relaunch) {
+const singleInstance = app.requestSingleInstanceLock({ waylandOnly });
+if (!singleInstance || process.argv.includes("--stop")) app.quit();
+else if (relaunch) {
+  app.releaseSingleInstanceLock();
   app.relaunch({
     // An AppImage unmounts its own executable when it exits.
     execPath: process.env.APPIMAGE || process.execPath,
     args: [...process.argv.slice(1), "--ozone-platform=x11"],
   });
   app.exit();
-} else if (
-  !app.requestSingleInstanceLock({ waylandOnly }) ||
-  process.argv.includes("--stop")
-)
-  app.quit();
-else
+} else
   app.whenReady().then(() => {
     startedAtLogin = login.launchedAtLogin();
     locale = language(app.getPreferredSystemLanguages()[0] || app.getLocale());
@@ -2090,18 +2150,18 @@ else
         remember,
       });
     }
-    const toggle = () => {
+    const toggle = async () => {
       if (!bar.isVisible() && setup?.pressed()) return;
-      if (bar.isVisible() && bar.isFocused()) {
+      if (bar.isVisible() && (await barFocused())) {
         stop();
-        bar.hide();
+        if (!bar.isDestroyed()) bar.hide();
       } else {
         open();
       }
     };
     hotkey = new Hotkey(globalShortcut, toggle);
-    // GNOME and the Wayland-only mode set their shortcut in the desktop.
-    if (!driver.gnome && !waylandOnly)
+    // GNOME, Sway and the Wayland-only mode set their shortcut in the desktop.
+    if (!driver.gnome && !driver.sway && !waylandOnly)
       hotkey.start(config.shortcut).then((value) => {
         shortcut = value;
         refreshSettings();
@@ -2117,16 +2177,14 @@ else
       if (!startedAtLogin || barReady) open();
     });
     app.on("second-instance", (_, argv, _cwd, data) => {
-      if (argv.includes("--stop")) {
+      const action = secondInstanceAction(argv, data, waylandOnly);
+      if (action === "stop") {
         stop();
         if (!bar.isDestroyed()) bar.hide();
       } else if (argv.includes("--settings") && !waylandOnly)
         choose("settings");
-      else if (
-        !argv.includes(LOGIN_FLAG) &&
-        Boolean(data?.waylandOnly) === waylandOnly
-      )
-        open();
+      else if (action === "toggle") toggle();
+      else if (action === "show") open();
     });
     function displayChanged() {
       if (bar.isDestroyed()) return;

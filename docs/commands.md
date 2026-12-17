@@ -45,8 +45,8 @@ run workflow select-view {"section":"Reports","heading":"Overview"}
 
 - `wait` pauses for 400 ms. `wait for` looks for a uniquely named accessible control for about four seconds. `expect` checks once.
 - `click Reports` looks up the control again before the click. Consecutive conditions and the next action must match the same active window. These checks use accessibility data. If the app or desktop does not expose a matching control, replay pauses.
-- Clicks, typing, most keyboard shortcuts, recording and copying screen regions require approval even if you’ve reduced prompts for model actions. Press Escape or Stop to interrupt. A failed check skips the remaining steps. Completed steps stay in effect.
-- The limited local mode for niri and Sway does not support workflows.
+- Clicks, typing, most keyboard shortcuts, recording and copying screen regions require approval even if you’ve reduced prompts for model actions. Press Escape where global shortcuts are available, or choose Stop to interrupt. A failed check skips the remaining steps. Completed steps stay in effect.
+- The limited local mode (`OPENSKY_WAYLAND_LOCAL=1`) for niri does not support workflows.
 
 Opensky stores names and step templates as plain text in `workflows.json` in its app data directory. Keep private text out of names and literal labels. The file excludes runtime inputs, audio and screen images. Opensky handles recognized typed and local Whisper workflow commands on your computer, including requests for missing workflows. Other voice connections may already be sharing audio and video, so stop live sharing before entering private information.
 

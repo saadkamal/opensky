@@ -18,11 +18,11 @@ const sway = {
 const window = { id: 42, pid: process.pid + 1 };
 const bar = { id: 43, pid: process.pid };
 
-function session(env = niri) {
+function session() {
   const controller = new AbortController();
   const state = { active: window, outputs: ["DP-1"], calls: [], controller };
   const { signal } = controller;
-  const driver = linux(env, async (file, args, input, running) => {
+  const driver = linux(niri, async (file, args, input, running) => {
     running.throwIfAborted();
     const reply = (value) => Buffer.from(JSON.stringify(value));
     switch (args.at(-1)) {
@@ -33,13 +33,8 @@ function session(env = niri) {
             state.outputs.map((name) => [name, { name, logical: {} }]),
           ),
         );
-      case "get_outputs":
-        assert.equal(file, "swaymsg");
-        return reply([
-          { active: false },
-          ...state.outputs.map((name) => ({ name, active: true })),
-        ]);
       case "focused-window":
+        assert.equal(file, "niri");
         return reply(
           state.active && {
             ...state.active,
@@ -47,17 +42,6 @@ function session(env = niri) {
             title: "Private",
           },
         );
-      case "get_tree":
-        return reply({
-          nodes: [
-            {
-              nodes: [],
-              floating_nodes: [
-                { ...state.active, focused: true, name: "Private" },
-              ],
-            },
-          ],
-        });
     }
     state.calls.push([file, args, input]);
     return state.run?.(file, running);
@@ -75,7 +59,7 @@ function session(env = niri) {
   return state;
 }
 
-test("the local adapter requires an explicit, unambiguous Wayland session", () => {
+test("the local adapter requires an explicit, unambiguous niri session", () => {
   for (const env of [
     { ...niri, OPENSKY_WAYLAND_LOCAL: undefined },
     { ...niri, WAYLAND_DISPLAY: undefined },
@@ -83,8 +67,9 @@ test("the local adapter requires an explicit, unambiguous Wayland session", () =
     { ...niri, XDG_CURRENT_DESKTOP: "GNOME" },
     { ...niri, XDG_CURRENT_DESKTOP: "niri:Hyprland" },
     { ...niri, NIRI_SOCKET: undefined },
-    { ...sway, NIRI_SOCKET: "stale" },
+    { ...niri, SWAYSOCK: "stale" },
     { ...niri, XDG_CURRENT_DESKTOP: "niri:sway" },
+    sway,
     { ...sway, XDG_CURRENT_DESKTOP: "unknown" },
   ])
     assert(!linux(env).wayland);
@@ -98,28 +83,25 @@ test("the opt-in never grants the model-facing driver Wayland input", async () =
   await assert.rejects(driver.scroll(100), /Hyprland/);
 });
 
-for (const env of [niri, sway]) {
-  test(env.XDG_CURRENT_DESKTOP + " never schedules a key or text", async () => {
-    const s = session(env);
-    for (const command of ["press enter", "press primary+a", "type hello"]) {
-      s.active = window;
-      await assert.rejects(s.send(command, assert.fail), /Unsupported action/);
-    }
-    assert.deepEqual(s.calls, []);
-  });
+test("niri never schedules a key or text", async () => {
+  const s = session();
+  for (const command of ["press enter", "press primary+a", "type hello"]) {
+    s.active = window;
+    await assert.rejects(s.send(command, assert.fail), /Unsupported action/);
+  }
+  assert.deepEqual(s.calls, []);
+});
 
-  test(
-    env.XDG_CURRENT_DESKTOP + " cancels scroll before dispatch",
-    async () => {
-      const s = session(env);
-      await assert.rejects(
-        s.send("scroll down", () => s.controller.abort()),
-        { name: "AbortError" },
-      );
-      assert.deepEqual(s.calls, []);
+test("niri cancels scroll before dispatch", async () => {
+  const s = session();
+  await assert.rejects(
+    s.send("scroll down", () => s.controller.abort()),
+    {
+      name: "AbortError",
     },
   );
-}
+  assert.deepEqual(s.calls, []);
+});
 
 test("ambiguous displays, stale focus and a mismatched session never receive input", async () => {
   const s = session();
@@ -165,7 +147,7 @@ test("malformed IPC replies do not disclose window titles", async () => {
 });
 
 test("scroll and screenshot use fixed argv and one verified output", async () => {
-  const s = session(sway);
+  const s = session();
   const image = Buffer.from("example");
   s.run = (file) => (file === "grim" ? image : undefined);
   await s.send("scroll up");
@@ -191,7 +173,7 @@ test("a focus change during capture leaves the clipboard alone", async () => {
 });
 
 test("Stop during capture never replaces the clipboard", async () => {
-  const s = session(sway);
+  const s = session();
   s.run = () => {
     s.controller.abort();
     return Buffer.from("image");

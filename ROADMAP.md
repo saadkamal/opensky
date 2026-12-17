@@ -22,7 +22,7 @@ We still need a Windows 11 result with Smart App Control enabled. The issues bel
 ## Next · Close the gaps
 
 - **App launching.** Check Chrome on both system and per-user Windows installs, including the missing-app case in [#28](https://github.com/saadkamal/opensky/issues/28). Coordinate with the existing contributor before writing code.
-- **Linux.** Verify that sharing ends on Stop on [GNOME Wayland](https://github.com/saadkamal/opensky/issues/55). Check the [four experimental commands](docs/linux.md#niri-and-sway) on one display on [niri or Sway](https://github.com/saadkamal/opensky/issues/85).
+- **Linux.** Verify that sharing ends on Stop on [GNOME Wayland](https://github.com/saadkamal/opensky/issues/55). Check the [four experimental commands](docs/linux.md#niri) on one display on [niri](https://github.com/saadkamal/opensky/issues/85).
 - **Regression tests.** In [#149](https://github.com/saadkamal/opensky/issues/149), show that replaying a workflow after a manual page change cannot click Next twice. In [#45](https://github.com/saadkamal/opensky/issues/45), start with a simulated desktop that changes focus during approval.
 
 ## In progress · A simpler Opensky

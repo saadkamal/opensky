@@ -34,10 +34,11 @@ class Visibility {
     else if (!this.win.isFocused()) this.win.hide();
   }
   restore() {
-    if (!this.parked) return;
+    if (!this.parked) return false;
     this.parked = false;
-    if (!this.win.isDestroyed() && !this.win.isVisible())
-      this.win.showInactive();
+    const show = !this.win.isDestroyed() && !this.win.isVisible();
+    if (show) this.win.showInactive();
+    return show;
   }
 }
 

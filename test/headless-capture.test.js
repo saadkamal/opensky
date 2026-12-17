@@ -89,6 +89,71 @@ test("X11 refuses plain Wayland, a missing display and unreadable output", async
   assert.throws(() => createScreen({ platform: "aix" }), /not supported/);
 });
 
+test("Sway reuses layout geometry, wl-find-cursor and focus for capture", async () => {
+  const output = {
+    name: "DP-2",
+    active: true,
+    rect: { x: 100, y: 50, width: 2560, height: 1440 },
+    scale: 1.5,
+  };
+  const { calls, exec } = fake((file, args) => {
+    if (args.includes("get_outputs"))
+      return Buffer.from(JSON.stringify([output]));
+    if (file === "wl-find-cursor") return Buffer.from("300 400\n");
+    if (args.includes("get_tree"))
+      return Buffer.from(
+        JSON.stringify({
+          nodes: [{ id: 42, pid: process.pid + 1, focused: true }],
+        }),
+      );
+    return image;
+  });
+  const screen = createScreen({
+    platform: "linux",
+    env: {
+      WAYLAND_DISPLAY: "wayland-1",
+      SWAYSOCK: "test",
+      XDG_CURRENT_DESKTOP: "Sway:wlroots",
+    },
+    exec,
+  });
+  assert.deepEqual(await screen.bounds(), {
+    x: 100,
+    y: 50,
+    width: 2560,
+    height: 1440,
+  });
+  assert.deepEqual(await screen.cursor(), { x: 400, y: 450 });
+  assert.equal(await screen.focus(), "42");
+  assert.equal(await screen.frame(), "data:image/jpeg;base64," + b64);
+  assert.deepEqual(calls.at(-1), [
+    "grim",
+    "-o",
+    "DP-2",
+    "-s",
+    "0.5625",
+    "-t",
+    "jpeg",
+    "-q",
+    "78",
+    "-",
+  ]);
+  assert.equal(
+    await screen.crop({ x: 500, y: 0, w: 500, h: 500 }),
+    "data:image/png;base64," + b64,
+  );
+  assert.deepEqual(calls.at(-1), [
+    "grim",
+    "-g",
+    "1380,50 1280x720",
+    "-t",
+    "png",
+    "-l",
+    "1",
+    "-",
+  ]);
+});
+
 test("Hyprland reuses the driver geometry and scales grim output", async () => {
   const output = {
     name: "DP-2",

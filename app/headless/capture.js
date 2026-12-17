@@ -6,6 +6,7 @@ const fs = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
 const { linux } = require("../linux");
+const { isSwayWayland } = require("../sway");
 
 // A cancel stops the helper, so the files it writes can be removed.
 function run(file, args, signal) {
@@ -174,6 +175,54 @@ function hyprland(exec, env) {
         ),
         /^0x[0-9a-f]+$/i,
       ),
+    async frame(signal) {
+      const m = await driver.monitor();
+      const scale = Math.min(1, 1440 / Math.max(m.width, m.height));
+      return jpeg(
+        await guard(exec, signal)("grim", [
+          "-o",
+          m.name,
+          "-s",
+          String(scale),
+          "-t",
+          "jpeg",
+          "-q",
+          "78",
+          "-",
+        ]),
+      );
+    },
+    async crop(arg, signal) {
+      const m = await driver.monitor();
+      const r = region(arg, m.width, m.height);
+      const geometry =
+        m.x + r.x + "," + (m.y + r.y) + " " + r.width + "x" + r.height;
+      return png(
+        await guard(exec, signal)("grim", [
+          "-g",
+          geometry,
+          "-t",
+          "png",
+          "-l",
+          "1",
+          "-",
+        ]),
+      );
+    },
+  };
+}
+
+function sway(exec, env) {
+  const runSway = (file, args, _stdin, signal) => exec(file, args, signal);
+  const driver = linux(env, runSway);
+  return {
+    bounds: async () => {
+      const { x, y, width, height } = await driver.monitor();
+      return { x, y, width, height };
+    },
+    cursor: () => driver.cursor(),
+    focus: async (signal) =>
+      windowId((await driver.active(signal)) || "", /^\d+$/),
     async frame(signal) {
       const m = await driver.monitor();
       const scale = Math.min(1, 1440 / Math.max(m.width, m.height));
@@ -420,10 +469,13 @@ function createScreen({
 } = {}) {
   if (platform === "darwin") return mac(exec, native || quartz());
   if (platform === "win32") return windows(exec, native || user32());
-  if (platform === "linux")
+  if (platform === "linux") {
+    if (env.OPENSKY_WAYLAND_LOCAL !== "1" && isSwayWayland(env))
+      return sway(exec, env);
     return env.HYPRLAND_INSTANCE_SIGNATURE
       ? hyprland(exec, env)
       : x11(exec, env);
+  }
   throw Error("Screen capture is not supported on " + platform + ".");
 }
 

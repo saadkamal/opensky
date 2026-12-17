@@ -104,11 +104,14 @@ test("review reveals only a parked bar and preserves focus takeover", () => {
 test("Visibility.park ignores a destroyed window instead of throwing", () => {
   const win = fakeWindow();
   const visibility = new Visibility(win);
+  assert.equal(visibility.restore(), false);
   assert.equal(visibility.park(), true);
-  visibility.restore();
+  assert.equal(visibility.restore(), true);
+  assert.equal(visibility.restore(), false);
+  assert.equal(visibility.park(), true);
   win.destroy();
   assert.equal(visibility.park(), false);
-  assert.doesNotThrow(() => visibility.restore());
+  assert.equal(visibility.restore(), false);
 });
 
 test("watchActiveWindow polls unfocused live windows and stops safely on destroy or stop()", async () => {
