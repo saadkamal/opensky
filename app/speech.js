@@ -28,8 +28,15 @@ function noTranscript(client) {
   client.done(client.tr?.(message) ?? message);
 }
 class Speech {
-  constructor(start, submit, prepare, rate = 24000) {
+  constructor(
+    start,
+    submit,
+    prepare,
+    rate = 24000,
+    platform = process.platform,
+  ) {
     this.rate = rate;
+    this.platform = platform;
     this.pauseBlocks = 18;
     this.prepare = prepare;
     this.start = start;
@@ -37,7 +44,10 @@ class Speech {
     this.reset();
   }
   useLocalTranscription(recognize, onPartial) {
-    this.pauseBlocks = 13;
+    // Windows microphone and audio-device pipelines can split natural pauses
+    // more aggressively. Give speakers 600 ms to finish a thought, while
+    // keeping the 260 ms fast path on other platforms.
+    this.pauseBlocks = this.platform === "win32" ? 30 : 13;
     this.recognize = recognize;
     this.onPartial = onPartial;
   }

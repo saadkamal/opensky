@@ -71,7 +71,7 @@ I played “Scroll down” and “Scroll up” in real time through the voice pi
 | [Whisper with ChatGPT connected](benchmarks/scroll-chatgpt.jsonl) | 260.5 ms | 266 ms | 265–269 ms | 10/10 |
 | [Whisper alone](benchmarks/scroll-local.jsonl) | 260.45 ms | 267 ms | 262–271 ms | 10/10 |
 
-Both medians fall in my **200–300 ms** target range for a familiar voice shortcut. Every warm trial finished in under 300 ms. The 1 ms gap is too small to prefer one setup. The pause itself takes about 260 ms.
+Both medians fall in my **200–300 ms** target range for a familiar voice shortcut. Every warm trial finished in under 300 ms. The 1 ms gap is too small to prefer one setup. The pause itself takes about 260 ms on the measured Mac setup. This fork uses a 600 ms silence boundary for local Whisper transcription on Windows (with speculative transcription starting after 460 ms); the longer Windows boundary favors complete sentences over the lowest possible command latency.
 
 - **Start** is delivery of the last loud 20 ms block. **Finish** is the first matching paint event in a 500 × 352 offscreen window set to 60 fps. Each log retains a separate warm-up trial, excluded from the table.
 - **Machine** was an Apple M3 Max with 48 GB of memory, macOS 27.2.1 and Electron 45.7.0. I used the [speech code at 28cee97](https://github.com/saadkamal/opensky/tree/28cee97/app), macOS Samantha, 16 kHz mono PCM, English, multilingual Whisper `base` and [whisper.cpp](https://github.com/ggml-org/whisper.cpp/tree/96ec4d9823e9d0211944172da35f9f29134af990) with four threads.
