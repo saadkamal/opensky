@@ -133,8 +133,8 @@ const korean = {
   "OpenAI-compatible API": "OpenAI 호환 API",
   "Base URL": "기본 URL",
   "API key (optional)": "API 키(선택 사항)",
-  "Use HTTPS or a local server. Opensky adds /chat/completions.":
-    "HTTPS 또는 로컬 서버를 사용하세요. Opensky가 /chat/completions를 덧붙입니다.",
+  "Use HTTPS or a local server. Opensky adds {path}.":
+    "HTTPS 또는 로컬 서버를 사용하세요. Opensky가 {path}를 덧붙입니다.",
   "Saving a new URL clears the previous key and turns off automatic listening.":
     "새 URL을 저장하면 이전 키가 삭제되고 자동 듣기가 꺼집니다.",
   "Save the new API URL first. You can then turn on automatic listening here.":
@@ -524,8 +524,8 @@ const simplifiedChinese = {
   "OpenAI-compatible API": "兼容 OpenAI 的 API",
   "Base URL": "基础 URL",
   "API key (optional)": "API 密钥（可选）",
-  "Use HTTPS or a local server. Opensky adds /chat/completions.":
-    "请使用 HTTPS 或本地服务器。Opensky 会自动添加 /chat/completions。",
+  "Use HTTPS or a local server. Opensky adds {path}.":
+    "请使用 HTTPS 或本地服务器。Opensky 会自动添加 {path}。",
   "Saving a new URL clears the previous key and turns off automatic listening.":
     "保存新地址会清除原来的密钥，并关闭自动聆听。",
   "Save the new API URL first. You can then turn on automatic listening here.":
@@ -1003,8 +1003,8 @@ const traditionalChinese = {
   "OpenAI-compatible API": "相容於 OpenAI 的 API",
   "Base URL": "基底網址",
   "API key (optional)": "API 金鑰（選填）",
-  "Use HTTPS or a local server. Opensky adds /chat/completions.":
-    "請使用 HTTPS 或本機伺服器。Opensky 會自動加上 /chat/completions。",
+  "Use HTTPS or a local server. Opensky adds {path}.":
+    "請使用 HTTPS 或本機伺服器。Opensky 會自動加上 {path}。",
   "Saving a new URL clears the previous key and turns off automatic listening.":
     "儲存新網址會清除原本的金鑰，並關閉自動聆聽。",
   "Save the new API URL first. You can then turn on automatic listening here.":

@@ -272,6 +272,27 @@ test("stdin exits 0 when every request succeeds", async () => {
   assert.equal(run.clients.length, 1);
 });
 
+test("stdin resets status deduplication after done and error", async () => {
+  const run = harness({
+    stdin: "first\nsecond\nthird\n",
+    async ask(client, text) {
+      if (text === "first") {
+        client.status("Looking…");
+        return client.done("ok first");
+      }
+      if (text === "second") {
+        client.status("Looking…");
+        return client.fail("Nope");
+      }
+      client.status("Looking… again");
+      client.done("ok third");
+    },
+  });
+  assert.equal(await run.code, 1);
+  assert.equal(run.stdout(), "ok first\nok third\n");
+  assert.equal(run.stderr(), "Looking…\nLooking…\nNope\nLooking… again\n");
+});
+
 test("a built-in command runs without the model", async () => {
   const run = harness({ argv: ["scroll", "down"], ask: assert.fail });
   assert.equal(await run.code, 0);

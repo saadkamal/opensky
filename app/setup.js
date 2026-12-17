@@ -200,7 +200,7 @@ let customRoot = "";
 function updateCustomRoot() {
   const cred = prefs.credentials.custom;
   let root = "";
-  let hint = tr("Use HTTPS or a local server. Opensky adds /chat/completions.");
+  let hint;
   try {
     root = normalizeBaseUrl($("baseUrl").value);
   } catch (error) {
@@ -216,7 +216,11 @@ function updateCustomRoot() {
     hint = tr(
       "Saving a new URL clears the previous key and turns off automatic listening.",
     );
-  $("baseHint").textContent = hint;
+  $("baseHint").textContent =
+    hint ||
+    tr("Use HTTPS or a local server. Opensky adds {path}.", {
+      path: chatCompletionsPath(root),
+    });
   $("key").disabled = !root || fromEnv;
   $("key").placeholder = fromEnv
     ? tr("Using {variable}", { variable: "OPENSKY_CUSTOM_API_KEY" })
