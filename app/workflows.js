@@ -47,6 +47,10 @@ function compile(lines) {
     } else if (step.action === "type" || /[{}]/.test(line)) {
       throw Error("Use a separate input such as type {{query}}.");
     }
+    // A literal control name must pass the same rule replay applies. Values
+    // for a field are checked when they are supplied then.
+    if (target && !field && (!step.text.trim() || step.text.length > 96))
+      throw Error("Expected a control name up to 96 characters.");
     if (!target) validate([step]);
     return step;
   });
