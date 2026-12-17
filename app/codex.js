@@ -3,13 +3,33 @@ const { createHash } = require("node:crypto");
 const { createInterface } = require("node:readline");
 const { homedir, tmpdir } = require("node:os");
 const { join, dirname, delimiter } = require("node:path");
-const { existsSync, realpathSync } = require("node:fs");
+const { existsSync, realpathSync, accessSync, constants } = require("node:fs");
 const { tool, validate, maxSteps, LocalCommands } = require("./commands");
 const { ready, transcribe } = require("./local-services");
 const { instructions } = require("./realtime");
 const { Speech, noTranscript } = require("./speech");
 const { takeProviderEnvironment } = require("./providers");
 const { connectorPath } = require("./connector");
+
+function nodeFor(file) {
+  const sibling = join(dirname(file), "node");
+  if (existsSync(sibling)) return sibling;
+  // Finder can start Opensky without either Homebrew prefix on PATH.
+  if (process.platform === "darwin") {
+    const dirs = (process.env.PATH || "").split(delimiter);
+    for (const dir of [...dirs, "/opt/homebrew/bin", "/usr/local/bin"]) {
+      if (!dir.startsWith("/")) continue;
+      const candidate = join(dir, "node");
+      try {
+        accessSync(candidate, constants.X_OK);
+        return candidate;
+      } catch {
+        // Keep looking for an executable.
+      }
+    }
+  }
+  return "node";
+}
 
 function command() {
   const own = connectorPath();
@@ -33,8 +53,7 @@ function command() {
     if (existsSync(file)) {
       const real = realpathSync(file);
       if (!real.endsWith(".js")) return [file, []];
-      const node = join(dirname(file), "node");
-      return [existsSync(node) ? node : "node", [real]];
+      return [nodeFor(file), [real]];
     }
     const js = join(dir, "node_modules", "@openai", "codex", "bin", "codex.js");
     if (win && existsSync(js)) return ["node.exe", [js]];
