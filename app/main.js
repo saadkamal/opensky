@@ -100,7 +100,7 @@ const {
   reviewCount,
 } = require("./controls/review");
 const { paste } = require("./paste");
-const { portalDisplay, portalSource } = require("./gnome");
+const { portalDisplay, portalSource, windowTypes } = require("./gnome");
 const { createShare, primarySource } = require("./share");
 const { Login, LOGIN_FLAG } = require("./login");
 const {
@@ -2047,18 +2047,16 @@ else
         return callback(null);
       sharing.answer(callback);
     });
-    // GNOME forgets skipTaskbar when a window hides, then announces that it
-    // “is ready” each time it returns. A toolbar never gets that notification.
-    const type = driver.gnome ? { type: "toolbar" } : {};
+    const type = (name) => (driver.gnome ? { type: windowTypes[name] } : {});
     overlay = windowFor("overlay", {
       focusable: false,
-      ...type,
+      ...type("overlay"),
       ...primary().bounds,
     });
     overlay.setIgnoreMouseEvents(true);
     bar = windowFor("bar", {
       ...compact,
-      ...(mac ? { type: "panel" } : type),
+      ...(mac ? { type: "panel" } : type("bar")),
     });
     visibility = new Visibility(bar);
     if (waylandOnly)

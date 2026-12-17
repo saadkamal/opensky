@@ -8,6 +8,7 @@ const {
   isGnomeWayland,
   portalDisplay,
   portalSource,
+  windowTypes,
 } = require("../app/gnome");
 const { linux } = require("../app/linux");
 const { permissions } = require("../app/permissions");
@@ -457,4 +458,9 @@ assert "A" not in portal.layout_keys("ir") and "س" in portal.layout_keys("ir")
   if (ready.status !== 0) return t.skip("needs PyGObject and GStreamer");
   const result = spawnSync("/usr/bin/python3", ["-c", code, file]);
   assert.equal(result.status, 0, String(result.stderr));
+});
+
+test("GNOME lets people drag the bar but never announces either window", () => {
+  // Mutter refuses to move a toolbar, so dragging the bar did nothing.
+  assert.deepEqual(windowTypes, { overlay: "toolbar", bar: "utility" });
 });

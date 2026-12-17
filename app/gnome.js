@@ -27,6 +27,11 @@ const symbols = {
   meta: 0xffeb,
 };
 
+// GNOME forgets skipTaskbar when a window hides, then announces that it “is
+// ready” each time it returns. Neither of these types gets that notification.
+// GNOME refuses to move a toolbar, so the bar has to be a utility window.
+const windowTypes = { overlay: "toolbar", bar: "utility" };
+
 function isGnomeWayland(env) {
   return Boolean(
     env.WAYLAND_DISPLAY &&
@@ -314,4 +319,11 @@ function gnome(options) {
     paste: () => portal.call("paste"),
   };
 }
-module.exports = { gnome, isGnomeWayland, portalDisplay, portalSource, Portal };
+module.exports = {
+  gnome,
+  isGnomeWayland,
+  portalDisplay,
+  portalSource,
+  windowTypes,
+  Portal,
+};
