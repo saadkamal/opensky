@@ -469,9 +469,13 @@ const pages = {
     if (prefs.shortcutFixed)
       return [
         tip(
-          tr(
-            "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Opensky.",
-          ),
+          prefs.sway
+            ? tr(
+                "Add a shortcut in your Sway config that runs opensky --toggle.",
+              )
+            : tr(
+                "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Opensky.",
+              ),
         ),
       ];
     return [

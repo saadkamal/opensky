@@ -40,7 +40,7 @@ Mac 與 Windows 下載檔均已簽署，Apple 也已對 Mac 應用程式及磁�
 
 在 [GNOME / Wayland](../linux.md#gnome-on-wayland) 上，Opensky 會向系統要求分享螢幕與控制桌面的權限。在授權視窗中選擇要分享的螢幕，啟用 **Allow Remote Interaction**，再按 **Share**。按下 Opensky 的 **Stop** 即可停止分享。
 
-在 niri 或 Sway 上試用[實驗性本機模式](../linux.md#niri-and-sway)時，請只啟用一台螢幕。指令列只支援四類本機指令，例如 `label Hello`、`open calculator`、`scroll down` 和 `screenshot`。此模式不支援點按、鍵盤操作、語音或模型請求。執行 `screenshot` 前請先隱藏私人內容。全螢幕截圖會直接複製到剪貼簿，不會跳出授權視窗。
+在 niri 上試用[實驗性本機模式](../linux.md#niri)時，請只啟用一台螢幕。指令列只支援四類本機指令，例如 `label Hello`、`open calculator`、`scroll down` 和 `screenshot`。此模式不支援點按、鍵盤操作、語音或模型請求。執行 `screenshot` 前請先隱藏私人內容。全螢幕截圖會直接複製到剪貼簿，不會跳出授權視窗。
 
 ## 用語音購物
 

@@ -177,6 +177,32 @@ test("permission checks represent the active OS and missing Omarchy tools", () =
     ).input,
     "help",
   );
+  const sway = permissions("linux", null, false, {}, () => true, false, true);
+  assert.deepEqual([sway.input, sway.screen], ["ready", "test"]);
+  assert.match(sway.detail, /Sway tools found/);
+  assert.match(
+    permissions(
+      "linux",
+      null,
+      false,
+      {},
+      (bin) => bin !== "wl-find-cursor",
+      false,
+      true,
+    ).detail,
+    /wl-find-cursor/,
+  );
+  const noGrim = permissions(
+    "linux",
+    null,
+    false,
+    {},
+    (bin) => bin !== "grim",
+    false,
+    true,
+  );
+  assert.equal(noGrim.screen, "help");
+  assert.match(noGrim.screenDetail, /grim/);
 });
 test("a covered target parks the bar once and restores it without taking focus", () => {
   let visible = true,

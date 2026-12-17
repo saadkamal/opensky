@@ -47,7 +47,9 @@
 
 **Using GNOME on Wayland?** [Set up the desktop portal](docs/linux.md#gnome-on-wayland). Approve GNOME’s permission dialog when it opens.
 
-**Using niri or Sway?** Try the [experimental mode](docs/linux.md#niri-and-sway) for `scroll`, `screenshot`, `open` and `label` on one active display. Keyboard commands, voice and model requests are disabled.
+**Using Sway?** The current source branch adds a native [Sway full mode](docs/linux.md#sway) for model-driven control. The 0.9.0 release does not include it.
+
+**Using niri?** Try the [experimental mode](docs/linux.md#niri) for `scroll`, `screenshot`, `open` and `label` on one active display. Keyboard commands, voice and model requests are disabled.
 
 ### Updates
 

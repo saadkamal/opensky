@@ -1,6 +1,6 @@
 # Linux and Omarchy
 
-The 0.9.0 Linux x64 downloads support **X11** and **Omarchy with Hyprland** on one active display. You can also use the [GNOME desktop portal on Wayland](#gnome-on-wayland) or try a limited local mode on [niri and Sway](#niri-and-sway). Run it as your regular user.
+The 0.9.0 Linux x64 downloads support **X11** and **Omarchy with Hyprland** on one active display. You can also use the [GNOME desktop portal on Wayland](#gnome-on-wayland) or try a limited [local mode on niri](#niri). The current source branch also adds a native [Sway full mode](#sway) for model-driven control. Run it as your regular user.
 
 ## 1. Install the desktop tools
 
@@ -86,11 +86,49 @@ Opensky waits for GNOME to confirm the pointer position before clicking. Recordi
 
 **If Electron reports a sandbox error**, keep the sandbox enabled. Ask your system administrator to check the sandbox policy for your installation.
 
-## niri and Sway
+## Sway
+
+Current source builds add full model-driven Opensky support on Sway for **one active display**. Leave `OPENSKY_WAYLAND_LOCAL` unset; setting it to `1` selects the [niri-only local mode](#niri) and exits on Sway. Opensky identifies Sway from `XDG_CURRENT_DESKTOP`, `WAYLAND_DISPLAY` and `SWAYSOCK`, and ignores sessions that also identify as GNOME, Hyprland or niri.
+
+### 1. Install the Sway tools
+
+In addition to Sway and XWayland, install the capture, input and clipboard helpers: `grim`, `wtype`, `wlrctl` and `wl-clipboard`. Use your distribution's package manager. Some distributions package `wlrctl` separately or only in community repositories.
+
+`wl-find-cursor` provides global pointer readback. Install it separately from your distribution's packages or from source, and make sure `wl-find-cursor` is on `PATH`. The copy used for testing was installed under `~/.local/bin` and is not shipped with Opensky.
+
+### 2. Launch and bind shortcuts
+
+Opensky runs its bar and overlay through XWayland so window bounds and input transparency work like they do on Hyprland. Native Wayland toplevels cannot be positioned by Electron; Sway centers them, so the compact bar and overlay cannot be placed without XWayland. Input and capture still use the native Wayland helpers: `swaymsg`, `grim`, `wtype`, `wlrctl` and `wl-find-cursor`. The source launcher adds `--ozone-platform=x11`, and the main process relaunches once with it if a packaged build starts under Wayland.
+
+```sh
+# Check the session markers first.
+echo "$XDG_CURRENT_DESKTOP $WAYLAND_DISPLAY $SWAYSOCK"
+
+# From a source checkout:
+npm start -- .
+
+# Or a packaged build:
+opensky
+```
+
+The global show shortcut is unavailable under Sway because XWayland cannot see keys while a native Wayland window is focused. Bind `opensky --toggle` and the stop command in Sway's configuration, using the full path to the executable or AppImage. The source launcher and packaged-build relaunch already select XWayland, so these bindings do not need `--ozone-platform=x11`. For example:
+
+```sh
+bindsym $mod+Shift+o exec opensky --toggle
+bindsym $mod+Shift+Escape exec opensky --stop
+```
+
+`--toggle` opens the bar when it is not focused and stops and hides it when the bar is focused. Starting `opensky --toggle` when no copy is running opens the bar normally. A second launch in the same mode with no flags shows the bar, and a launch from another mode leaves the running session alone. Quit from the tray to exit the process completely.
+
+### 3. What works and how it is checked
+
+All regular Opensky commands are available, including typing, shortcuts, clicks, scrolling, workflows, approvals and the model loop. Local commands such as `screenshot`, `scroll`, `open` and `label` still skip the model.
+
+## niri
 
 This experimental mode accepts `scroll`, `screenshot`, `open` and `label` in the bar on **one active display**. It skips connection setup, automatic listening and model requests. Quit any running copy of Opensky first.
 
-Use the full path to the AppImage in place of `opensky` if you installed that version. Check that `XDG_CURRENT_DESKTOP` includes `niri` or `sway` and that `niri msg` or `swaymsg` works in the current session. Install `wlrctl` for scrolling and `grim` and `wl-clipboard` for screenshots.
+Use the full path to the AppImage in place of `opensky` if you installed that version. Check that `XDG_CURRENT_DESKTOP` includes `niri` and that `niri msg` works in the current session. Install `wlrctl` for scrolling and `grim` and `wl-clipboard` for screenshots.
 
 ```sh
 OPENSKY_WAYLAND_LOCAL=1 opensky --ozone-platform=wayland
@@ -100,7 +138,7 @@ OPENSKY_WAYLAND_LOCAL=1 opensky --ozone-platform=wayland
 2. Focus a scrollable page and summon the bar again from the tray or a compositor shortcut bound to the launch command. Type `scroll down` and place the pointer on the visible part of the page outside the bar before pressing Enter. Opensky waits for focus to return to the original window. **Scrolling goes to the pointer**, which can be over a different window.
 3. Hide private content before trying `screenshot`. It copies the whole display to the clipboard without a portal prompt. Clipboard history may keep the image. At fractional scales, the image from `grim` can differ from the display mode by a pixel.
 
-Opensky exits if you request this mode without an identifiable niri or Sway Wayland session. Check `WAYLAND_DISPLAY`, the compositor socket and any stale Hyprland environment variables. Quit and relaunch without `OPENSKY_WAYLAND_LOCAL` to return to normal setup.
+Opensky exits if you request this mode without an identifiable niri Wayland session. Check `WAYLAND_DISPLAY`, `NIRI_SOCKET` and any stale Hyprland or Sway environment variables. Quit and relaunch without `OPENSKY_WAYLAND_LOCAL` to return to normal setup.
 
 Keyboard commands including `type` and `press` are disabled because a focus change could send a key to another window. The helpers cannot verify the global pointer position or detect all physical input. Clicks, pointer movement, recording and numbered controls are unavailable.
 
@@ -128,11 +166,11 @@ Terminal=false
 
 Most desktops then list **Opensky** in their launcher and let you pin it. With the Omarchy bindings from step 3, **Super + Alt + O** already runs `opensky`, which launches it when it isn’t running and shows the bar when it is.
 
-The experimental niri and Sway mode skips login settings. If you use that mode, disable regular autostart first and bind the command [above](#niri-and-sway) in your compositor. A second launch in a different mode will leave the running session alone.
+The experimental niri local mode skips login settings. If you use that mode, disable regular autostart first and bind the command [above](#niri) in your compositor. A second launch in a different mode will leave the running session alone.
 
 ## 5. Check your setup
 
-For niri or Sway, use the four commands [above](#niri-and-sway). On other supported desktops, close private windows and open a blank document. Try these commands in the Opensky bar.
+In the experimental niri local mode, use the four commands [above](#niri). On Sway and other supported desktops, close private windows and open a blank document. Try these commands in the Opensky bar.
 
 | Type in the bar | What to check |
 | --- | --- |

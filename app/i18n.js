@@ -485,6 +485,8 @@ const korean = {
   "Test everything": "모두 테스트",
   "Testing…": "테스트 중…",
   "Tested just now. Everything works.": "방금 테스트했습니다. 모두 정상입니다.",
+  "Add a shortcut in your Sway config that runs opensky --toggle.":
+    "Sway 설정에서 opensky --toggle을 실행하는 단축키를 추가하세요.",
   "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Opensky.":
     "이 데스크톱에서는 앱이 단축키를 설정할 수 없습니다. 키보드 설정에서 Opensky를 여는 단축키를 추가하세요.",
   "Opens and hides Opensky from any app.":
@@ -637,9 +639,9 @@ const korean = {
   "Focus a window before opening Opensky.":
     "Opensky를 열기 전에 대상 창을 선택하세요.",
 
-  "Use one active display on niri or Sway.":
-    "niri 또는 Sway에서는 디스플레이 하나만 활성화하세요.",
-  "Check your niri or Sway session.": "niri 또는 Sway 세션을 확인하세요.",
+  "Use one active display on niri.":
+    "niri에서는 디스플레이 하나만 활성화하세요.",
+  "Check your niri session.": "niri 세션을 확인하세요.",
   "Cannot read the Wayland session.": "Wayland 세션을 읽을 수 없습니다.",
 
   "Display changed. Ask again.":
@@ -666,14 +668,16 @@ const korean = {
     "클릭과 입력을 사용하려면 손쉬운 사용 권한을 허용하세요.",
   "Standard apps only. Windows protects elevated windows.":
     "일반 앱만 제어할 수 있습니다. 관리자 권한으로 실행되는 창은 Windows가 보호합니다.",
-  "Use GNOME, Hyprland or an X11 session.":
-    "GNOME, Hyprland 또는 X11 세션을 사용하세요.",
+  "Use GNOME, Hyprland, Sway or an X11 session.":
+    "GNOME, Hyprland, Sway 또는 X11 세션을 사용하세요.",
   "Choose a display and turn on “Allow Remote Interaction”.":
     "디스플레이를 선택하고 원격 상호작용을 허용하세요.",
   "Uses the same GNOME permission as desktop control.":
     "데스크톱 제어와 같은 GNOME 권한을 사용합니다.",
   "Hyprland tools found. Use one display.":
     "Hyprland 도구가 준비됐습니다. 디스플레이를 하나만 사용하세요.",
+  "Sway tools found. Use one display.":
+    "Sway 도구가 준비됐습니다. 디스플레이를 하나만 사용하세요.",
   "X11 input via xdotool.": "xdotool을 통해 X11 입력을 제어합니다.",
   "Install grim to capture your display.":
     "화면을 캡처하려면 grim을 설치하세요.",
@@ -1206,6 +1210,8 @@ const simplifiedChinese = {
   "Test everything": "全部测试",
   "Testing…": "正在测试…",
   "Tested just now. Everything works.": "刚刚测试过。一切正常。",
+  "Add a shortcut in your Sway config that runs opensky --toggle.":
+    "请在 Sway 配置中添加运行 opensky --toggle 的快捷键。",
   "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Opensky.":
     "你的桌面不允许应用设置快捷键。请在键盘设置中添加打开 Opensky 的快捷键。",
   "Opens and hides Opensky from any app.": "在任何应用中打开或隐藏 Opensky。",
@@ -1351,9 +1357,8 @@ const simplifiedChinese = {
   "Focus a window before opening Opensky.":
     "打开 Opensky 前，请先选中目标窗口。",
 
-  "Use one active display on niri or Sway.":
-    "在 niri 或 Sway 中，请只启用一台显示器。",
-  "Check your niri or Sway session.": "请检查 niri 或 Sway 会话。",
+  "Use one active display on niri.": "在 niri 中，请只启用一台显示器。",
+  "Check your niri session.": "请检查 niri 会话。",
   "Cannot read the Wayland session.": "无法读取 Wayland 会话。",
 
   "Display changed. Ask again.": "显示设置已更改。请重新发出指令。",
@@ -1379,8 +1384,12 @@ const simplifiedChinese = {
   "Standard apps only. Windows protects elevated windows.":
     "Windows 会保护管理员窗口，仅可控制普通应用。",
 
+  "Use GNOME, Hyprland, Sway or an X11 session.":
+    "请使用 GNOME、Hyprland、Sway 或 X11 会话。",
   "Hyprland tools found. Use one display.":
     "已找到 Hyprland 工具。请仅使用一台显示器。",
+  "Sway tools found. Use one display.":
+    "已找到 Sway 工具。请仅使用一台显示器。",
   "X11 input via xdotool.": "通过 xdotool 在 X11 中输入。",
   "Install grim to capture your display.": "请安装 grim 以截取屏幕画面。",
   "Drag to move Opensky": "拖动以移动 Opensky",
@@ -1978,6 +1987,8 @@ const traditionalChinese = {
   "Test everything": "全部測試",
   "Testing…": "正在測試…",
   "Tested just now. Everything works.": "剛剛測試過。一切正常。",
+  "Add a shortcut in your Sway config that runs opensky --toggle.":
+    "請在 Sway 設定中加入執行 opensky --toggle 的快速鍵。",
   "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Opensky.":
     "你的桌面不允許應用程式設定快速鍵。請在鍵盤設定中加入開啟 Opensky 的快速鍵。",
   "Opens and hides Opensky from any app.":
@@ -2124,9 +2135,8 @@ const traditionalChinese = {
   "Focus a window before opening Opensky.":
     "開啟 Opensky 前，請先選取目標視窗。",
 
-  "Use one active display on niri or Sway.":
-    "在 niri 或 Sway 中，請只啟用一台顯示器。",
-  "Check your niri or Sway session.": "請檢查 niri 或 Sway 工作階段。",
+  "Use one active display on niri.": "在 niri 中，請只啟用一台顯示器。",
+  "Check your niri session.": "請檢查 niri 工作階段。",
   "Cannot read the Wayland session.": "無法讀取 Wayland 工作階段。",
 
   "Display changed. Ask again.": "顯示設定已變更。請重新下達指令。",
@@ -2152,8 +2162,12 @@ const traditionalChinese = {
   "Standard apps only. Windows protects elevated windows.":
     "Windows 會保護系統管理員視窗，只能控制一般應用程式。",
 
+  "Use GNOME, Hyprland, Sway or an X11 session.":
+    "請使用 GNOME、Hyprland、Sway 或 X11 工作階段。",
   "Hyprland tools found. Use one display.":
     "已找到 Hyprland 工具。請只使用一台顯示器。",
+  "Sway tools found. Use one display.":
+    "已找到 Sway 工具。請只使用一台顯示器。",
   "X11 input via xdotool.": "透過 xdotool 在 X11 中輸入。",
   "Install grim to capture your display.": "請安裝 grim 以擷取螢幕畫面。",
   "Drag to move Opensky": "拖曳以移動 Opensky",
