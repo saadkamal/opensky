@@ -1515,6 +1515,11 @@ async function execute(steps, localOnly, resolveStep) {
         else await driver.move(pointer.toScreen(at));
       }
     } else if (p) {
+      // On Hyprland the real pointer hovers the target on its way there, and
+      // hover styling (a close button turning red) changes the pixels. Check
+      // the target still looks as proposed before the pointer reaches it.
+      if (driver.hypr && a.includes("click") && !localOnly)
+        await guard.recheck(before, s);
       const start = last;
       const frames = config.slow ? 16 : 1;
       for (let i = 1; i <= frames; i++) {
@@ -1536,7 +1541,7 @@ async function execute(steps, localOnly, resolveStep) {
       }
       if (a.includes("click")) {
         if (!localOnly) {
-          await guard.recheck(before, s);
+          if (!driver.hypr) await guard.recheck(before, s);
           await check();
         }
         await driver.click(
