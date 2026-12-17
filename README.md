@@ -4,6 +4,18 @@
 
 # The best open-source alternative to OpenAI Skydive
 
+> ### 🚀 JARVIS Edition — Extra Features Added by **[@ahabibCoder](https://github.com/ahabibCoder)**
+>
+> **Contributor:** **[@ahabibCoder](https://github.com/ahabibCoder)** · **PR:** [#315](https://github.com/saadkamal/opensky/pull/315)
+>
+> - **Continuous Skydive-like Execution (`Never ask` Mode):** Eliminates false-positive `"Paused · The target changed"` / `"no visible effect"` interruptions and preserves `Never ask` across provider switches.
+> - **Bilingual Zero-Cost JARVIS Voice Output (`jarvis-tts/server.py`):** Speaks every reply out loud automatically—**Kokoro-82M (`bm_george`)** locally for crisp British JARVIS English + **Natural Neural Bengali (`bn-BD-PradeepNeural`)** with parallel clause prefetching for fast playback.
+> - **Zero Self-Echo Mic Gate (`app/bar.js` + `app/main.js`):** Automatically mutes microphone frames while JARVIS is speaking (+ 550 ms room-echo tail) so the AI never hears its own voice.
+> - **Smart Selective Listening (`app/gemini-wire.js`):** Ignores background chatter and side conversations; only responds when addressed or given a desktop command.
+> - **Background `read_page` Summarizer (`app/main.js` + `app/commands.js`):** Reads full webpages and news portals in the background without scrolling and delivers instant spoken summaries.
+> - **Smooth Human-like Cursor & 1080p Live Vision:** 22-frame ease-out cubic cursor movement, `1920px` (`0.85` JPEG) live screen streaming, Windows `cmd /c start` fallback for `.exe` apps (e.g. `chrome.exe`), and `F1`–`F12` / `meta` / `insert` shortcut support.
+> - **One-Click Launcher:** Run [`start-jarvis.cmd`](start-jarvis.cmd) on Windows to start JARVIS TTS + OpenSky together.
+
 **Opensky is a free AI desktop agent for macOS, Windows and Linux.** Tell it what to do by voice or text. It can open apps, point to buttons, click, scroll and type across windows. Sign in with ChatGPT, use your own API key, or [keep everything on your computer](docs/local.md). Voice works as soon as you install it on Mac and Windows.
 
 **[Download Opensky](#download)** · [33-second demo](https://saadkamal.github.io/opensky/#demo) · [Quick start](#quick-start) · [Compare with Skydive](#opensky-vs-openai-skydive) · [FAQ](#frequently-asked-questions) · [74 languages](docs/languages/README.md)

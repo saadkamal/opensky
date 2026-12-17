@@ -25,7 +25,8 @@ let prefs,
   display,
   opening,
   displayVersion = 0,
-  version = 0;
+  version = 0,
+  ttsMuteUntil = 0;
 const video = document.createElement("video");
 video.muted = true;
 
@@ -356,8 +357,10 @@ async function startVoice(automatic) {
       audioReady = true;
       refresh();
     }
-    wave.set(loudness(data));
-    sky.send("audio", data);
+    const muted = performance.now() < ttsMuteUntil;
+    const out = muted ? new ArrayBuffer(data.byteLength) : data;
+    wave.set(muted ? 0 : loudness(data));
+    sky.send("audio", out);
   };
   context
     .createMediaStreamSource(stream)
@@ -473,7 +476,7 @@ async function media(kind, arg, fresh = false) {
   const { videoWidth: w, videoHeight: h } = video;
   const c = kind === "crop" ? document.createElement("canvas") : frameCanvas;
   const r = kind === "crop" ? arg : { x: 0, y: 0, w: 1000, h: 1000 };
-  const scale = kind === "crop" ? 1 : Math.min(1, 1440 / Math.max(w, h));
+  const scale = kind === "crop" ? 1 : Math.min(1, 1920 / Math.max(w, h));
   const width = Math.max(1, Math.round(((w * r.w) / 1000) * scale));
   const height = Math.max(1, Math.round(((h * r.h) / 1000) * scale));
   if (c.width !== width) c.width = width;
@@ -489,7 +492,7 @@ async function media(kind, arg, fresh = false) {
     c.width,
     c.height,
   );
-  return kind === "crop" ? c.toDataURL() : c.toDataURL("image/jpeg", 0.78);
+  return kind === "crop" ? c.toDataURL() : c.toDataURL("image/jpeg", 0.85);
 }
 function record(seconds) {
   const started = performance.now();
@@ -559,6 +562,9 @@ sky.on("ui", async (name, data) => {
       break;
     case "end":
       finish(data);
+      break;
+    case "tts":
+      ttsMuteUntil = data ? Infinity : performance.now() + 550;
       break;
     case "busy":
       busy = data;

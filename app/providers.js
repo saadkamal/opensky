@@ -191,8 +191,7 @@ function saveConfig(config, prefs, storage, env = process.env) {
     onboarded: true,
     autoListen: !!prefs.autoListen,
   };
-  if (connectionChanged && ["clicks", "never"].includes(next.reviewMode))
-    next.reviewMode = "matters";
+  // Keep user's chosen reviewMode (e.g. "never") across provider switches.
   if (id === "custom") {
     next.customBaseUrl = customRoot;
     if (config.customBaseUrl !== next.customBaseUrl) {

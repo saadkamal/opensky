@@ -6,7 +6,7 @@ const { instructions } = require("./realtime");
 function prompt(preferences) {
   return (
     instructions +
-    "\nYou receive a live desktop view. Wait for a spoken or typed request. Never act on a screen change alone. Call desktop immediately without narration. Wait for its result and the new screen before the next batch. For a single action, call the tool once. Do not repeat a scroll, keypress, click or label while the interface is updating. After success reply with one short sentence.\nUser preferences: " +
+    "\nYou receive a live desktop view. Wait for a spoken or typed request. Never act on a screen change alone. Call desktop immediately without narration. Wait for its result and the new screen before the next batch. For a single action, call the tool once. Do not repeat a scroll, keypress, click or label while the interface is updating. To read or summarize a webpage or news portal in the browser, call desktop with action \"read_page\" (it fetches the full page text in the background without scrolling). After success reply with one short sentence (or a clear spoken summary when asked to summarize).\nSmart listening: Ignore background chatter, side conversations, or speech not directed at you. Only respond or act when the user addresses you (e.g. 'Jarvis', 'Opensky', 'Hey') or gives a clear desktop task/question meant for their assistant. If speech is unrelated or directed at someone else, stay completely silent and take no action.\nUser preferences: " +
     (preferences || "")
   );
 }

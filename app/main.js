@@ -225,12 +225,81 @@ const status = (text) => {
   doingNow = text;
   ui("status", text);
 };
+let lastSpoken = "";
+let sapiProc = null;
+let ttsPoll = null;
+function setTtsActive(active) {
+  ui("tts", !!active);
+  if (!active && ttsPoll) {
+    clearInterval(ttsPoll);
+    ttsPoll = null;
+  }
+}
+function stopSpeaking() {
+  if (sapiProc) {
+    try {
+      sapiProc.kill();
+    } catch {}
+    sapiProc = null;
+  }
+  setTtsActive(false);
+  fetch("http://127.0.0.1:8780/stop", { method: "POST" }).catch(() => {});
+}
+function speakWindowsFallback(text) {
+  if (process.platform !== "win32") return;
+  stopSpeaking();
+  const clean = text
+    .replace(/[`*_#>\[\]]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 500);
+  if (!clean) return;
+  setTtsActive(true);
+  const { spawn } = require("node:child_process");
+  const script =
+    "Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Rate = 1; $s.Speak([Console]::In.ReadToEnd())";
+  sapiProc = spawn("powershell", ["-NoProfile", "-Command", script], {
+    stdio: ["pipe", "ignore", "ignore"],
+    windowsHide: true,
+  });
+  sapiProc.once("exit", () => setTtsActive(false));
+  sapiProc.stdin.write(clean);
+  sapiProc.stdin.end();
+}
+function speakJarvis(text) {
+  const clean = typeof text === "string" ? text.trim() : "";
+  if (!clean || clean === lastSpoken) return;
+  lastSpoken = clean;
+  setTtsActive(true);
+  fetch("http://127.0.0.1:8780/speak", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: clean, voice: "bm_george", speed: 1.08 }),
+  })
+    .then((r) => {
+      if (!r.ok) return speakWindowsFallback(clean);
+      clearInterval(ttsPoll);
+      ttsPoll = setInterval(() => {
+        fetch("http://127.0.0.1:8780/health")
+          .then((res) => res.json())
+          .then((info) => {
+            if (!info.speaking) setTtsActive(false);
+          })
+          .catch(() => setTtsActive(false));
+      }, 150);
+    })
+    .catch(() => speakWindowsFallback(clean));
+}
+
 // Show how a request ended: “done”, “reply”, “paused”, “missed” or “notice”.
 function end(kind, data) {
   ui("end", {
     kind,
     ...(kind === "notice" ? { notice: data } : { text: data }),
   });
+  if (kind === "reply" && typeof data === "string") speakJarvis(data);
+  else if (kind === "done" && typeof data === "string" && data !== "Done")
+    speakJarvis(data);
   // The practice in setup moves on when a request has worked.
   setup?.ended(kind);
 }
@@ -1155,11 +1224,23 @@ async function openProgram(name) {
   if (mac) await promisify(execFile)("/usr/bin/open", ["-a", target]);
   else if (target.endsWith(".exe"))
     await new Promise((resolve, reject) => {
-      const child = require("node:child_process").spawn(target, [], {
+      const { spawn } = require("node:child_process");
+      const child = spawn(target, [], {
         detached: true,
         stdio: "ignore",
       });
-      child.once("error", reject);
+      child.once("error", () => {
+        const fallback = spawn("cmd.exe", ["/c", "start", "", target], {
+          detached: true,
+          stdio: "ignore",
+          windowsHide: true,
+        });
+        fallback.once("error", reject);
+        fallback.once("spawn", () => {
+          fallback.unref();
+          resolve();
+        });
+      });
       child.once("spawn", () => {
         child.unref();
         resolve();
@@ -1228,7 +1309,8 @@ async function keyboardTarget(signal) {
   else if (driver.keyboardTarget) target = await driver.keyboardTarget(signal);
   else return null;
   signal.throwIfAborted();
-  if (!target) throw Error(tr("Paused · The target changed. Ask again."));
+  if (!target && reviewMode() !== "never")
+    throw Error(tr("Paused · The target changed. Ask again."));
   return target;
 }
 async function execute(steps, localOnly, resolveStep) {
@@ -1246,9 +1328,16 @@ async function execute(steps, localOnly, resolveStep) {
     if (reviewed) last = current;
     if (token !== epoch) throw Error("Cancelled");
     if (
-      movedDuringAction(mode, last, current) ||
-      bar.isFocused() ||
-      driver.typing()
+      reviewMode() !== "never" &&
+      (movedDuringAction(mode, last, current) ||
+        bar.isFocused() ||
+        driver.typing())
+    )
+      throw Error("Paused · You took control");
+    if (
+      reviewMode() === "never" &&
+      (Math.hypot(current.x - last.x, current.y - last.y) > 140 ||
+        driver.typing())
     )
       throw Error("Paused · You took control");
     return current;
@@ -1284,15 +1373,21 @@ async function execute(steps, localOnly, resolveStep) {
     const target =
       a === "type" || a === "press" ? await keyboardTarget(signal) : null;
     const checkKeys = async () => {
-      if (
-        target &&
-        process.platform !== "win32" &&
-        (await keyboardTarget(signal)) !== target
-      )
-        throw Error(tr("Paused · The target changed. Ask again."));
+      if (reviewMode() !== "never") {
+        if (
+          target &&
+          process.platform !== "win32" &&
+          (await keyboardTarget(signal)) !== target
+        )
+          throw Error(tr("Paused · The target changed. Ask again."));
+      }
       // A focus lookup can itself await a helper. Check takeover again.
       await check();
-      if (process.platform === "win32" && driver.active() !== target)
+      if (
+        reviewMode() !== "never" &&
+        process.platform === "win32" &&
+        driver.active() !== target
+      )
         throw Error(tr("Paused · The target changed. Ask again."));
     };
     const before = localOnly
@@ -1351,6 +1446,77 @@ async function execute(steps, localOnly, resolveStep) {
       if (guard.unverified) break;
       continue;
     }
+    if (a === "read_page") {
+      let url =
+        typeof s.text === "string" && /^https?:\/\//i.test(s.text.trim())
+          ? s.text.trim()
+          : "";
+      if (!url) {
+        const { clipboard: eClip } = require("electron");
+        let prevClip = "";
+        try {
+          prevClip = String(eClip.readText() || "");
+        } catch {}
+        await driver.press("ctrl+l", signal);
+        await delay(80);
+        await driver.press("ctrl+c", signal);
+        await delay(100);
+        try {
+          url = String(eClip.readText() || "").trim();
+          if (prevClip && prevClip !== url) eClip.writeText(prevClip);
+        } catch {}
+      }
+      if (!/^https?:\/\//i.test(url)) {
+        result =
+          "Could not read active browser URL. Scroll and read from screen instead.";
+        continue;
+      }
+      try {
+        const res = await fetch(url, {
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0",
+          },
+          signal: AbortSignal.timeout(8000),
+        });
+        const html = await res.text();
+        const cleaned = html.replace(
+          /<(script|style|noscript|svg|header|footer|nav)[\s\S]*?<\/\1>/gi,
+          " ",
+        );
+        const blocks = [];
+        for (const m of cleaned.matchAll(
+          /<(h[1-3]|p)[^>]*>([\s\S]*?)<\/\1>/gi,
+        )) {
+          const t = m[2]
+            .replace(/<[^>]+>/g, " ")
+            .replace(/&nbsp;/g, " ")
+            .replace(/&amp;/g, "&")
+            .replace(/\s+/g, " ")
+            .trim();
+          if (t.length > 15) blocks.push(t);
+        }
+        const text = (
+          blocks.length >= 3
+            ? [...new Set(blocks)].join("\n")
+            : cleaned
+                .replace(/<\/(p|div|h[1-6]|li|tr|article|section)>/gi, "\n")
+                .replace(/<[^>]+>/g, " ")
+                .replace(/&nbsp;/g, " ")
+                .replace(/&amp;/g, "&")
+                .replace(/[ \t]+/g, " ")
+                .replace(/\n\s*\n+/g, "\n")
+        )
+          .trim()
+          .slice(0, 6500);
+        result = text
+          ? `Page (${url}):\n${text}`
+          : "Page had no readable text.";
+      } catch (err) {
+        result = `Failed to fetch ${url}: ${err.message}`;
+      }
+      continue;
+    }
     if (a === "wait") {
       await delay(400);
       continue;
@@ -1367,17 +1533,20 @@ async function execute(steps, localOnly, resolveStep) {
           Math.min(bounds.height - 1, Math.round((s.y * bounds.height) / 1000)),
       };
       const start = last;
-      const frames = config.slow ? 16 : 1;
+      const dist = Math.hypot(p.x - start.x, p.y - start.y);
+      const frames = dist > 12 ? 22 : 1;
       for (let i = 1; i <= frames; i++) {
         await check();
+        const t = i / frames;
+        const ease = 1 - Math.pow(1 - t, 3);
         last = {
-          x: Math.round(start.x + ((p.x - start.x) * i) / frames),
-          y: Math.round(start.y + ((p.y - start.y) * i) / frames),
+          x: Math.round(start.x + (p.x - start.x) * ease),
+          y: Math.round(start.y + (p.y - start.y) * ease),
         };
         await driver.move(
           mac || compositor ? last : screen.dipToScreenPoint(last),
         );
-        if (frames > 1) await delay(12);
+        if (frames > 1 && i < frames) await delay(8);
       }
       if (a.includes("click")) await delay(15);
       if (

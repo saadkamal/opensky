@@ -294,7 +294,7 @@ test("a new connection or custom API root resets action approval", () => {
     reviewMode: "never",
   };
   saved = saveConfig(saved, custom, storage, {});
-  assert.equal(saved.reviewMode, "matters");
+  assert.equal(saved.reviewMode, "never");
   saved = saveConfig(saved, { ...custom, reviewMode: "never" }, storage, {});
   assert.equal(saved.reviewMode, "never");
   assert.equal(
@@ -307,13 +307,13 @@ test("a new connection or custom API root resets action approval", () => {
     storage,
     {},
   );
-  assert.equal(saved.reviewMode, "matters");
+  assert.equal(saved.reviewMode, "never");
   saved = saveConfig(saved, { ...chatgpt, reviewMode: "never" }, storage, {});
-  assert.equal(saved.reviewMode, "matters");
+  assert.equal(saved.reviewMode, "never");
   saved = saveConfig(saved, { ...chatgpt, reviewMode: "never" }, storage, {});
   assert.equal(saved.reviewMode, "never");
   saved = saveConfig(saved, custom, storage, {});
-  assert.equal(saved.reviewMode, "matters");
+  assert.equal(saved.reviewMode, "never");
   // Moving to another AI never turns off questions someone asked for.
   saved = saveConfig(saved, { ...chatgpt, reviewMode: "all" }, storage, {});
   assert.equal(saved.reviewMode, "all");

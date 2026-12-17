@@ -205,7 +205,12 @@ class Guard {
     const { signal, observation } = this;
     this.cached = null;
     signal.throwIfAborted();
-    if (this.unverified && !observation?.map && mutates(step))
+    if (
+      this.unverified &&
+      !observation?.map &&
+      mutates(step) &&
+      this.reviewMode() !== "never"
+    )
       throw Error("Paused · Waiting for a new screen.");
     const click = step.action.includes("click");
     const item =
@@ -215,7 +220,7 @@ class Guard {
     signal.throwIfAborted();
     if (mutates(step)) {
       this.attempt = signature(step, item);
-      if (repeats(this.attempt, this.retry))
+      if (this.reviewMode() !== "never" && repeats(this.attempt, this.retry))
         throw Error("Paused · That action had no visible effect.");
     }
     const review = needsReview(step, item);
@@ -257,7 +262,7 @@ class Guard {
     }
     // A target must still look as it did in the proposal after confirmation.
     // This also protects unlabelled controls and apps with no accessibility API.
-    {
+    if (this.reviewMode() !== "never") {
       const now = await this.read();
       signal.throwIfAborted();
       if (!this.patchMatches(frame, now, step)) stale();
@@ -297,6 +302,7 @@ class Guard {
     return { frame, target: item.target };
   }
   async recheck({ target, frame }, step) {
+    if (this.reviewMode() === "never") return;
     const { signal } = this;
     if (target && !(await this.access.run("matches", target))) stale();
     signal.throwIfAborted();
