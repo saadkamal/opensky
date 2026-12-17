@@ -53,7 +53,7 @@ async function suggest(route, choice) {
       "";
   warning();
   if (!choice) $("guideTitle").focus();
-  let id, model, speech, speed, privacy;
+  let id, model, speechReady, speed, privacy;
   const notes = [];
   try {
     if (live) {
@@ -86,7 +86,7 @@ async function suggest(route, choice) {
           models[0]
         )?.id;
         if (!model) notes.push(tr("Sign in to ChatGPT on the next screen."));
-        speech = local.speech;
+        speechReady = local.speech;
         privacy = tr(
           "Whisper keeps audio here. ChatGPT receives text and screenshots for requests that need a model. Plan limits apply.",
         );
@@ -94,7 +94,7 @@ async function suggest(route, choice) {
         const local = await sky.invoke("localSetup");
         id = choice || providers.find((p) => local[p]) || "ollama";
         model = local[id];
-        speech = local.speech;
+        speechReady = local.speech;
         if (!model)
           notes.push(
             id === "ollama"
@@ -113,12 +113,7 @@ async function suggest(route, choice) {
         notes.push(
           tr("Text only in this language. Change the language to use Whisper."),
         );
-      else
-        notes.push(
-          speech
-            ? tr("Whisper ready")
-            : tr("Text only until you start local Whisper and refresh."),
-        );
+      else notes.push(speech(speechReady ? "ready" : "offGuide"));
       speed =
         model === "qwen3-vl:2b-instruct"
           ? tr(

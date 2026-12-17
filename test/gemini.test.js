@@ -355,6 +355,7 @@ test("Windows typing pauses spare the live deadline only during input", async (t
             bot.typingPause(ms);
             t.mock.timers.tick(ms);
           },
+          1n,
         );
       },
     });
@@ -428,6 +429,20 @@ test("Stop discards in-flight frames, pending setup and later socket events", as
   other.close();
   await connecting;
   assert(!other.ready);
+});
+test("ask after close is a no-op and schedules no turn timer", async (t) => {
+  let armed = 0;
+  const statuses = [];
+  const { bot } = setup(t, "gemini", {
+    arm: () => armed++,
+    status: (text) => statuses.push(text),
+  });
+  bot.close();
+  await bot.ask("hi");
+  assert.equal(armed, 0);
+  assert.deepEqual(statuses, []);
+  assert.equal(bot.turn, null);
+  assert.equal(bot.timer ?? null, null);
 });
 test("Google refreshes only an idle session and ignores old socket messages", async (t) => {
   const { bot, actions } = setup(t);

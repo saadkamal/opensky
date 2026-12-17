@@ -15,7 +15,8 @@ concurrency:
 jobs:
   desktop:
     name: Desktop · ${{ matrix.os }}
-    timeout-minutes: 15
+    # Windows compiles the speech server twice.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -52,3 +53,12 @@ jobs:
         run: ./test/verify-windows.ps1
       - name: Package and inspect application
         run: npm run pack -- --publish never
+      - name: Transcribe a recording with the packaged speech server
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            macOS) folder=(dist/mac*/Opensky.app/Contents/Resources/whisper) ;;
+            Windows) folder=(dist/win-unpacked/resources/whisper) ;;
+          esac
+          npm run test:whisper -- "${folder[0]}"

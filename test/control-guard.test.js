@@ -446,6 +446,19 @@ test("coordinate retry protection respects the gesture and ends with the command
   await guard.before(click, noop);
   assert.deepEqual(events, ["ask", "ask", "ask"]);
 });
+test("an unverified positionless click cannot repeat while the screen is unchanged", async () => {
+  const { guard, events } = setup({ snapshot: () => view() });
+  const bare = { action: "click" };
+  await guard.observe("before");
+  await guard.before(bare, noop);
+  await guard.after(bare, false);
+  await guard.observe("before");
+  await assert.rejects(guard.before(bare, noop), /no visible effect/);
+  assert.deepEqual(events, ["ask"]);
+  // A different gesture or a positioned click is still allowed.
+  await guard.before({ action: "right_click" }, noop);
+  assert.deepEqual(events, ["ask", "ask"]);
+});
 test("a late screen update is sampled once without sending more input", async () => {
   const { guard, events } = setup({
     screen: ["before", "before", "after", "after", "next"],

@@ -31,7 +31,11 @@ const mutates = (s) =>
   ["type", "press", "scroll", "open"].includes(s.action);
 function signature({ action, x, y, dy, text }, item) {
   if (action.includes("click")) {
-    if (!item) return { action, x, y };
+    if (!item) {
+      return Number.isFinite(x) && Number.isFinite(y)
+        ? { action, x, y }
+        : JSON.stringify([action]);
+    }
     return JSON.stringify([action, item.target.window, item.target.control.id]);
   }
   if (action === "scroll") return JSON.stringify([action, dy]);

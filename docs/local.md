@@ -36,6 +36,10 @@ This applies to text in Ollama, MonstarX Studio, Vercel AI Gateway, OpenRouter A
 
 ## Add voice with Whisper
 
+**After 0.8.0, the macOS and Windows apps include Whisper.** There’s nothing to install or start. Opensky runs it when you first use voice, stops it when you quit and keeps your audio on this computer. New ChatGPT connections use it by default. If you turned local speech off before, open **Settings → Connection** and choose **Recognize speech on this computer**.
+
+The rest of this section is for Linux, Opensky 0.8.0 and earlier, or running your own server. Set `OPENSKY_WHISPER_PORT` to use your server in place of the included one, for example to try the larger `small` model.
+
 I added two optional servers to the [Studio source tree](https://github.com/saadkamal/monstarx-studio/blob/main/docs/opensky.md). You can run either from a terminal without installing the Studio desktop app. They’re separate from the Studio 0.6.0 downloads. For the setup scripts you’ll need Node.js 22.18+ or 24, CMake, a C++ toolchain, curl and tar. I tested the builds on Apple silicon. The Windows and Linux helper builds still need testing on those platforms.
 
 ```sh
@@ -58,6 +62,10 @@ Allow microphone access and try “scroll down” in a test window. With Ollama 
 **If a spoken command feels slow**, try typing the same [built-in command](commands.md) first. A match like “scroll down” runs locally. If Whisper hears different words, Opensky may ask the vision model instead. With a cloud model, an action and a follow-up check of the updated screen can take two network round trips after transcription.
 
 Whisper can mishear you. A spoken command can click or type as soon as it’s recognized. Stay at the keyboard and use **Stop** to end listening.
+
+**If voice seems stuck**, press **Stop** and type `label Hello`. If the label appears, check **Whisper ready** and try speaking again. In source builds after 0.8.0, the bar shows **Starting mic…** until the first audio arrives. Check for a microphone permission prompt if it stays there.
+
+If the microphone disconnects or stops delivering audio for five seconds, Opensky ends the session and releases screen sharing. A quiet room is fine. If Whisper receives audio but can’t recognize a command, Opensky keeps listening and lets you try again or type it.
 
 If starting voice fails, the bar distinguishes an unreachable Whisper server, a timeout and a service that did not report ready. The `127.0.0.1` address is on your computer, not a download link. Choose **Local setup guide** for installation instructions or **Refresh** to check only Whisper’s `/health` endpoint. Refresh does not start listening or capture your screen. When Whisper is ready, press the microphone to start, or keep typing.
 

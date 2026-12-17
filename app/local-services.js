@@ -11,6 +11,11 @@ function endpoint(name, env = process.env) {
     throw Error("Invalid local port for " + name + ".");
   return "http://127.0.0.1:" + port;
 }
+// The speech server packaged with Opensky. Without it, people run their own.
+let packaged = null;
+function usePackagedWhisper(server) {
+  packaged = server;
+}
 class WhisperUnavailable extends Error {
   constructor(
     text = "The service at {url} did not report ready. Check the whisper-server port and model.",
@@ -19,6 +24,7 @@ class WhisperUnavailable extends Error {
     this.text = text;
   }
 }
+const probeTimeout = 3000;
 async function get(service, path, request = fetch, signal, data) {
   const url = endpoint(service) + path;
   const res = await request(url, {
@@ -31,7 +37,7 @@ async function get(service, path, request = fetch, signal, data) {
       : {}),
     redirect: "error",
     signal: AbortSignal.any([
-      AbortSignal.timeout(3000),
+      AbortSignal.timeout(probeTimeout),
       ...(signal ? [signal] : []),
     ]),
   });
@@ -90,6 +96,15 @@ async function verifyOllama(model, request = fetch, signal) {
     throw Error("Choose an installed Ollama model with vision support.");
 }
 async function ready(name, request = fetch, signal) {
+  if (name === "whisper" && packaged) {
+    const url = await packaged.start().catch(() => {
+      throw new WhisperUnavailable(
+        "Voice couldn’t start. Try again, or reopen Opensky. You can still type.",
+      );
+    });
+    signal?.throwIfAborted();
+    return url;
+  }
   const health = await get(name, "/health", request, signal).catch((error) => {
     if (name !== "whisper") return null;
     signal?.throwIfAborted();
@@ -131,13 +146,22 @@ async function localSetup(request = fetch) {
       ...preferred.filter((id) => ollama.models.includes(id)),
       ...ollama.models,
     ]),
-  ].slice(0, 4);
-  const checked = await Promise.allSettled(
-    tags.map((id) => verifyOllama(id, request)),
-  );
+  ];
+  // Keep the original concurrency and time budget across all batches.
+  const deadline = AbortSignal.timeout(probeTimeout);
+  const batchSize = 4;
+  let model;
+  for (let i = 0; i < tags.length && !deadline.aborted; i += batchSize) {
+    const batch = tags.slice(i, i + batchSize);
+    const checked = await Promise.allSettled(
+      batch.map((id) => verifyOllama(id, request, deadline)),
+    );
+    model = batch.find((_, i) => checked[i].status === "fulfilled");
+    if (model) break;
+  }
   return {
     speech,
-    ollama: tags.find((_, i) => checked[i].status === "fulfilled") || "",
+    ollama: model || "",
     studio: studio.models[0] || "",
   };
 }
@@ -205,6 +229,11 @@ async function transcribe(wav, request, signal, language, tr) {
     throw Error(
       "Whisper has no speech model for this language. Type a command or choose another connection.",
     );
+  // Start the server before the time limit for this clip begins.
+  const server = packaged;
+  const url = server
+    ? await ready("whisper", request, signal)
+    : endpoint("whisper");
   const form = new FormData();
   form.append(
     "file",
@@ -229,7 +258,7 @@ async function transcribe(wav, request, signal, language, tr) {
       "Local Whisper took more than {seconds} seconds. Try a shorter command or a smaller Whisper model.",
       tr,
     );
-  const res = await request(endpoint("whisper") + "/inference", {
+  const res = await request(url + "/inference", {
     method: "POST",
     body: form,
     redirect: "error",
@@ -237,7 +266,9 @@ async function transcribe(wav, request, signal, language, tr) {
   }).catch((error) => {
     if (error.message === "fetch failed")
       throw Error(
-        "Local Whisper disconnected. Restart whisper-server and try again.",
+        server
+          ? "Voice stopped unexpectedly. Try again."
+          : "Local Whisper disconnected. Restart whisper-server and try again.",
       );
     throw timeout(error);
   });
@@ -263,6 +294,7 @@ async function transcribe(wav, request, signal, language, tr) {
 }
 module.exports = {
   WhisperUnavailable,
+  usePackagedWhisper,
   studioId,
   endpoint,
   localModel,

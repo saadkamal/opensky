@@ -2,6 +2,7 @@
 const { existsSync } = require("node:fs");
 const { join } = require("node:path");
 const { verifySources } = require("./verify-sources");
+const { files: speechFiles } = require("../app/whisper");
 module.exports = async ({
   appOutDir,
   electronPlatformName,
@@ -64,6 +65,15 @@ module.exports = async ({
         "The GNOME desktop portal helper must be available to Python.",
       );
     return;
+  }
+  // Voice must work on a computer with nothing else installed.
+  for (const file of speechFiles(electronPlatformName)) {
+    if (!existsSync(join(root, "whisper", file)))
+      throw Error(
+        "Missing speech component " +
+          file +
+          ". Run npm run whisper on the target platform before packaging.",
+      );
   }
   const name = "koffi-" + electronPlatformName + "-" + cpu;
   if (
