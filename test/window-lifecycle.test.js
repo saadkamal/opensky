@@ -160,6 +160,22 @@ test("review reveals only a parked bar and preserves focus takeover", () => {
   assert.doesNotThrow(() => visibility.review(false));
 });
 
+test("a stale voice bar focus flag needs a stable external window", () => {
+  const { voiceFocused } = require("../app/visibility");
+  const bar = { isFocused: () => true };
+  const driver = { active: () => 10n, external: (h) => h === 10n };
+  assert.equal(voiceFocused(bar, driver, 10n), false);
+  assert.equal(voiceFocused(bar, driver, 11n), true);
+  assert.equal(voiceFocused(bar, driver, null), true);
+  driver.external = () => false;
+  assert.equal(voiceFocused(bar, driver, 10n), true);
+  driver.external = () => {
+    driver.active = () => 11n;
+    return true;
+  };
+  assert.equal(voiceFocused(bar, driver, 10n), true);
+});
+
 test("Visibility.park ignores a destroyed window instead of throwing", () => {
   const win = fakeWindow();
   const visibility = new Visibility(win);

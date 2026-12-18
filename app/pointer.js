@@ -57,19 +57,33 @@ class Pointer {
 // screen. Windows 10 can't do that for a see-through window, so it fades there
 // until the picture is taken.
 class Unseen {
-  constructor({ win, needed, showing, delay = wait }) {
-    Object.assign(this, { win, needed, showing, delay, reading: 0 });
+  constructor({ win, needed, showing, delay = wait, excluded }) {
+    Object.assign(this, { win, needed, showing, delay, excluded, reading: 0 });
   }
   async read(picture) {
     if (!this.needed || !this.showing() || this.win.isDestroyed())
       return picture();
-    if (!this.reading++) this.win.setOpacity(0);
     try {
+      if (!this.reading++) {
+        this.protected = false;
+        if (this.excluded) {
+          this.win.setContentProtection(true);
+          this.protected = true;
+          if (!this.excluded()) {
+            this.win.setContentProtection(false);
+            this.protected = false;
+          }
+        }
+        if (!this.protected) this.win.setOpacity(0);
+      }
       // A shared screen sends 24 pictures a second. Wait for a fresh one.
       await this.delay(120);
       return await picture();
     } finally {
-      if (!--this.reading && !this.win.isDestroyed()) this.win.setOpacity(1);
+      if (!--this.reading && !this.win.isDestroyed()) {
+        if (this.protected) this.win.setContentProtection(false);
+        else this.win.setOpacity(1);
+      }
     }
   }
 }

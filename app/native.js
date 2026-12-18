@@ -117,6 +117,9 @@ function windows() {
   );
   const send = lib.func("uint32_t SendInput(uint32_t, const void *, int)");
   const active = lib.func("void *GetForegroundWindow()");
+  const owner = lib.func(
+    "uint32_t GetWindowThreadProcessId(void *, _Out_ uint32_t *)",
+  );
   const focus = lib.func("int SetForegroundWindow(void *)");
   const held = lib.func("int16_t GetAsyncKeyState(int)");
   const metric = lib.func("int GetSystemMetrics(int)");
@@ -143,6 +146,10 @@ function windows() {
   return {
     active,
     focus,
+    external(window) {
+      const pid = [0];
+      return !!owner(window, pid) && pid[0] > 0 && pid[0] !== process.pid;
+    },
     typing: () => windowsTyping(held),
     pressing: () => [1, 2, 4].some((button) => held(button) < 0),
     enterHeld: () => held(13) < 0,

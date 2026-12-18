@@ -92,6 +92,7 @@ const {
   letGo,
   mail,
   watchActiveWindow,
+  voiceFocused,
 } = require("./visibility");
 const { Pointer, Unseen } = require("./pointer");
 const { Guard, needsReview } = require("./controls/guard");
@@ -994,10 +995,15 @@ async function testSharing() {
 // While Opensky waits for the first words, the bar keeps the keyboard, so
 // people can type instead. It hands it back as soon as they speak.
 let holding = false;
+function barHasFocus() {
+  return voice && process.platform === "win32"
+    ? voiceFocused(bar, driver, previous)
+    : bar.isFocused();
+}
 function handBack() {
   if (!holding) return;
   holding = false;
-  if (!bar || bar.isDestroyed() || !bar.isFocused()) return;
+  if (!bar || bar.isDestroyed() || !barHasFocus()) return;
   letGo(bar, previous, driver.focus);
 }
 async function release() {
@@ -1157,11 +1163,7 @@ function arm() {
       }
       if (id !== monitor) return;
       if (bar.isDestroyed()) return disarm();
-      if (
-        (!ownPointer && moved(current)) ||
-        driver.typing() ||
-        bar.isFocused()
-      ) {
+      if ((!ownPointer && moved(current)) || driver.typing() || barHasFocus()) {
         live?.interrupt();
         finish(tr("Paused. You took over."), "paused");
       }
@@ -1185,10 +1187,18 @@ async function capture() {
   return img;
 }
 // Every picture of the screen, without Opensky's own pointer in it.
-const media = (kind, arg) =>
-  unseen && kind !== "record"
-    ? unseen.read(() => takeMedia(kind, arg))
-    : takeMedia(kind, arg);
+let voiceBar;
+function media(kind, arg) {
+  const token = epoch;
+  const picture = () => {
+    if (token !== epoch && kind === "frame") return "";
+    return takeMedia(kind, arg);
+  };
+  const read = () =>
+    unseen && kind !== "record" ? unseen.read(picture) : picture();
+  if (voice && voiceBar && kind === "frame") return voiceBar.read(read);
+  return read();
+}
 async function takeMedia(kind, arg) {
   if (driver.gnome && kind === "record") shared();
   if (compositor && kind !== "record") {
@@ -1363,7 +1373,7 @@ async function execute(steps, localOnly, resolveStep) {
     const current = await cursor();
     if (reviewed && !ownPointer) last = current;
     if (token !== epoch) throw Error("Cancelled");
-    if (tookMouse(last, current) || bar.isFocused() || driver.typing())
+    if (tookMouse(last, current) || barHasFocus() || driver.typing())
       throw Error("Paused · You took control");
     return current;
   };
@@ -1412,6 +1422,21 @@ async function execute(steps, localOnly, resolveStep) {
       ownPointer && s.x != null && (a === "move" || pointerInput)
         ? showPointer(s)
         : null;
+    // A screen exclusion doesn't move the bar out of a native hit test.
+    if (
+      voice &&
+      voiceBar &&
+      !localOnly &&
+      a.includes("click") &&
+      s.x != null &&
+      visibility.park({
+        x: bounds.x + Math.round((s.x * bounds.width) / 1000),
+        y: bounds.y + Math.round((s.y * bounds.height) / 1000),
+      })
+    ) {
+      await delay(55);
+      await check();
+    }
     const before = localOnly
       ? {}
       : await guard.before(s, check, { requireReview: !!resolveStep });
@@ -1645,6 +1670,7 @@ function connect() {
   let settled;
   function prepare() {
     handBack();
+    if (voice && voiceBar) return;
     if (!reviewing() && visibility.park()) {
       presence?.setToolTip(voice ? listeningTip() : tr("Opensky · Working"));
       settled = delay(55);
@@ -1848,7 +1874,10 @@ async function startListening(requested, automatic) {
   if (requested !== epoch) return;
   // Windows wouldn't let go of the bar at first. Make sure that the window
   // people came from has the keyboard. A later refocus still interrupts.
-  if (forced && (!target || bar.isFocused() || driver.active() !== target)) {
+  if (
+    forced &&
+    (!target || driver.active() !== target || voiceFocused(bar, driver, target))
+  ) {
     stop("Paused · Click the window you want to use, then try again.");
     return;
   }
@@ -2201,6 +2230,14 @@ else
     });
     toBar = mail(bar.webContents);
     visibility = new Visibility(bar);
+    if (process.platform === "win32") {
+      voiceBar = new Unseen({
+        win: bar,
+        needed: true,
+        showing: () => bar.isVisible() && !reviewing(),
+        excluded: () => driver.leftOut(bar.getNativeWindowHandle()),
+      });
+    }
     if (waylandOnly)
       bar.on("blur", () => {
         previous = undefined;

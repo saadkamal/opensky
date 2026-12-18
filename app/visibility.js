@@ -51,6 +51,14 @@ function everywhere(win) {
   });
 }
 
+// Electron can still report focus after Windows has already handed it back.
+// Only a stable, known window in another process can contradict that report.
+function voiceFocused(bar, driver, expected) {
+  if (!bar.isFocused()) return false;
+  if (!expected || driver.active() !== expected) return true;
+  return !driver.external?.(expected) || driver.active() !== expected;
+}
+
 function watchActiveWindow(win, onActive, intervalMs = 200) {
   const timer = setInterval(() => {
     if (win.isDestroyed()) {
@@ -88,4 +96,11 @@ function mail(page) {
   return (...message) =>
     waiting ? void waiting.push(message) : page.send(...message);
 }
-module.exports = { Visibility, everywhere, letGo, mail, watchActiveWindow };
+module.exports = {
+  Visibility,
+  everywhere,
+  letGo,
+  mail,
+  watchActiveWindow,
+  voiceFocused,
+};

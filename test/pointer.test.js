@@ -111,6 +111,36 @@ test("it waits for a drag to end, and gives up without touching the mouse", asyn
   assert.deepEqual(stuck.log, []);
 });
 
+test("overlapping voice frames restore the bar once, even after failure", async () => {
+  for (const excluded of [true, false]) {
+    const log = [];
+    const win = {
+      isDestroyed: () => false,
+      setContentProtection: (on) => log.push(on),
+      setOpacity: (value) => log.push(value),
+    };
+    const bar = new Unseen({
+      win,
+      needed: true,
+      showing: () => true,
+      delay: async () => {},
+      excluded: () => excluded,
+    });
+    const frame = Promise.withResolvers();
+    const first = bar.read(() => frame.promise);
+    await assert.rejects(
+      bar.read(async () => {
+        throw Error("lost");
+      }),
+      /lost/,
+    );
+    assert.deepEqual(log, excluded ? [true] : [true, false, 0]);
+    frame.resolve("picture");
+    assert.equal(await first, "picture");
+    assert.deepEqual(log, excluded ? [true, false] : [true, false, 0, 1]);
+  }
+});
+
 test("it fades its pointer for a picture where Windows can't leave it out", async () => {
   const log = [];
   const win = {
