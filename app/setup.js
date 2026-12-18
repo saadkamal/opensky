@@ -131,7 +131,9 @@ function go(next, problem = "") {
   token++;
   trouble = problem;
   step = next;
-  if (next !== "voice") asked = false;
+  // Re-rendering access after the portal test must keep the result:
+  // on Linux the state stays "test", so `asked` is what turns it on.
+  if (next !== "voice" && next !== "access") asked = false;
   scene.climb(heights[next]);
   $("win").classList.toggle("bright", next === "ready");
   rail();
@@ -1190,14 +1192,17 @@ function heard({ text, scroll, failed, reason }) {
 
 /* Access */
 async function openAccess(kind) {
-  asked = true;
   try {
     prefs.permissions = await sky.invoke(
       "permissions",
       kind === "ctl" ? "input" : "screen",
     );
     if (mac()) await sky.invoke("setup", "helper", kind);
-    else go("access");
+    else {
+      // Only a test that actually passed counts as on.
+      asked = true;
+      go("access");
+    }
   } catch {
     go("access", "later");
   }

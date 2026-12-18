@@ -136,7 +136,25 @@ module.exports = async function checkSetup({
     if (mac) {
       await title("You’re in control");
       await next();
-    } else await run('go("shortcut")');
+    } else {
+      // GNOME reports "test" until the portal test passes; that pass
+      // must survive the re-render and turn both rows on.
+      await run(
+        'prefs.permissions = { ...prefs.permissions, input: "test", screen: "test" };' +
+          'go("access")',
+      );
+      await title("Let Opensky help on screen");
+      await run('view.querySelector(".card .ln").click()');
+      // The click runs the real permission check, which overwrites the
+      // simulated state; put the portal result back and re-render.
+      await sees("asked === true");
+      await run(
+        'prefs.permissions = { ...prefs.permissions, input: "test", screen: "test" };' +
+          'go("access")',
+      );
+      await title("You’re in control");
+      await next();
+    }
   }
   await sees('step === "shortcut"');
   // Tell a page that failed to load from one that loaded but never showed.

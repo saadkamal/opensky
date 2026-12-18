@@ -870,7 +870,9 @@ handle("permissions", async (action) => {
         "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
       );
   }
-  if (action === "input" && driver.gnome) await testSharing();
+  // Both rows are the same portal permission, so either one tests it.
+  if ((action === "input" || action === "screen") && driver.gnome)
+    await testSharing();
   if (action === "screen" && mac)
     shell.openExternal(
       "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
