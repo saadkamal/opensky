@@ -1,6 +1,7 @@
 // ChatGPT sign-in goes through Codex, a program from OpenAI. People without it
 // shouldn't need a terminal, so Opensky can fetch the pinned release itself.
-// Only the signed program is taken out of OpenAI's package.
+// Only the signed programs are taken out of OpenAI's package: codex, and the
+// host it starts to use the desktop.
 const fs = require("node:fs");
 const path = require("node:path");
 const { pipeline } = require("node:stream/promises");
@@ -31,12 +32,19 @@ const builds = {
     "Jjm78BUZa0emHO1MzFsmj/8M+rsmyUWcBvBJwILosu0CIqCZ894YyxEAI7Z/8a7Eebd1RgUgLJ8yNPoKOhfxCA==",
   ],
 };
-const program = process.platform === "win32" ? "codex.exe" : "codex";
+const extension = process.platform === "win32" ? ".exe" : "";
+const programs = ["codex", "codex-code-mode-host"].map(
+  (name) => name + extension,
+);
 let folder = "";
 function useConnectorFolder(dir) {
   folder = dir;
 }
-const connectorPath = () => folder && path.join(folder, version, program);
+const connectorPath = () => folder && path.join(folder, version, programs[0]);
+const missing = () =>
+  programs.filter((name) => !fs.existsSync(path.join(folder, version, name)));
+// Earlier releases kept codex alone, which can't use the desktop.
+const connectorReady = () => !!folder && !missing().length;
 
 // Reads one file out of a tar stream. Names in the archive never become
 // paths: anything but the expected program is skipped.
@@ -104,12 +112,21 @@ async function extract(archive, name, output) {
   if (!file.found) throw new DownloadError("changed");
   fs.renameSync(output + ".new", output);
 }
+// A program already there stays: it may be running.
+async function unpack(archive, target) {
+  for (const name of missing())
+    await extract(
+      archive,
+      `package/vendor/${target}/bin/${name}`,
+      path.join(folder, version, name),
+    );
+}
 async function installConnector({ signal, progress, request } = {}) {
   const build = builds[process.platform + "-" + process.arch];
   if (!build || !folder) throw new DownloadError("failed");
   const [target, size, digest] = build;
   const output = connectorPath();
-  if (fs.existsSync(output)) return output;
+  if (connectorReady()) return output;
   const archive = path.join(folder, version, "connector.tgz");
   await download(
     {
@@ -122,7 +139,7 @@ async function installConnector({ signal, progress, request } = {}) {
     archive,
     { signal, progress, request },
   );
-  await extract(archive, `package/vendor/${target}/bin/${program}`, output);
+  await unpack(archive, target);
   fs.rmSync(archive, { force: true });
   // Earlier versions are no longer used.
   for (const name of fs.readdirSync(folder))
@@ -133,6 +150,8 @@ async function installConnector({ signal, progress, request } = {}) {
 module.exports = {
   useConnectorFolder,
   connectorPath,
+  connectorReady,
+  unpack,
   installConnector,
   extract,
 };
