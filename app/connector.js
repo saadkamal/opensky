@@ -104,31 +104,71 @@ async function extract(archive, name, output) {
   if (!file.found) throw new DownloadError("changed");
   fs.renameSync(output + ".new", output);
 }
+const inFlight = new Map();
+
 async function installConnector({ signal, progress, request } = {}) {
+  signal?.throwIfAborted();
   const build = builds[process.platform + "-" + process.arch];
   if (!build || !folder) throw new DownloadError("failed");
   const [target, size, digest] = build;
   const output = connectorPath();
   if (fs.existsSync(output)) return output;
-  const archive = path.join(folder, version, "connector.tgz");
-  await download(
-    {
-      url: `https://registry.npmjs.org/@openai/codex/-/codex-${version}-${process.platform}-${process.arch}.tgz`,
-      size,
-      algorithm: "sha512",
-      encoding: "base64",
-      digest,
-    },
-    archive,
-    { signal, progress, request },
-  );
-  await extract(archive, `package/vendor/${target}/bin/${program}`, output);
-  fs.rmSync(archive, { force: true });
-  // Earlier versions are no longer used.
-  for (const name of fs.readdirSync(folder))
-    if (name !== version)
-      fs.rmSync(path.join(folder, name), { recursive: true, force: true });
-  return output;
+  let entry = inFlight.get(output);
+  if (!entry) {
+    const listeners = new Set();
+    if (progress) listeners.add(progress);
+    const archive = path.join(folder, version, "connector.tgz");
+    const promise = (async () => {
+      await download(
+        {
+          url: `https://registry.npmjs.org/@openai/codex/-/codex-${version}-${process.platform}-${process.arch}.tgz`,
+          size,
+          algorithm: "sha512",
+          encoding: "base64",
+          digest,
+        },
+        archive,
+        {
+          progress: (...args) => {
+            for (const fn of listeners) fn?.(...args);
+          },
+          request,
+        },
+      );
+      await extract(archive, `package/vendor/${target}/bin/${program}`, output);
+      fs.rmSync(archive, { force: true });
+      // Earlier versions are no longer used.
+      for (const name of fs.readdirSync(folder))
+        if (name !== version)
+          fs.rmSync(path.join(folder, name), { recursive: true, force: true });
+      return output;
+    })().finally(() => {
+      if (inFlight.get(output) === entry) inFlight.delete(output);
+    });
+    entry = { promise, listeners };
+    inFlight.set(output, entry);
+  } else if (progress) {
+    entry.listeners.add(progress);
+  }
+  try {
+    if (!signal) return await entry.promise;
+    return await new Promise((resolve, reject) => {
+      const onAbort = () => reject(signal.reason);
+      signal.addEventListener("abort", onAbort, { once: true });
+      entry.promise.then(
+        (res) => {
+          signal.removeEventListener("abort", onAbort);
+          resolve(res);
+        },
+        (err) => {
+          signal.removeEventListener("abort", onAbort);
+          reject(err);
+        },
+      );
+    });
+  } finally {
+    if (progress) entry.listeners.delete(progress);
+  }
 }
 module.exports = {
   useConnectorFolder,
