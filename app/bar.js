@@ -129,12 +129,20 @@ function show(next, text = "") {
   announce(next === "listening" ? tr("Listening") : text);
   refresh();
 }
+let pendingNotice = false;
+function settlePendingNotice() {
+  if (!pendingNotice) return;
+  pendingNotice = false;
+  sky.send("next", "dismiss");
+}
 function closeSheet() {
+  settlePendingNotice();
   $("sheet").hidden = true;
   $("sheet").dataset.kind = "";
   $("sheet").replaceChildren();
 }
 function openSheet(kind, ...nodes) {
+  settlePendingNotice();
   if (!$("settings").hidden) closeSettings();
   $("sheet").replaceChildren(...nodes.filter(Boolean));
   $("sheet").dataset.kind = kind;
@@ -210,6 +218,7 @@ function notice({ title, text, left, right, progress }) {
   said = "";
   const button = (kind, b) =>
     btn(kind, b.label, () => {
+      pendingNotice = false;
       closeSheet();
       refresh();
       if (b.act === "settings") openSettings(b.page);
@@ -224,6 +233,9 @@ function notice({ title, text, left, right, progress }) {
     progress !== undefined &&
       h(".prog", null, h("i", { style: `width:${progress}%` })),
     (left || right) && two(...buttons.filter(Boolean)),
+  );
+  pendingNotice = [left, right].some(
+    (b) => b && b.act !== "settings" && b.act !== "mic",
   );
   announce(title + ". " + text);
 }
