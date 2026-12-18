@@ -5,9 +5,36 @@
 const { setTimeout: wait } = require("node:timers/promises");
 
 class Pointer {
-  constructor({ driver, cursor, toScreen = (p) => p, delay = wait }) {
-    Object.assign(this, { driver, cursor, toScreen, delay });
+  constructor({
+    driver,
+    cursor,
+    toScreen = (p) => p,
+    delay = wait,
+    settleMoves = false,
+  }) {
+    Object.assign(this, { driver, cursor, toScreen, delay, settleMoves });
   }
+  // Quartz can report the pre-move position briefly after posting a move.
+  // Wait for it once; never replay a move that may still be queued.
+  async move(target, check = async () => {}) {
+    const origin = this.cursor();
+    if (this.settleMoves && origin.x === target.x && origin.y === target.y)
+      return;
+    await this.driver.move(this.toScreen(target));
+    if (!this.settleMoves) return;
+    for (let i = 0; i <= 10; i++) {
+      await check();
+      const now = this.cursor();
+      if (now.x !== origin.x || now.y !== origin.y) {
+        if (Math.hypot(now.x - target.x, now.y - target.y) > 5)
+          throw Error("Paused - The pointer moved off target");
+        return;
+      }
+      if (i < 10) await this.delay(8);
+    }
+    throw Error("Paused - The pointer did not reach the target");
+  }
+
   // Never click in the middle of somebody's drag.
   async free(check) {
     for (let i = 0; i < 100; i++) {
@@ -22,7 +49,7 @@ class Pointer {
     await this.free(check);
     const home = this.cursor();
     const place = this.toScreen(target);
-    await this.driver.move(place);
+    await this.move(target, check);
     try {
       // Windows can keep it there, whatever the hand does.
       this.driver.pin?.(place);
@@ -33,7 +60,7 @@ class Pointer {
       // The click itself says where it belongs.
       const now = this.cursor();
       if (now.x !== target.x || now.y !== target.y)
-        await this.driver.move(place);
+        await this.move(target, check);
       await act(place);
       await this.delay(30);
     } finally {
@@ -42,12 +69,10 @@ class Pointer {
       const hand = { x: now.x - target.x, y: now.y - target.y };
       // No hand gets that far in this time. The position wasn't up to date.
       if (Math.hypot(hand.x, hand.y) > 200) hand.x = hand.y = 0;
-      await this.driver.move(
-        this.toScreen({
-          x: Math.round(home.x + hand.x),
-          y: Math.round(home.y + hand.y),
-        }),
-      );
+      await this.move({
+        x: Math.round(home.x + hand.x),
+        y: Math.round(home.y + hand.y),
+      });
     }
   }
 }

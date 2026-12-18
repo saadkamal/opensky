@@ -17,10 +17,17 @@ function desktop(platform) {
     moves: [],
     clicks: [],
     x: 500,
+    y: 500,
   };
   const driver = {
     typing: () => false,
-    move: (p) => state.moves.push([p.x, p.y]),
+    move: (p) => {
+      state.moves.push([p.x, p.y]);
+      if (platform === "darwin") {
+        state.x = p.x;
+        state.y = p.y;
+      }
+    },
     pressing: () => false,
     click(p) {
       state.clicks.push([p.x, p.y]);
@@ -43,7 +50,7 @@ function desktop(platform) {
       systemPreferences: { isTrustedAccessibilityClient: () => true },
       screen: {
         getPrimaryDisplay: () => ({ bounds }),
-        getCursorScreenPoint: () => ({ x: state.x, y: 500 }),
+        getCursorScreenPoint: () => ({ x: state.x, y: state.y }),
         dipToScreenPoint: (point) => point,
       },
     },
