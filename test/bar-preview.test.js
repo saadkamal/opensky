@@ -381,3 +381,46 @@ test("a second press while voice connects opens no extra microphone", async () =
   await ui("reset");
   assert.equal(stopped, 1);
 });
+
+test("releasing display capture does not cancel a starting voice session", async () => {
+  const connecting = Promise.withResolvers();
+  let opened = 0;
+  const { processors, sent, submit, ui } = loadBar({
+    invoke: (name) =>
+      name === "voice" ? connecting.promise : Promise.resolve({}),
+    getUserMedia: async () => {
+      opened++;
+      const track = { stop() {} };
+      return { getAudioTracks: () => [track], getTracks: () => [track] };
+    },
+  });
+  const starting = submit();
+  await ui("release");
+  connecting.resolve({ rate: 24000, capture: false });
+  await starting;
+  assert.equal(opened, 1);
+  const data = new ArrayBuffer(960);
+  processors[0].port.onmessage({ data });
+  assert.deepEqual(sent, [["audio", data]]);
+  await ui("reset");
+});
+
+test("a voice session that arrives after reset tells main to stop", async () => {
+  const connecting = Promise.withResolvers();
+  let opened = 0;
+  const { sent, submit, ui } = loadBar({
+    invoke: (name) =>
+      name === "voice" ? connecting.promise : Promise.resolve({}),
+    getUserMedia: async () => {
+      opened++;
+      const track = { stop() {} };
+      return { getAudioTracks: () => [track], getTracks: () => [track] };
+    },
+  });
+  const starting = submit();
+  await ui("reset");
+  connecting.resolve({ rate: 24000, capture: false });
+  await starting;
+  assert.equal(opened, 0);
+  assert.deepEqual(sent, [["stop"]]);
+});

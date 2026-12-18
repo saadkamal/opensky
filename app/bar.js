@@ -294,10 +294,6 @@ $("gear").onblur = () => {
   over = panel.matches(":hover");
   refresh();
 };
-function release() {
-  version++;
-  releaseDisplay();
-}
 function releaseDisplay() {
   displayVersion++;
   if (recorder?.state === "recording") recorder.stop();
@@ -308,7 +304,8 @@ function releaseDisplay() {
   opening = null;
 }
 function reset() {
-  release();
+  version++;
+  releaseDisplay();
   clearTimeout(audioTimer);
   context?.close();
   context = null;
@@ -321,7 +318,11 @@ function reset() {
 async function startVoice(automatic) {
   const v = version;
   const session = await sky.invoke("voice", automatic);
-  if (v !== version || !session) return;
+  if (v !== version) {
+    if (session) sky.send("stop");
+    return;
+  }
+  if (!session) return;
   voice = true;
   show("listening");
   const mic = await navigator.mediaDevices.getUserMedia({
@@ -627,7 +628,7 @@ sky.on("ui", async (name, data) => {
       reset();
       break;
     case "release":
-      release();
+      releaseDisplay();
       break;
     case "cancel":
       if (recorder?.state === "recording") recorder.stop();
