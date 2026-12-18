@@ -464,6 +464,7 @@ const updates = new Updates({
     return new Promise((resolve) => {
       confirmUpdate = resolve;
       end("notice", {
+        updateRequest: ++nextUpdateRequest,
         title,
         text,
         ...(action && { left: { label: tr("Later"), act: "dismiss" } }),
@@ -2127,8 +2128,15 @@ ipcMain.on("command", (event, input) => {
 });
 // Buttons in the bar only name a step. They never carry a request or approve.
 let confirmUpdate;
+let nextUpdateRequest = 0;
 ipcMain.on("next", (event, act) => {
   if (event.sender !== bar?.webContents || typeof act !== "string") return;
+  // A replacement can arrive before the renderer dismisses the previous notice.
+  if (
+    act.startsWith("update:dismiss:") &&
+    act !== "update:dismiss:" + nextUpdateRequest
+  )
+    return;
   const answer = confirmUpdate;
   confirmUpdate = null;
   answer?.(act === "update");

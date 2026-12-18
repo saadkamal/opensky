@@ -4,6 +4,7 @@ const vm = require("node:vm");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { translate } = require("../app/i18n");
+const { Updates } = require("../app/updates");
 
 // The real bar script with just enough of a page around it.
 function loadBar(options = {}) {
@@ -112,7 +113,11 @@ function loadBar(options = {}) {
     two: (...buttons) => h(".two", null, ...buttons),
     reason: (error) => error.message,
     sky: {
-      send: (name, ...args) => name !== "resize" && sent.push([name, ...args]),
+      send(name, ...args) {
+        if (name === "resize") return;
+        sent.push([name, ...args]);
+        options.onSend?.(name, ...args);
+      },
       invoke:
         options.invoke ||
         (async (name) =>
@@ -123,7 +128,9 @@ function loadBar(options = {}) {
     },
     tr: (text, values) => translate("en", text, values),
     closeSettings() {},
-    openSettings() {},
+    openSettings() {
+      sandbox.closeSheet();
+    },
   };
   const source = fs.readFileSync(path.join(__dirname, "../app/bar.js"), "utf8");
   vm.runInNewContext(source, sandbox, { filename: "bar.js" });
@@ -144,6 +151,61 @@ function loadBar(options = {}) {
   };
 }
 
+test("closing an update notice through Settings dismisses only that request", async () => {
+  const { ui, sent, buttons } = loadBar();
+  const notice = {
+    title: "Update ready",
+    text: "Restart when ready.",
+    right: { label: "Restart", act: "update" },
+    updateRequest: 1,
+  };
+  await ui("end", { kind: "notice", notice });
+  await ui("open");
+  assert.deepEqual(sent, [["next", "update:dismiss:1"]]);
+  await ui("open");
+  assert.equal(sent.length, 1);
+  await ui("end", { kind: "notice", notice: { ...notice, updateRequest: 2 } });
+  buttons()[0].onclick();
+  assert.deepEqual(sent.at(-1), ["next", "update"]);
+  assert.equal(sent.length, 2);
+});
+test("leaving an update result lets daily and manual checks fetch again", async () => {
+  let reply, showNotice;
+  let requests = 0;
+  const { ui } = loadBar({
+    onSend(name, act) {
+      if (name === "next" && act === "update:dismiss:1") reply(false);
+    },
+  });
+  const shown = new Promise((resolve) => (showNotice = resolve));
+  const client = new Updates({
+    app: { getVersion: () => "0.9.1" },
+    ask({ title, text }) {
+      return new Promise((resolve) => {
+        reply = resolve;
+        ui("end", {
+          kind: "notice",
+          notice: { title, text, updateRequest: 1 },
+        });
+        showNotice();
+      });
+    },
+  });
+  client.latest = async () => void requests++;
+  const first = client.check();
+  await shown;
+  await ui("open");
+  assert.equal(requests, 1);
+  await Promise.race([first, new Promise((resolve) => setImmediate(resolve))]);
+  assert.equal(client.checking, false);
+  await client.check(false);
+  assert.equal(requests, 2);
+  const again = client.check();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(requests, 3);
+  reply(false);
+  await again;
+});
 test("spoken words show in the bar and never land in the typed draft", async () => {
   const { get, sent, ui, submit } = loadBar();
   await submit();

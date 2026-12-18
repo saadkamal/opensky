@@ -129,12 +129,21 @@ function show(next, text = "") {
   announce(next === "listening" ? tr("Listening") : text);
   refresh();
 }
+let updateRequest;
+function dismissUpdate() {
+  if (updateRequest === undefined) return;
+  const request = updateRequest;
+  updateRequest = undefined;
+  sky.send("next", "update:dismiss:" + request);
+}
 function closeSheet() {
+  dismissUpdate();
   $("sheet").hidden = true;
   $("sheet").dataset.kind = "";
   $("sheet").replaceChildren();
 }
 function openSheet(kind, ...nodes) {
+  dismissUpdate();
   if (!$("settings").hidden) closeSettings();
   $("sheet").replaceChildren(...nodes.filter(Boolean));
   $("sheet").dataset.kind = kind;
@@ -205,11 +214,19 @@ function showReply(text) {
 }
 // A problem or a decision. The main process sends the words and names the
 // action behind each button. Nothing here can approve anything.
-function notice({ title, text, left, right, progress }) {
+function notice({
+  title,
+  text,
+  left,
+  right,
+  progress,
+  updateRequest: request,
+}) {
   mode = "idle";
   said = "";
   const button = (kind, b) =>
     btn(kind, b.label, () => {
+      updateRequest = undefined;
       closeSheet();
       refresh();
       if (b.act === "settings") openSettings(b.page);
@@ -225,6 +242,7 @@ function notice({ title, text, left, right, progress }) {
       h(".prog", null, h("i", { style: `width:${progress}%` })),
     (left || right) && two(...buttons.filter(Boolean)),
   );
+  updateRequest = request;
   announce(title + ". " + text);
 }
 // Something to say when the bar has nothing else to show. It never covers a
@@ -450,7 +468,8 @@ document.onkeydown = (e) => {
   if (!$("settings").hidden) settingsBack();
   else if (!$("sheet").hidden) {
     const { kind } = $("sheet").dataset;
-    if (kind === "notice") sky.send("next", "dismiss");
+    if (kind === "notice" && updateRequest === undefined)
+      sky.send("next", "dismiss");
     if (kind === "offer" && closing) sky.send("next", closing);
     closeSheet();
     refresh();
