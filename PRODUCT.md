@@ -498,6 +498,8 @@ On a Mac and on Windows, Opensky has its own blue pointer, so you can see where 
 
 On Linux there’s only one pointer, so Opensky moves yours.
 
+On Windows, arrow keys include their scan codes so browser apps can recognize them by `KeyboardEvent.code`.
+
 **Before every click**, Opensky checks that you haven’t taken over, that the window is still the same and that the spot still looks the way it did. **After every click**, it looks again. If nothing changed near the click, it skips the remaining steps that depended on it.
 
 ### Rules

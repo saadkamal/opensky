@@ -130,10 +130,19 @@ function windows() {
   // Page Up through the arrows and Delete share scan codes with the keypad.
   // Without the extended flag, Num Lock makes Windows release Shift around them.
   const extended = new Set([33, 34, 35, 36, 37, 38, 39, 40, 46]);
+  // Chromium uses the scan code for KeyboardEvent.code even with a virtual key.
+  const arrowScan = new Map([
+    [37, 0x4b],
+    [38, 0x48],
+    [39, 0x4d],
+    [40, 0x50],
+  ]);
   function key(code, down, unicode = false) {
     const b = Buffer.alloc(40);
     b.writeUInt32LE(1);
     b.writeUInt16LE(code, unicode ? 10 : 8);
+    if (!unicode && arrowScan.has(code))
+      b.writeUInt16LE(arrowScan.get(code), 10);
     b.writeUInt32LE(
       (unicode ? 4 : extended.has(code) ? 1 : 0) | (down ? 0 : 2),
       12,
