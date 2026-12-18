@@ -1,3 +1,4 @@
+const { TargetError } = require("./voice-target");
 // Distances use the logical screen coordinates reported by the desktop.
 const limits = { sensitive: 5, standard: 10, controller: 16 };
 function pointerMode(value, platform = process.platform) {
@@ -95,7 +96,7 @@ async function typeWindowsText(text, driver, check, delay, target) {
   for (const character of text) {
     await check();
     if (!target || driver.active() !== target)
-      throw Error("Paused · The target changed. Ask again.");
+      throw new TargetError("Paused · The target changed. Ask again.");
     await driver.type(character);
     await delay(15);
   }

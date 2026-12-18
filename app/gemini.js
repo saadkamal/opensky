@@ -5,6 +5,7 @@ const { validate, local } = require("./commands");
 const { matchLabel, readWords } = require("./pointing");
 const { isLoud } = require("./speech");
 const { google, router } = require("./gemini-wire");
+const { recoverTarget } = require("./voice-target");
 const { liveModels } = require("./providers");
 
 const jpeg = "data:image/jpeg;base64,";
@@ -318,6 +319,7 @@ class Gemini {
   async ask(text) {
     if (this.closed) return;
     const turn = this.begin();
+    turn.typed = true;
     turn.preparing = true;
     await this.connect();
     if (this.turn !== turn) return;
@@ -433,6 +435,10 @@ class Gemini {
     this.connect().catch((err) => this.fail(err.message));
   }
   async execute(turn, calls) {
+    if (this.afterChange) {
+      await this.afterChange;
+      if (this.turn !== turn) return;
+    }
     if (calls.every((c) => this.seen.has(c.id))) return;
     const single = !!(turn.builtin || turn.target);
     if (single && turn.pending) return;
@@ -533,8 +539,41 @@ class Gemini {
       for (const message of this.wire.results(results, data))
         this.send(message);
     } catch (e) {
-      if (this.turn === turn) throw e;
+      if (this.turn !== turn) return;
+      if (this.streaming && !turn.typed && recoverTarget(this, e)) return;
+      throw e;
     }
+  }
+  // Settle all outstanding tool calls, including any skipped tail, without
+  // requesting a follow-up. Keep seen IDs and require a new spoken turn.
+  discardTarget() {
+    const turn = this.turn;
+    const screen = this.screen;
+    if (!this.ready || !screen || !turn?.pending) return false;
+    this.turn = null;
+    turn.controller.abort();
+    clearTimeout(this.timer);
+    this.cancel();
+    const results = Array.from(turn.pending, (id) => ({
+      id,
+      name: "desktop",
+      response: {
+        output:
+          "Stopped. Some actions may have run. Do not retry. Wait for a new request.",
+      },
+    }));
+    for (const message of this.wire.results(results, null, true))
+      this.send(message);
+    screen.previous = null;
+    this.afterChange = screen
+      .update()
+      .catch((e) => {
+        if (screen === this.screen) this.fail(e.message);
+      })
+      .finally(() => {
+        if (this.screen === screen) this.afterChange = null;
+      });
+    return true;
   }
   barge() {
     if (!this.turn) return;
@@ -556,6 +595,7 @@ class Gemini {
     }
   }
   disconnect({ keepDeadline = false } = {}) {
+    this.afterChange = null;
     clearTimeout(this.timeout);
     if (!keepDeadline) clearTimeout(this.timer);
     this.screen?.close();

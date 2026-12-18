@@ -397,6 +397,8 @@ Press <kbd>Ctrl</kbd> + <kbd>Space</kbd> (<kbd>⌃</kbd> <kbd>Space</kbd> on a M
 
 ## Voice
 
+On Windows, if a target changes or a button press cannot be confirmed during a spoken request, Gemini Live, the on-device model and OpenRouter with local transcription can leave the current voice session open. Opensky shows the warning, drops the remaining steps and waits for a new request. Live screen sharing continues until you press **Stop**.
+
 On a Mac and on Windows, voice works as soon as you install Opensky. A speech program called Whisper is inside the app and turns what you say into text on your computer. It’s free and works offline, and your AI only gets the text.
 
 | Who hears you | When |

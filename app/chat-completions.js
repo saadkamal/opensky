@@ -1,4 +1,5 @@
 const { conversation } = require("./conversation");
+const { recoverTarget } = require("./voice-target");
 const { Speech, noTranscript } = require("./speech");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
@@ -234,6 +235,7 @@ class ChatCompletions {
       throw Error("Paused after 20 steps.");
     } catch (e) {
       if (turn.signal.aborted) return;
+      if (audio && this.speech.recognize && recoverTarget(this, e)) return;
       this.fail(
         e?.name === "TimeoutError" || e instanceof IncompleteResponseError
           ? this.failure(e)

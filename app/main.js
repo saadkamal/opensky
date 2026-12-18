@@ -95,6 +95,7 @@ const {
 } = require("./visibility");
 const { Pointer, Unseen } = require("./pointer");
 const { Guard, needsReview } = require("./controls/guard");
+const { TargetError } = require("./voice-target");
 const { Answer } = require("./controls/answer");
 const { frontApp, frontWindow, settledWindow } = require("./controls/front");
 const { Numbers, numberCommand } = require("./controls/numbers");
@@ -1347,7 +1348,8 @@ async function keyboardTarget(signal, expected) {
   else if (driver.keyboardTarget) target = await driver.keyboardTarget(signal);
   else return null;
   signal.throwIfAborted();
-  if (!target) throw Error(tr("Paused · The target changed. Ask again."));
+  if (!target)
+    throw new TargetError(tr("Paused · The target changed. Ask again."));
   return target;
 }
 async function execute(steps, localOnly, resolveStep) {
@@ -1401,11 +1403,11 @@ async function execute(steps, localOnly, resolveStep) {
         process.platform !== "win32" &&
         (await keyboardTarget(signal, target)) !== target
       )
-        throw Error(tr("Paused · The target changed. Ask again."));
+        throw new TargetError(tr("Paused · The target changed. Ask again."));
       // A focus lookup can itself await a helper. Check takeover again.
       await check();
       if (process.platform === "win32" && driver.active() !== target)
-        throw Error(tr("Paused · The target changed. Ask again."));
+        throw new TargetError(tr("Paused · The target changed. Ask again."));
     };
     // It arrives while the target is checked, and before any question.
     const shown =
@@ -1663,6 +1665,20 @@ function connect() {
       refreshSettings();
     },
     audioEnabled: !!config.routerAudio,
+    voiceActive: (client) =>
+      process.platform === "win32" &&
+      voice &&
+      live === client &&
+      !reviewing() &&
+      ["gemini", "routerlive", "here", "openrouter"].includes(mode),
+    targetPaused: (message) => {
+      numbers.clear();
+      shortcuts.reset();
+      request = "";
+      acted = holding = false;
+      // Leave Stop visible and show why the old request ended.
+      finish(tr(message), "reply");
+    },
     localVoice: mode === "chatgpt" && !!config.localVoice,
     language: languageCode(config.language),
     preferences: [languageInstructions(config.language), config.preferences]
