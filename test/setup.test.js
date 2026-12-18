@@ -36,11 +36,18 @@ const apple = (hotkeys) => async () => ({
 });
 
 test("a shortcut needs a key that ordinary typing doesn't use", () => {
-  for (const value of ["Control+Space", "Alt+F5", "Shift+F5", "Alt+Shift+K"])
+  for (const value of [
+    "Control+Space",
+    "Alt+F5",
+    "Shift+F5",
+    "Alt+Shift+K",
+    "Control+Shift+F",
+  ])
     assert.ok(parse(value, "darwin"), value);
   for (const value of [
     "Space",
     "Shift+A",
+    "Shift+F",
     "Control",
     "Control+Control+A",
     "Control+Escape",
@@ -49,6 +56,8 @@ test("a shortcut needs a key that ordinary typing doesn't use", () => {
     null,
   ])
     assert.equal(parse(value, "darwin"), null, String(value));
+  assert.equal(parse("Shift+F", "win32"), null);
+  assert.equal(parse("Shift+F", "linux"), null);
   assert.equal(parse("Super+A", "win32"), null);
   assert.deepEqual(labels("Control+Alt+Space", "darwin"), ["⌃", "⌥", "Space"]);
   assert.deepEqual(labels("Control+Space", "win32"), ["Ctrl", "Space"]);
