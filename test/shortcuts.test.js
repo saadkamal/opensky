@@ -212,6 +212,12 @@ test("validate accepts alias spellings and stores the canonical chord", () => {
 });
 test("press commands accept key aliases and stay strict about non-chords", () => {
   for (const [input, text] of [
+    ["Press Command A", "primary+a"],
+    ["press control a", "ctrl+a"],
+    ["press shift tab", "shift+tab"],
+    ["press command shift p", "primary+shift+p"],
+    ["Hey Opensky, could you press Option Arrow Right?", "alt+right"],
+    ["Press Ctrl Page Down, please.", "ctrl+pagedown"],
     ["press control+enter", "ctrl+enter"],
     ["press Option + Arrow Right", "alt+right"],
     ["Hey Opensky, press cmd+tab.", "primary+tab"],
@@ -224,6 +230,26 @@ test("press commands accept key aliases and stay strict about non-chords", () =>
   }
   for (const input of ["press enter then click", "press shift", "press f5"])
     assert.equal(local(input), undefined, input);
+});
+test("spoken modifiers require one complete local press command", () => {
+  for (const input of [
+    "don't press command a",
+    "press command a then click",
+    "press command shift",
+    "press ctrl a b",
+    "press ctrl alt shift meta command a",
+    "press command shift+p",
+    "press command + + a",
+  ])
+    assert.equal(local(input), undefined, input);
+  assert.deepEqual(local("type press command a"), {
+    action: "type",
+    text: "press command a",
+  });
+  assert.throws(
+    () => validate([{ action: "press", text: "command a" }]),
+    /Unsupported shortcut/,
+  );
 });
 test("malformed plus spellings are rejected by local, validate and batches", () => {
   for (const text of ["+delete", "ctrl++a", "ctrl+enter+", "plus", "+"]) {
@@ -422,6 +448,7 @@ for (const Client of [LocalVision, Vercel])
         "Scroll down.",
         "A little more.",
         "Next tab.",
+        "Press Command A.",
         "向下捲動。",
         "再滚动一点。",
         "按向左键。",
@@ -454,6 +481,7 @@ for (const Client of [LocalVision, Vercel])
         { action: "scroll", dy: 600 },
         { action: "scroll", dy: 200 },
         { action: "press", text: "ctrl+tab" },
+        { action: "press", text: "primary+a" },
         { action: "scroll", dy: 600 },
         { action: "scroll", dy: 200 },
         { action: "press", text: "left" },

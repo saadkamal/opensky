@@ -187,6 +187,16 @@ function local(input, language, platform = process.platform) {
     const press = normalizeShortcut(chord[1]);
     if (chordOnly.test(press)) return { action: "press", text: press };
   }
+  // Speech often omits the plus signs. Keep two-word key names intact
+  // and let the existing chord grammar check every modifier and the key.
+  const spokenPress = key.exec(text);
+  if (spokenPress && !text.includes("+")) {
+    const words = spokenPress[1].split(" ");
+    const tail = words.slice(-2).join(" ");
+    if (Object.hasOwn(aliasKeys, tail)) words.splice(-2, 2, tail);
+    const press = normalizeShortcut(words.join("+"));
+    if (chordOnly.test(press)) return { action: "press", text: press };
+  }
   if (text === "click") return { action: "click" };
   const record = /^record (\d+)(?: seconds?)?$/.exec(text);
   if (record) return { action: "record", seconds: +record[1] };
