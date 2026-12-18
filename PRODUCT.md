@@ -498,6 +498,8 @@ Your AI needs to see the screen to help with it. Opensky takes a picture of your
 
 ## Clicking and typing
 
+During voice control on Windows, if a known control briefly looks different, Opensky can check once more after 100 ms before clicking. It must confirm the same control and appearance in the same window, with no click or key press from you in between. This extra check never repeats a click.
+
 On a Mac and on Windows, Opensky has its own blue pointer, so you can see where it’s about to act and keep using your mouse. If it knows the button, it can often press it without a mouse at all. Otherwise it borrows your mouse for a few hundredths of a second, clicks and puts it back.
 
 On Linux there’s only one pointer, so Opensky moves yours.

@@ -135,6 +135,7 @@ class Guard {
     clicks = () => null,
     strokes = () => null,
     inFront = () => null,
+    retryPaint = () => false,
   }) {
     Object.assign(this, {
       access,
@@ -149,6 +150,7 @@ class Guard {
       clicks,
       strokes,
       inFront,
+      retryPaint,
     });
     this.reset();
   }
@@ -434,6 +436,20 @@ class Guard {
     // This also protects unlabelled controls and apps with no accessibility API.
     // The bar and the question can still be in the first picture after it closed,
     // so look again for a moment. A change that stays still stops the step.
+    // During Windows voice input a control can briefly repaint. Only take a
+    // second picture before input, with a known window and both input counters.
+    const window =
+      !allowed && item?.target && this.retryPaint() && this.inFront();
+    const hands = window && this.hands();
+    const unchanged = () =>
+      window &&
+      this.retryPaint() &&
+      window === this.inFront() &&
+      hands.clicks != null &&
+      hands.clicks === this.clicks() &&
+      hands.strokes != null &&
+      hands.strokes === this.strokes();
+    let repeated = false;
     for (let looks = allowed ? 4 : 1; ;) {
       const now = await this.read();
       signal.throwIfAborted();
@@ -457,12 +473,26 @@ class Guard {
         this.aimed = at;
       }
       if (this.patchMatches(frame, now, step, area)) break;
-      if (!--looks) stale();
+      if (!--looks) {
+        if (repeated || !unchanged()) stale();
+        repeated = true;
+        looks = 1;
+      }
       await this.delay(100);
       signal.throwIfAborted();
       await check();
+      if (repeated && !unchanged()) stale();
+    }
+    if (repeated) {
+      if (
+        !unchanged() ||
+        (await this.access.run("matches", item.target)) !== true
+      )
+        stale();
+      signal.throwIfAborted();
     }
     await check();
+    if (repeated && !unchanged()) stale();
     if (!item) return { frame };
     if (centerButton(step, item)) {
       // Native activation can await a slow app. Preserve takeover while it runs.
