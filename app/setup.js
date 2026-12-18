@@ -455,6 +455,15 @@ const screens = {
     );
     const bar = h("i");
     const next = primary(tr("Download"), null, { disabled: true });
+    const cancel = link(tr("Cancel"), async () => {
+      cancel.disabled = next.disabled = true;
+      try {
+        update(await sky.invoke("onDevice", "cancel"));
+      } finally {
+        cancel.disabled = next.disabled = false;
+      }
+    });
+    cancel.hidden = true;
     show(
       copy(
         tr("Private on {computer}", { computer: here() }),
@@ -462,12 +471,14 @@ const screens = {
         true,
       ),
       h(".card.in.d2", null, memory, storage, model, h(".prog", null, bar)),
-      foot(next),
+      foot(cancel, next),
     );
     const mine = token;
     const gb = (bytes) => (bytes / 1e9).toFixed(1);
     const update = (state) => {
       if (mine !== token) return;
+      const busy = ["getting", "checking"].includes(state.state);
+      cancel.hidden = !busy;
       const { memory: ram, storage: free, needs } = state;
       memory.querySelector("small").textContent = tr("Needs {size} GB", {
         size: needs.memory,
@@ -484,7 +495,7 @@ const screens = {
         tr("{size} GB free", { size: Math.floor(free) }),
       );
       bar.style.width = (100 * state.done) / (state.total || 1) + "%";
-      next.disabled = false;
+      next.disabled = cancel.disabled;
       const amount = tr("{done} of {total} GB", {
         done: gb(state.done),
         total: gb(state.total),
@@ -498,16 +509,13 @@ const screens = {
           await use();
           after();
         };
-      } else if (state.state === "getting") {
-        model.state("go", amount);
+      } else if (busy) {
+        model.state("go", state.state === "checking" ? tr("Checking") : amount);
         next.textContent = tr("Continue while it downloads");
         next.onclick = async () => {
           await use();
           after();
         };
-      } else if (state.state === "checking") {
-        model.state("go", tr("Checking"));
-        next.textContent = tr("Continue while it downloads");
       } else {
         const stopped = ["stopped", "failed", "changed"].includes(state.state);
         model.state(
@@ -519,7 +527,11 @@ const screens = {
             "The download stopped. What’s here is kept. Check your internet connection, then carry on.",
           );
         next.textContent = tr(
-          !room ? "Check again" : stopped ? "Resume" : "Download",
+          !room
+            ? "Check again"
+            : stopped || state.done > 0
+              ? "Resume"
+              : "Download",
         );
         if (!state.supported) {
           $("sub").textContent = tr(

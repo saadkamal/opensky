@@ -706,9 +706,9 @@ handle("connector", async () => {
     });
   }
 });
-handle("onDevice", (action) => {
+handle("onDevice", async (action) => {
   if (action === "download") onDevice.download();
-  else if (action === "cancel") onDevice.cancel();
+  else if (action === "cancel") await onDevice.cancel();
   return onDevice.state();
 });
 handle("shortcut", async (action, value) => {
