@@ -1,6 +1,7 @@
 const { setTimeout: wait } = require("node:timers/promises");
 const { controlMap, hints, hit, pointTarget, findLabel } = require("./map");
 const { cost, needsHand } = require("./cost");
+const { TargetError } = require("../voice-target");
 
 const uncertain =
   "No visible change. Inspect the next image. Do not repeat this input or assume it worked.";
@@ -52,7 +53,7 @@ function repeats(attempt, retry) {
   );
 }
 const stale = () => {
-  throw Error("Paused · The target changed. Ask again.");
+  throw new TargetError("Paused · The target changed. Ask again.");
 };
 
 class Guard {
@@ -288,7 +289,7 @@ class Guard {
       signal.throwIfAborted();
       // A timed-out activation may have succeeded. Never send a second click.
       if (!ok)
-        throw Error(
+        throw new TargetError(
           "Paused · Couldn’t confirm this button. No second click was sent.",
         );
       return { pressed: true };

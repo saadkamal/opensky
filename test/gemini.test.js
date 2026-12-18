@@ -82,6 +82,62 @@ async function start(bot) {
   await ready;
   return ws;
 }
+for (const provider of ["gemini", "routerlive"]) {
+  test(
+    provider +
+      " drops stale calls and waits for fresh speech on the same socket",
+    async (t) => {
+      const { TargetError } = require("../app/voice-target");
+      const actions = [],
+        notices = [];
+      let frame = blue;
+      const { bot, errors, cancelled } = setup(t, provider, {
+        voiceActive: () => true,
+        targetPaused: (message) => notices.push(message),
+        frame: async () => frame,
+        act: async (steps) => {
+          actions.push(steps);
+          if (actions.length === 1) {
+            frame = red;
+            throw new TargetError("uncertain");
+          }
+        },
+      });
+      const ws = await start(bot);
+      bot.audio(Buffer.alloc(bot.rate / 25));
+      await flush();
+      bot.screen.lastSent = -Infinity;
+      await bot.receive({ spoken: true });
+      const prior = bot.turn;
+      await bot.receive({ calls: [call, { ...call, id: "two" }] });
+      assert.equal(bot.turn, null);
+      assert(prior.controller.signal.aborted);
+      assert.deepEqual(notices, ["uncertain"]);
+      assert.equal(cancelled(), 1);
+      assert.equal(actions.length, 1);
+      const results = bot.direct
+        ? ws.sent.flatMap((m) => m.toolResponse?.functionResponses ?? [])
+        : ws.sent
+            .filter((m) => m.item?.type === "function_call_output")
+            .map((m) => m.item);
+      assert.deepEqual(
+        results.map((r) => r.id || r.call_id),
+        ["one", "two"],
+      );
+      if (bot.direct) assert(results.every((r) => r.scheduling === "SILENT"));
+      assert(!ws.sent.some((m) => m.type === "response.create"));
+      await bot.receive({ calls: [{ ...call, id: "late" }] });
+      await bot.receive({ spoken: true });
+      await bot.receive({ calls: [call] });
+      await bot.receive({ calls: [{ ...call, id: "fresh" }] });
+      assert.equal(actions.length, 2);
+      assert.equal(bot.screen.previous, red);
+      assert.equal(bot.ws, ws);
+      assert.deepEqual(errors, []);
+    },
+  );
+}
+
 test("Google setup blocks media until handshake and typed input starts no background capture", async (t) => {
   const { bot, answers } = setup(t);
   const asking = bot.ask("What color?");

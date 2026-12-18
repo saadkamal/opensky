@@ -1,4 +1,5 @@
 const { conversation } = require("./conversation");
+const { recoverTarget } = require("./voice-target");
 const { LocalCommands, validate, tool } = require("./commands");
 const { pointTarget } = require("./controls/map");
 const { instructions } = require("./realtime");
@@ -424,12 +425,12 @@ class LocalVision {
       }
       throw Error("Paused after 20 steps. Ask to continue.");
     } catch (e) {
-      if (!signal.aborted)
-        this.fail(
-          e.message === "fetch failed"
-            ? "Check your local server and try again."
-            : e.message,
-        );
+      if (signal.aborted || (audio && recoverTarget(this, e))) return;
+      this.fail(
+        e.message === "fetch failed"
+          ? "Check your local server and try again."
+          : e.message,
+      );
     }
   }
   // A question about the screen. Nothing it says can become a click.
