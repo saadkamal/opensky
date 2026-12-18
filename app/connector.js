@@ -88,13 +88,23 @@ class Extract extends Writable {
       const name = (prefix ? prefix + "/" : "") + text(0, 100);
       this.left = size;
       this.padding = (512 - (size % 512)) % 512;
-      if (name === this.wanted && ["0", "\0", ""].includes(text(156, 157)))
-        this.file = fs.openSync(this.output, "w", 0o755);
+      if (name === this.wanted && ["0", "\0", ""].includes(text(156, 157))) {
+        const fd = fs.openSync(this.output, "w", 0o755);
+        if (size === 0) {
+          fs.closeSync(fd);
+          this.found = true;
+        } else {
+          this.file = fd;
+        }
+      }
     }
     this.rest = data.length ? Buffer.from(data) : Buffer.alloc(0);
   }
   _destroy(error, done) {
-    if (this.file != null) fs.closeSync(this.file);
+    if (this.file != null) {
+      fs.closeSync(this.file);
+      this.file = null;
+    }
     done(error);
   }
 }

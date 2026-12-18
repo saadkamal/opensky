@@ -187,6 +187,27 @@ test("only the expected program leaves the ChatGPT connector's package", async (
   await assert.rejects(extract(archive, wanted, output), { kind: "changed" });
 });
 
+test("zero-byte tar entries finish extracting without copying later entries", async (t) => {
+  const dir = folder(t);
+  const archive = path.join(dir, "empty.tgz");
+  const output = path.join(dir, "codex");
+  const wanted = "package/vendor/bin/codex";
+
+  fs.writeFileSync(
+    archive,
+    tar([
+      [wanted, Buffer.alloc(0)],
+      ["package/README.md", Buffer.from("WRONG FILE CONTENTS")],
+    ]),
+  );
+  await extract(archive, wanted, output);
+  assert.equal(fs.readFileSync(output, "utf8"), "");
+
+  fs.writeFileSync(archive, tar([[wanted, Buffer.alloc(0)]]));
+  await extract(archive, wanted, output);
+  assert.equal(fs.readFileSync(output, "utf8"), "");
+});
+
 test("the private model only starts when all of it is here", async (t) => {
   const dir = folder(t);
   let started = 0;
