@@ -63,6 +63,10 @@ function* windowsKeys(held) {
     // VK_GAMEPAD_A through VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT are controller
     // states. A separately mapped keyboard key still counts as typing.
     if (vk >= 0xc3 && vk <= 0xda) continue;
+    // IME mode keys (VK_HANGUL..IME-off, VK_CONVERT..VK_MODECHANGE) can stay
+    // reported as held with no key pressed, e.g. VK_HANGUL under the Korean
+    // IME. Escape (0x1b) sits between the ranges and still counts.
+    if ((vk >= 0x15 && vk <= 0x1a) || (vk >= 0x1c && vk <= 0x1f)) continue;
     if (held(vk) < 0) yield vk;
   }
 }
