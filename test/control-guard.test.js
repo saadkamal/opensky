@@ -725,3 +725,44 @@ test("open aliases resolve to listed programs and still run without review", () 
     assert.equal(needsReview(step), false, text);
   }
 });
+
+test("closing Access drops queued and microtask focus queries", async () => {
+  let calls = 0;
+  let release;
+  const keys = new Access(
+    {
+      focus: ({ signal }) => {
+        calls++;
+        if (calls === 1) {
+          return new Promise((resolve) => {
+            release = resolve;
+            signal.addEventListener("abort", () => resolve(null));
+          });
+        }
+        return Promise.resolve({ window: "live" });
+      },
+    },
+    500,
+  );
+  const access = new Access({ snapshot: () => null }, 500, keys);
+
+  // Queued second focus behind an in-flight focus must not start after close().
+  const first = access.focus();
+  const second = access.focus();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls, 1);
+  access.close();
+  release?.({ window: "stale" });
+  assert.deepEqual(await Promise.all([first, second]), [null, null]);
+  assert.equal(calls, 1);
+
+  // A focus scheduled immediately before close() must not run on the next microtask.
+  const pending = access.focus();
+  access.close();
+  assert.equal(await pending, null);
+  assert.equal(calls, 1);
+
+  // Reuse after close() still works for the next request.
+  assert.deepEqual(await access.focus(), { window: "live" });
+  assert.equal(calls, 2);
+});

@@ -62,8 +62,10 @@ class Access {
     this.adapter = adapter;
     this.limit = limit;
     this.keys = keys;
+    this.generation = 0;
   }
   close() {
+    this.generation++;
     this.pending?.abort();
     this.adapter?.close?.();
     this.keys?.close();
@@ -72,8 +74,9 @@ class Access {
   // Null when the system can't say. One question at a time, oldest first.
   focus() {
     if (!this.keys) return null;
+    const generation = this.generation;
     return (this.asked = Promise.resolve(this.asked).then(() =>
-      this.keys.run("focus"),
+      generation === this.generation ? this.keys.run("focus") : null,
     ));
   }
   // Windows needs a few seconds to get ready for that question.
