@@ -129,8 +129,8 @@ async function installConnector({ signal, progress, request } = {}) {
         },
         archive,
         {
-          progress: (value) => {
-            for (const fn of listeners) fn?.(value);
+          progress: (...args) => {
+            for (const fn of listeners) fn?.(...args);
           },
           request,
         },
