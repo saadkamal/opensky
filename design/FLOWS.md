@@ -66,6 +66,7 @@ Four ways in. All of them end with a model already chosen. People can press back
 | --- | --- | --- |
 | Chooses it | Checks memory and storage before offering anything | `local` |
 | Presses **Download** | Shows real progress and lets setup continue | `local-getting` |
+| Presses **Cancel** during the model download | Stops the transfer and keeps partial files for **Resume** | `local-getting` |
 | Loses the connection | Keeps what’s there. **Resume** | `local-stopped` |
 | Has too little storage | Says how much to free. **Check again** | `local-space` |
 

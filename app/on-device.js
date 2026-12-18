@@ -150,7 +150,10 @@ class OnDevice {
         () => "ready",
         (error) => {
           this.done = this.have();
-          return error.kind === "cancelled" ? "idle" : error.kind || "failed";
+          return error.kind === "cancelled" ||
+            (controller.signal.aborted && error.name === "AbortError")
+            ? "idle"
+            : error.kind || "failed";
         },
       )
       .then((phase) => {
@@ -161,6 +164,7 @@ class OnDevice {
   }
   cancel() {
     this.controller?.abort();
+    return this.job;
   }
   async start() {
     if (!this.server.available())

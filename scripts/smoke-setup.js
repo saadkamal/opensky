@@ -81,6 +81,23 @@ module.exports = async function checkSetup({
     await run('view.querySelector(".foot .rnd").click()');
     await title("Choose your AI");
   }
+  // Simulate progress without requesting any model files. Cancel goes
+  // through the real setup IPC and returns to the idle state.
+  await run('go("local")');
+  await sees('!$("next").disabled');
+  const cancel = 'view.querySelector(".foot .link")';
+  assert(await run(cancel + ".hidden"));
+  await run(`(async () => {
+    const state = await sky.invoke("onDevice", "check");
+    download({ ...state, state: "getting", have: true, done: 100 });
+  })()`);
+  assert.equal(await run(cancel + ".innerText"), "Cancel");
+  assert.equal(await run(cancel + ".hidden"), false);
+  await run(cancel + ".click()");
+  await sees(cancel + ".hidden");
+  await run('view.querySelector(".foot .rnd").click()');
+  await title("Choose your AI");
+
   // A key names its service, and is checked only with that one.
   await run('go("key")');
   const type = (value) =>

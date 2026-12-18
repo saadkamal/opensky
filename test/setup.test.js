@@ -230,6 +230,34 @@ test("a stopped model download says so and keeps its place", async (t) => {
   device.close();
 });
 
+test("cancelling a model download waits for cleanup and preserves the resume offset", async (t) => {
+  const dir = folder(t);
+  const part = path.join(dir, model.files[0].name + ".part");
+  fs.writeFileSync(part, Buffer.alloc(50));
+  const started = Promise.withResolvers();
+  const ranges = [];
+  const device = new OnDevice({
+    folder: dir,
+    server: { available: () => true, close() {} },
+    request: async (url, { signal, headers }) => {
+      ranges.push(headers.Range);
+      if (ranges.length > 1) return new Response(null, { status: 503 });
+      started.resolve();
+      return new Promise((resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason));
+      });
+    },
+  });
+  const job = device.download();
+  await Promise.race([started.promise, job]);
+  await device.cancel();
+  assert.equal(device.state().state, "idle");
+  assert.equal(device.state().done, 50);
+  await device.download();
+  assert.deepEqual(ranges, ["bytes=50-", "bytes=50-"]);
+  device.close();
+});
+
 test("the model server is private to Opensky and never goes online", () => {
   const args = new ModelServer("programs", "models").args(9, "/secret");
   const after = (name) => args[args.indexOf(name) + 1];
