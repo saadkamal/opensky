@@ -13,13 +13,14 @@ const programs = {
   music: ["Music", "spotify:"],
   camera: ["Photo Booth", "microsoft.windows.camera:"],
   spotify: ["Spotify", "spotify:"],
-  chrome: ["Google Chrome", "chrome.exe"],
+  chrome: ["Google Chrome", null], // Windows uses fixed installation paths.
   slack: ["Slack", "slack:"],
   textedit: ["TextEdit", "notepad.exe"],
   notepad: ["TextEdit", "notepad.exe"],
 };
 const appNames = [...Object.keys(programs), ...folders];
-if (process.platform === "win32") appNames.push(...windowsApps);
+if (process.platform === "win32")
+  appNames.push(...windowsApps.filter((name) => !appNames.includes(name)));
 // Names models often use for the same programs.
 const aliases = {
   safari: "browser",

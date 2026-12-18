@@ -438,6 +438,8 @@ On a Mac and on Windows, voice works as soon as you install Opensky. A speech pr
 
 ## Built-in commands
 
+On Windows, **open Chrome** brings an existing Chrome window to the front, restoring it if minimized. If Windows refuses the switch, Opensky stops. If no matching window is found, it opens Chrome from a standard installation folder.
+
 Opensky understands many short requests by itself. They run at once, don’t need an AI and don’t send a picture of your screen. They work even if you haven’t chosen an AI.
 
 | For | Try |

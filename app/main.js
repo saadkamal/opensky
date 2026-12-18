@@ -1260,7 +1260,7 @@ function restPointer() {
   clearTimeout(pointerTimer);
   pointerTimer = setTimeout(clearOverlay, 900);
 }
-async function openProgram(name) {
+async function openProgram(name, signal) {
   if (folders.includes(name)) {
     const error = await shell.openPath(app.getPath(name));
     if (error) throw Error("Could not open the " + name + " folder.");
@@ -1268,7 +1268,10 @@ async function openProgram(name) {
   }
   if (linux) return driver.launch(name);
   if (process.platform === "win32" && windowsApps.includes(name))
-    return openWindowsApp(name);
+    return openWindowsApp(name, {
+      signal,
+      activate: require("./window-switch").switchWindow,
+    });
   const target = programs[name][mac ? 0 : 1];
   if (mac) await promisify(execFile)("/usr/bin/open", ["-a", target]);
   else if (target.endsWith(".exe"))
@@ -1467,7 +1470,11 @@ async function execute(steps, localOnly, resolveStep) {
       continue;
     }
     if (a === "open") {
-      await openProgram(s.text);
+      if (s.text === "chrome" && process.platform === "win32") await check();
+      const opened = await openProgram(s.text, signal);
+      if (token !== epoch) throw Error("Cancelled");
+      // An already focused window has no visible change to verify.
+      if (opened === "active" && steps.length === 1 && !resolveStep) continue;
       if (!localOnly) await delay(220);
       await verify();
       if (guard.unverified) break;
