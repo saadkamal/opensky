@@ -1127,6 +1127,7 @@ const cursor = () =>
 const ownPointer = !linux;
 const pointer = new Pointer({
   driver,
+  settleMoves: mac,
   cursor: () => screen.getCursorScreenPoint(),
   toScreen: (p) => (mac ? p : screen.dipToScreenPoint(p)),
 });

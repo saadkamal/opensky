@@ -139,3 +139,108 @@ test("it fades its pointer for a picture where Windows can't leave it out", asyn
     [0, 1],
   );
 });
+
+test("waits for delayed macOS moves before clicking and returning", async () => {
+  let at = { x: 10, y: 20 },
+    pending,
+    polls = 0;
+  const log = [];
+  const pointer = new Pointer({
+    settleMoves: true,
+    cursor: () => ({ ...at }),
+    driver: {
+      pressing: () => false,
+      move: (p) => {
+        assert.equal(pending, undefined);
+        pending = { ...p };
+        polls = 0;
+        log.push(["move", p.x, p.y]);
+      },
+    },
+    delay: async (ms) => {
+      if (ms === 8 && pending && ++polls === 3) {
+        at = pending;
+        pending = undefined;
+      }
+    },
+  });
+  await pointer.borrow(target, fine, (p) => {
+    assert.deepEqual(at, target);
+    log.push(["click", p.x, p.y]);
+  });
+  assert.deepEqual(at, { x: 10, y: 20 });
+  assert.equal(pending, undefined);
+  assert.deepEqual(log, [
+    ["move", 500, 300],
+    ["click", 500, 300],
+    ["move", 10, 20],
+  ]);
+});
+
+test("does not click when a queued move never arrives", async () => {
+  const d = desk();
+  d.pointer.settleMoves = true;
+  d.pointer.driver.move = (p) => d.log.push(["move", p.x, p.y]);
+  await assert.rejects(
+    d.pointer.borrow(target, fine, () => assert.fail("clicked")),
+    /did not reach/,
+  );
+  assert.deepEqual(d.log, [["move", 500, 300]]);
+});
+
+test("stops on unexpected movement while waiting for a move", async () => {
+  const d = desk();
+  d.pointer.settleMoves = true;
+  d.pointer.driver.move = (p) => d.log.push(["move", p.x, p.y]);
+  d.pointer.delay = async () => {
+    d.at = { x: 100, y: 100 };
+  };
+  await assert.rejects(
+    d.pointer.borrow(target, fine, () => assert.fail("clicked")),
+    /moved off target/,
+  );
+  assert.deepEqual(d.log, [["move", 500, 300]]);
+});
+
+test("honors cancellation while waiting for a move", async () => {
+  const d = desk();
+  let checks = 0;
+  d.pointer.settleMoves = true;
+  d.pointer.driver.move = (p) => d.log.push(["move", p.x, p.y]);
+  const check = async () => {
+    if (++checks === 3) throw Error("cancelled");
+  };
+  await assert.rejects(
+    d.pointer.borrow(target, check, () => assert.fail("clicked")),
+    /cancelled/,
+  );
+  assert.deepEqual(d.log, [["move", 500, 300]]);
+});
+
+test("does not post a no-op macOS move", async () => {
+  const d = desk();
+  d.pointer.settleMoves = true;
+  await d.pointer.borrow({ x: 10, y: 20 }, fine, (p) =>
+    d.log.push(["click", p.x, p.y]),
+  );
+  assert.deepEqual(d.log, [["click", 10, 20]]);
+});
+
+test("does not replay the click if restoring the pointer times out", async () => {
+  const d = desk();
+  let moves = 0;
+  d.pointer.settleMoves = true;
+  d.pointer.driver.move = (p) => {
+    d.log.push(["move", p.x, p.y]);
+    if (++moves === 1) d.at = { ...p };
+  };
+  await assert.rejects(
+    d.pointer.borrow(target, fine, (p) => d.log.push(["click", p.x, p.y])),
+    /did not reach/,
+  );
+  assert.deepEqual(d.log, [
+    ["move", 500, 300],
+    ["click", 500, 300],
+    ["move", 10, 20],
+  ]);
+});
