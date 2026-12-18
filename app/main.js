@@ -380,6 +380,7 @@ const guard = new Guard({
   clicks: () => driver.clicks?.(),
   strokes: () => driver.strokes?.(),
   inFront: frontNow,
+  retryPaint: () => process.platform === "win32" && voice,
   reviewMode,
   patchMatches,
 });
