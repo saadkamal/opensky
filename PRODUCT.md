@@ -218,6 +218,8 @@ The order matters. Voice comes before the AI, because hearing it work is the mom
 
 ## Your AI
 
+If you started Opensky with `OPENROUTER_API_KEY`, you can switch back to OpenRouter under **Settings → Your AI → Switch AI** without pasting the key. Opensky checks the connection before switching.
+
 Opensky doesn’t have an AI of its own. You choose one, and you can change it whenever you like. There are four ways in, and each one ends with a model already picked.
 
 | Way in | What it means | What it costs |

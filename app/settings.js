@@ -316,7 +316,23 @@ const pages = {
   },
   switch() {
     const setup = (step) => () => sky.invoke("openSetup", step).catch(fail);
+    const variable = prefs.credentials.openrouter?.env;
     return [
+      variable &&
+        prefs.provider !== "openrouter" &&
+        opens(
+          "OpenRouter",
+          tr("Key from {variable}", { variable }),
+          quietly(async ({ currentTarget: button }) => {
+            button.disabled = true;
+            try {
+              await connect("openrouter", prefs.models.openrouter);
+              if (page === "switch") go("ai");
+            } finally {
+              button.disabled = false;
+            }
+          }),
+        ),
       opens("ChatGPT", tr("Uses the plan you already have"), setup("chatgpt")),
       opens(
         tr("On {computer}", { computer: here() }),
