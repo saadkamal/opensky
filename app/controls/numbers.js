@@ -108,11 +108,13 @@ function layout(items, { width, height }) {
 class Numbers {
   constructor({ guard, size, show, hide, click, expire }) {
     Object.assign(this, { guard, size, show, hide, click, expire });
+    this.generation = 0;
   }
   get active() {
     return !!this.targets;
   }
   clear(keepAccess = false) {
+    this.generation++;
     if (!this.active) return;
     clearTimeout(this.timer);
     this.targets = null;
@@ -124,8 +126,9 @@ class Numbers {
     if (command === "show") {
       this.clear();
       const { signal } = guard;
+      const generation = this.generation;
       const items = await guard.map();
-      if (signal.aborted) return;
+      if (signal.aborted || generation !== this.generation) return;
       const { points, targets } = layout(items, this.size());
       if (!targets.length)
         return "No supported controls found in the active window.";

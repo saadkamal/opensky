@@ -250,6 +250,39 @@ test("a cancelled snapshot cannot show late badges", async (t) => {
   assert(!events.some(Array.isArray));
 });
 
+test("hide or a newer show invalidates an in-flight snapshot", async (t) => {
+  const { numbers, guard, events } = setup(t);
+  const first = Promise.withResolvers();
+  const baseRun = guard.access.run;
+  guard.access.run = async (method, target) =>
+    method === "snapshot" ? first.promise : baseRun(method, target);
+
+  const pending = numbers.run("show");
+  assert.equal(await numbers.run("hide"), "Numbers hidden.");
+  first.resolve({ window: "local", controls: [save] });
+  assert.equal(await pending, undefined);
+  assert(!numbers.active);
+  assert(!events.some(Array.isArray));
+
+  // Overlapping show calls: only the newer snapshot can take effect.
+  const stale = Promise.withResolvers();
+  const fresh = Promise.withResolvers();
+  const queue = [stale.promise, fresh.promise];
+  guard.access.run = async (method, target) =>
+    method === "snapshot" ? queue.shift() : baseRun(method, target);
+
+  const older = numbers.run("show");
+  const newer = numbers.run("show");
+  fresh.resolve({ window: "local", controls: [other] });
+  await newer;
+  stale.resolve({ window: "local", controls: [save] });
+  assert.equal(await older, undefined);
+  assert.equal(numbers.active, true);
+  assert.equal(numbers.targets.length, 1);
+  assert.equal(numbers.targets[0].target.control.id, "b");
+  assert.equal(events.filter(Array.isArray).length, 1);
+});
+
 test("a link that changes during review fails the final native check", async (t) => {
   const { numbers, state, events } = setup(t, [{ ...save, role: "link" }]);
   await numbers.run("show");
