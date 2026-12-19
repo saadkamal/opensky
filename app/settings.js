@@ -206,11 +206,11 @@ const pages = {
     const service = serviceFor(prefs.provider);
     const chat = prefs.provider === "chatgpt";
     const list = chat
-      ? chatModels.map((m) => ({ ...m, connection: "chatgpt" }))
+      ? []
       : (service?.models || []).filter((m) => !m.live || m.id === prefs.model);
     const current = prefs.provider + " " + prefs.model;
     const key = (m) => m.connection + " " + m.id;
-    if (prefs.model && !list.some((m) => key(m) === current))
+    if (!chat && prefs.model && !list.some((m) => key(m) === current))
       list.push({
         connection: prefs.provider,
         id: prefs.model,
@@ -220,6 +220,36 @@ const pages = {
     const pair = livePair(prefs.provider);
     const live = isLive(prefs.provider);
     const name = tr(serviceName(prefs.provider));
+    const chatChoices = h("div", null, tip(tr("Looking…")));
+    if (chat) {
+      sky.invoke("models").then(
+        (models) => {
+          const available = models.map((m) => ({
+            ...m,
+            connection: "chatgpt",
+          }));
+          chatChoices.replaceChildren(
+            available.length
+              ? choices(
+                  tr("Model"),
+                  available.map((m, i) => ({
+                    value: key(m),
+                    title: modelName(m.id),
+                    detail: "",
+                    badge: !i && available.length > 1 && tr("Suggested"),
+                  })),
+                  current,
+                  attempt((value) => {
+                    const at = value.indexOf(" ");
+                    return connect(value.slice(0, at), value.slice(at + 1));
+                  }),
+                )
+              : tip(tr("Nothing found. Only models that can see are listed.")),
+          );
+        },
+        (error) => chatChoices.replaceChildren(tip(tr(reason(error)), "warn")),
+      );
+    }
     return [
       section(
         "switch",
@@ -227,7 +257,8 @@ const pages = {
         prefs.configured ? aiStatus() : tr("Not set up yet"),
         { value: tr("Switch") },
       ),
-      list.length > 0 && h(".lab", null, tr("Model")),
+      (chat || list.length > 0) && h(".lab", null, tr("Model")),
+      chat && chatChoices,
       list.length > 0 &&
         choices(
           tr("Model"),

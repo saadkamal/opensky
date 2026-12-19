@@ -112,7 +112,8 @@ function desktop(t, { locale = "en", gap = 8 } = {}) {
     },
   };
   const ipcMain = new EventEmitter();
-  ipcMain.handle = () => {};
+  const handlers = new Map();
+  ipcMain.handle = (name, handler) => handlers.set(name, handler);
   const bounds = { x: 0, y: 0, width: 1000, height: 1000 };
   const mocks = {
     electron: {
@@ -197,6 +198,11 @@ function desktop(t, { locale = "en", gap = 8 } = {}) {
         listen: (automatic = false) => startListening(epoch, automatic),
         barFocused: () => barFocused(),
         barTyped: (input) => barTyped(input),
+        failVoiceReady(message) {
+          config.provider = "chatgpt";
+          config.language = "en";
+          live.voiceReady = async () => { throw Error(message); };
+        },
         set busy(value) { busy = value; },
         get voice() { return voice; },
       };`,
@@ -227,7 +233,7 @@ function desktop(t, { locale = "en", gap = 8 } = {}) {
     },
     (timer) => timer && (timer.over = true),
   );
-  return Object.assign(state, { driver, api, pass });
+  return Object.assign(state, { driver, api, pass, handlers });
 }
 // Press Enter in the bar and hold it as long as people do.
 function submit(desk, text, { hold = 90, keys = [ENTER] } = {}) {
@@ -697,4 +703,16 @@ test("a pause reads the same in every language", async (t) => {
     assert.equal(notice.right.act, "carry");
     assert.doesNotMatch(notice.text, /target|Ask again/);
   }
+});
+
+test("reports a failed ChatGPT voice startup instead of silently resetting", async (t) => {
+  const desk = desktop(t);
+  const message = "This ChatGPT model cannot hear you.";
+  desk.api.failVoiceReady(message);
+
+  await desk.handlers.get("voice")({ sender: desk.bar.webContents });
+
+  assert.equal(desk.api.voice, false);
+  assert.equal(desk.ended.length, 1);
+  assert.equal(desk.ended[0].text, message);
 });
