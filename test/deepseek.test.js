@@ -123,6 +123,79 @@ test("DeepSeek's streamed tool call runs once after the stream completes", async
   assert.deepEqual(answers, ["Saved"]);
 });
 
+function desktop(id, steps) {
+  return reply({
+    role: "assistant",
+    tool_calls: [
+      {
+        id,
+        type: "function",
+        function: { name: "desktop", arguments: JSON.stringify({ steps }) },
+      },
+    ],
+  });
+}
+
+test("DeepSeek can correct a rejected batch once using the same screen", async () => {
+  const step = { action: "scroll", dy: 90 };
+  for (const invalid of [[], Array(9).fill(step)]) {
+    const requests = [],
+      actions = [],
+      answers = [];
+    let frames = 0,
+      arms = 0;
+    await client(
+      async (_, init) => {
+        requests.push(JSON.parse(init.body).messages.at(-1).content);
+        if (requests.length === 1) return desktop("bad", invalid);
+        if (requests.length === 2) return desktop("fixed", [step]);
+        return reply({ content: "Done" });
+      },
+      {
+        arm: () => ++arms,
+        frame: async () => "frame-" + ++frames,
+        act: async (steps) => {
+          actions.push(steps);
+        },
+        done: (answer) => answers.push(answer),
+      },
+    ).ask("Scroll down");
+    assert.deepEqual(actions, [[step]]);
+    assert.deepEqual(answers, ["Done"]);
+    assert.equal(frames, 2);
+    assert.equal(arms, 2);
+    assert.deepEqual(requests[1].slice(0, -1), requests[0]);
+    assert.match(requests[1].at(-1).text, /1 to 8/);
+    assert.equal(requests[2].at(-1).image_url.url, "frame-2");
+  }
+});
+
+test("DeepSeek rejects a second bad batch and never retries an invalid action", async () => {
+  for (const [steps, expected, count] of [
+    [[], "Expected 1–8 actions", 2],
+    [[{ action: "scroll", dy: 4000 }], "Invalid scroll amount", 1],
+  ]) {
+    const errors = [];
+    let calls = 0;
+    await client(async () => desktop("call-" + ++calls, steps), {
+      error: (message) => errors.push(message),
+    }).ask("Scroll down");
+    assert.deepEqual(errors, [expected]);
+    assert.equal(calls, count);
+  }
+});
+
+test("Stop discards a pending DeepSeek correction", async () => {
+  let calls = 0;
+  const sky = client(async () => {
+    if (++calls === 1) return desktop("bad", []);
+    sky.interrupt();
+    return desktop("late", [{ action: "scroll", dy: 90 }]);
+  });
+  await sky.ask("Scroll down");
+  assert.equal(calls, 2);
+});
+
 test("DeepSeek failures name DeepSeek", async () => {
   const errors = [];
   for (const status of [401, 402, 429, 500])

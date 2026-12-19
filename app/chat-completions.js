@@ -2,7 +2,7 @@ const { conversation } = require("./conversation");
 const { Speech, noTranscript } = require("./speech");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
-const { tool, validate, LocalCommands } = require("./commands");
+const { tool, validate, maxSteps, LocalCommands } = require("./commands");
 
 // This check only adds a hint to the displayed answer. Some gateways leave
 // a closing tool tag and an extra brace after the JSON. Never dispatch it.
@@ -134,9 +134,10 @@ class ChatCompletions {
           }
         : { type: "text", text };
       const seen = new Set();
+      let correctionRound = -1;
       for (let i = 0; i < 20; i++) {
-        this.arm();
-        if (!dialogue) {
+        if (i !== correctionRound) this.arm();
+        if (!dialogue && i !== correctionRound) {
           this.status("Looking…");
           const url = await this.frame();
           if (turn.signal.aborted) return;
@@ -221,6 +222,21 @@ class ChatCompletions {
           parsed = JSON.parse(call.function.arguments);
         } catch {
           throw Error("Invalid tool arguments from " + label + ".");
+        }
+        // No input was dispatched. Ask once with the same frame and takeover
+        // guard, within the existing round limit. Never replay an action.
+        if (
+          this.constructor.correctBatchSize &&
+          correctionRound === -1 &&
+          Array.isArray(parsed?.steps) &&
+          (!parsed.steps.length || parsed.steps.length > maxSteps)
+        ) {
+          correctionRound = i + 1;
+          messages.at(-1).content.push({
+            type: "text",
+            text: `No actions ran from your last call. Send 1 to ${maxSteps} steps in the next desktop call, or answer in text if no action is needed.`,
+          });
+          continue;
         }
         const result = await this.act(validate(parsed?.steps));
         if (turn.signal.aborted) return;
