@@ -409,6 +409,9 @@ const korean = {
   "Key saved on {computer}": "{computer}에 키 저장됨",
   "Your AI": "사용할 AI",
   Voice: "음성",
+  "Speak replies aloud": "답변 읽어 주기",
+  "Uses a local system voice outside Live Conversation.":
+    "실시간 대화 외에는 기기의 음성을 사용합니다.",
   "Heard by {service}": "{service}에서 음성 인식",
   "Turned into text on {computer}": "{computer}에서 텍스트로 변환",
   "Ask before": "먼저 확인할 작업",
@@ -1144,6 +1147,9 @@ const simplifiedChinese = {
   "Key saved on {computer}": "密钥已保存在{computer}上",
   "Your AI": "你的 AI",
   Voice: "语音",
+  "Speak replies aloud": "朗读回复",
+  "Uses a local system voice outside Live Conversation.":
+    "在实时对话之外使用本机语音。",
   "Heard by {service}": "由 {service} 聆听",
   "Turned into text on {computer}": "在{computer}上转成文字",
   "Ask before": "操作前询问",
@@ -1924,6 +1930,9 @@ const traditionalChinese = {
   "Key saved on {computer}": "金鑰已儲存在{computer}上",
   "Your AI": "你的 AI",
   Voice: "語音",
+  "Speak replies aloud": "朗讀回覆",
+  "Uses a local system voice outside Live Conversation.":
+    "在即時對話之外使用本機語音。",
   "Heard by {service}": "由 {service} 聆聽",
   "Turned into text on {computer}": "在{computer}上轉成文字",
   "Ask before": "操作前詢問",

@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const input = $("prompt");
 const panel = $("bar");
 const wave = new Wave($("wave"));
+const spoken = replied(window.speechSynthesis, window.SpeechSynthesisUtterance);
 $("go").append(draw("mic"));
 $("stop").append(draw("stop"));
 
@@ -263,6 +264,12 @@ function finish({ kind, text, notice: problem }) {
     }, 5000);
     return refresh();
   }
+  if (
+    prefs?.spokenReplies &&
+    prefs.hears === "here" &&
+    (kind === "reply" || kind === "done")
+  )
+    spoken.speak(text, input.lang);
   if (kind === "reply") {
     show(voice ? "listening" : "idle");
     showReply(text);
@@ -308,6 +315,7 @@ function releaseDisplay() {
   opening = null;
 }
 function reset() {
+  spoken.stop();
   release();
   clearTimeout(audioTimer);
   context?.close();
@@ -366,7 +374,7 @@ async function startVoice(automatic) {
       refresh();
     }
     wave.set(loudness(data));
-    sky.send("audio", data);
+    if (!spoken.blocksMic()) sky.send("audio", data);
   };
   context
     .createMediaStreamSource(stream)
@@ -377,6 +385,7 @@ async function startVoice(automatic) {
 }
 $("command").onsubmit = async (e) => {
   e.preventDefault();
+  spoken.stop();
   if (input.value.trim()) {
     clearTimeout(startErrorTimer);
     closeSheet();
@@ -451,11 +460,15 @@ function typeInstead(e) {
   refresh();
   input.focus();
 }
-$("stop").onclick = () => sky.send("stop");
+$("stop").onclick = () => {
+  spoken.stop();
+  sky.send("stop");
+};
 $("carry").onclick = () => sky.send("next", "carry");
 document.onkeydown = (e) => {
   if (e.isComposing) return;
   if (e.key !== "Escape") return typeInstead(e);
+  spoken.stop();
   if (!$("settings").hidden) settingsBack();
   else if (!$("sheet").hidden) {
     const { kind } = $("sheet").dataset;
@@ -563,6 +576,7 @@ function record(seconds) {
 sky.on("ui", async (name, data) => {
   switch (name) {
     case "prefs":
+      if (!data.spokenReplies || data.hears !== "here") spoken.stop();
       applyPrefs(data);
       break;
     case "open":

@@ -126,6 +126,8 @@ function loadBar(options = {}) {
     openSettings() {},
   };
   const source = fs.readFileSync(path.join(__dirname, "../app/bar.js"), "utf8");
+  sandbox.window = {};
+  sandbox.replied = require("../app/spoken-replies");
   vm.runInNewContext(source, sandbox, { filename: "bar.js" });
   const text = (node) =>
     typeof node === "string"
