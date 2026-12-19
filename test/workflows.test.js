@@ -211,6 +211,23 @@ test("takeover during a pause or control lookup prevents later steps", async (t)
   }
 });
 
+test("a control name over 96 characters fails at save, or at replay from an input", async (t) => {
+  const { run, actions } = setup(t);
+  const long = "X".repeat(97);
+  for (const verb of ["expect", "click", "wait for"])
+    await assert.rejects(
+      run(`save workflow long ["${verb} ${long}"]`),
+      /96 characters/,
+    );
+  await run(`save workflow fits ["expect ${"X".repeat(96)}"]`);
+  await run('save workflow input ["expect {{label}}"]');
+  await assert.rejects(
+    run(`run workflow input {"label":"${long}"}`),
+    /96 characters/,
+  );
+  assert.equal(actions.length, 0);
+});
+
 test("a failed check or unverified action skips remaining inputs", async (t) => {
   const { run, guard, actions, options } = setup(t);
   await run('save workflow inspect ["expect Reports","next tab","zoom in"]');
