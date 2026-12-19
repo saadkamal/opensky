@@ -262,3 +262,113 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  "Linux keyboard focus skips cyclic duplicates and defunct, iconified, or stale nodes",
+  { skip: !python && "Python 3 unavailable" },
+  async () => {
+    const fixture = String.raw`
+import os, sys
+from types import SimpleNamespace as NS
+scene = os.environ['SCENE']
+pid = os.getppid() + 1
+window = NS(id=17, get_wm_class=lambda: ('demo', 'Demo'))
+window.get_property = lambda *args: NS(value=[pid])
+backdrop = NS(get_property=lambda *args: NS(value=[17]))
+mock = NS(get_input_focus=lambda: NS(focus=window),
+          create_resource_object=lambda *args: window,
+          intern_atom=lambda name, **kwargs: name,
+          screen=lambda: NS(root=backdrop, width_in_pixels=800, height_in_pixels=600))
+sys.modules['Xlib'] = NS(display=NS(Display=lambda: mock), Xatom=NS(WINDOW=1, CARDINAL=2))
+
+def ref(path):
+    return (':1.9', path)
+
+def invoke(owner, path, interface, method, signature, args, timeout):
+    if method == 'GetAddress': return 'fake'
+    if method == 'GetConnectionUnixProcessID': return pid
+    if method == 'GetChildren':
+        if owner == 'org.a11y.atspi.Registry': return [ref('/app')]
+        if scene == 'cycle':
+            tree = {
+                '/app': ['/win'],
+                '/win': ['/loop', '/panel'],
+                '/loop': ['/loop'] * 10 + ['/win'],
+                '/panel': ['/d1'],
+                '/d1': ['/d2'],
+                '/d2': ['/d3'],
+                '/d3': ['/target'],
+            }
+            return list(map(ref, tree.get(path, [])))
+        assert path != '/dead'
+        return list(map(ref, {'/app': ['/win'], '/win': ['/dead', '/editable']}.get(path, [])))
+    if method == 'GetState':
+        visible = 1 << 30 | 1 << 25
+        flags = visible | (1 << 8) | (1 << 24)
+        if path == '/win': flags |= 1 << 1
+        if scene == 'cycle' and path == '/target': flags |= 1 << 12
+        dead_bits = {'defunct': 1 << 6, 'iconified': 1 << 15, 'stale': 1 << 27}
+        if scene in dead_bits:
+            if path == '/dead': flags |= (1 << 12) | dead_bits[scene]
+            if path == '/editable': flags |= (1 << 7) | (1 << 12)
+        if scene == 'dead-only' and path == '/dead':
+            flags |= (1 << 12) | (1 << 6)
+        return [flags, 0]
+    if method == 'GetRole':
+        return {'/win': 23, '/panel': 39, '/editable': 79}.get(path, 43)
+    if method == 'GetExtents':
+        if path == '/win': return (10, 10, 780, 580)
+        if path == '/dead': return (20, 20, 40, 20)
+        return (120, 80, 200, 30)
+    if method == 'Get':
+        return 'Demo'
+    raise AssertionError(method)
+
+fake_bus = NS(call_blocking=invoke)
+sys.modules['dbus'] = NS(SessionBus=lambda: fake_bus, bus=NS(BusConnection=lambda _: fake_bus))
+`;
+    let scene = "cycle";
+    const errors = [];
+    const driver = createAdapter({
+      platform,
+      env,
+      exec(file, args, options, done) {
+        return execFile(
+          python,
+          [...args.slice(0, -1), fixture + args.at(-1)],
+          {
+            ...options,
+            timeout: 15_000,
+            env: {
+              PATH: process.env.PATH,
+              SystemRoot: process.env.SystemRoot,
+              SCENE: scene,
+            },
+          },
+          (err, out, stderr) => {
+            if (err) errors.push(stderr || err.code || err.signal || err.name);
+            done(err, out);
+          },
+        );
+      },
+    });
+
+    scene = "cycle";
+    const cycled = await driver.focus();
+    assert.deepEqual(errors, []);
+    assert.ok(cycled?.field, "expected focused target past cyclic branch");
+    assert.equal(cycled.field.x, 120);
+
+    for (scene of ["defunct", "iconified", "stale"]) {
+      const result = await driver.focus();
+      assert.deepEqual(errors, [], scene);
+      assert.ok(result?.field, scene);
+      assert.equal(result.field.x, 120, scene);
+    }
+
+    scene = "dead-only";
+    const none = await driver.focus();
+    assert.deepEqual(errors, []);
+    assert.equal(none.field, null);
+  },
+);
