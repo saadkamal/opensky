@@ -747,10 +747,33 @@ app
     await check('$("sheet").innerText.includes("Workflow not found")');
     console.log("Offline workflow save, replay and deletion passed");
 
-    // Without an AI, a question keeps its words and opens the choice of one.
-    await run(
-      'sky.invoke("connect", { connection: "here", model: "qwen3-vl-2b" })',
-    );
+    // Reopen setup during verification, without a prior download progress event.
+    const { OnDevice } = require("../app/on-device");
+    const state = OnDevice.prototype.state;
+    try {
+      OnDevice.prototype.state = function () {
+        return {
+          ...state.call(this),
+          supported: true,
+          have: true,
+          state: "checking",
+        };
+      };
+      await run('sky.invoke("openSetup", "local")');
+      await until(() => setupWindow()?.isVisible(), "local setup");
+      await until(
+        () =>
+          setup(
+            'view.textContent.includes("Checking") && $("next").textContent === "Continue while it downloads"',
+          ),
+        "local model verification",
+      );
+      await setup('$("next").click()');
+      await until(() => !setupWindow(), "Continue during verification");
+      assert.equal((await prefs()).provider, "here");
+    } finally {
+      OnDevice.prototype.state = state;
+    }
     await run('sky.invoke("set", "language", "ar")');
     await check('input.lang === "ar" && prefs.language === "ar"');
     assert.equal((await prefs()).pointerMode, "controller");
