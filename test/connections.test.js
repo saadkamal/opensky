@@ -194,6 +194,22 @@ test("a typed model name is tested by itself, whatever the server lists", async 
   );
 });
 
+// Some services answer the model list with an error, such as one that only
+// offers chat. They still answered, so this leads to the name too. A server
+// error can mean the server behind a proxy is down, and a typed name would
+// hit a limit or missing credit again, so those stay no answer.
+test("a server that won’t list its models still lets people type a name", async () => {
+  const answer = (status) =>
+    inspectServer("https://api.example.com/v1", "synthetic", async (url) => {
+      assert(url.endsWith("/models"), url);
+      return Response.json({ error: { message: "synthetic" } }, { status });
+    });
+  for (const status of [400, 422])
+    await assert.rejects(answer(status), /type its name/, String(status));
+  for (const status of [402, 429, 500, 502, 503])
+    await assert.rejects(answer(status), /No answer/, String(status));
+});
+
 test("a model is offered only after a complete, usable answer", async () => {
   const reply = (choice, rest) => ({
     choices: [{ message: { content: "Red, blue" }, ...choice }],

@@ -215,7 +215,11 @@ async function inspectServer(address, key, request = fetch, name = "") {
   const list = await serverRequest(root, listPath, key, request).catch(
     (error) => {
       if (error instanceof Refused) throw error;
-      if ([404, 405, 501].includes(error.status)) return {};
+      // It answered, just not with a list. Lead to the name. A server error
+      // says no answer, since the server behind a proxy may be down. So does
+      // a limit or missing credit, which a typed name would hit again.
+      const limited = error.status === 402 || error.status === 429;
+      if ((error.status < 500 && !limited) || error.status === 501) return {};
       throw new Refused("No answer from this address.");
     },
   );
