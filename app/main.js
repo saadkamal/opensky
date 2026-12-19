@@ -2319,12 +2319,7 @@ function cleanup() {
   setup?.close();
 }
 if (relaunch) {
-  app.relaunch({
-    // An AppImage unmounts its own executable when it exits.
-    execPath: process.env.APPIMAGE || process.execPath,
-    args: [...process.argv.slice(1), "--ozone-platform=x11"],
-  });
-  app.exit();
+  require("./relaunch").relaunchWith(["--ozone-platform=x11"], { app });
 } else if (
   !app.requestSingleInstanceLock({ waylandOnly }) ||
   process.argv.includes("--stop")
