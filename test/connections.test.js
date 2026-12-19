@@ -338,6 +338,63 @@ test("a bare Azure address is tested on the route it will use", async () => {
   assert.equal(result.root, root);
 });
 
+// Anthropic answers chat without a version, but refuses its model list.
+const anthropicVersion = (init) =>
+  Object.entries(init.headers).find(
+    ([name]) => name.toLowerCase() === "anthropic-version",
+  )?.[1];
+
+test("Anthropic’s models are listed when asked with its API version", async () => {
+  const asked = [];
+  const result = await inspectServer(
+    "https://api.anthropic.com/v1",
+    "synthetic-key",
+    async (url, init) => {
+      asked.push([new URL(url).pathname, anthropicVersion(init)]);
+      assert.equal(init.headers.Authorization, "Bearer synthetic-key");
+      if (url.endsWith("/models"))
+        return anthropicVersion(init) === "2023-06-01"
+          ? Response.json({
+              data: [{ type: "model", id: "claude-synthetic" }],
+              has_more: false,
+            })
+          : Response.json({ type: "error" }, { status: 400 });
+      return Response.json({
+        choices: [{ message: { content: "Red, blue" } }],
+      });
+    },
+  );
+  assert.deepEqual(result.models, [{ id: "claude-synthetic", sees: true }]);
+  assert.deepEqual(asked, [
+    ["/v1/models", "2023-06-01"],
+    ["/v1/chat/completions", "2023-06-01"],
+  ]);
+});
+
+test("only api.anthropic.com is sent Anthropic’s API version", async () => {
+  for (const address of [
+    "https://api.anthropic.com.example.com/v1",
+    "https://anthropic.com/v1",
+    "https://xapi.anthropic.com/v1",
+    "https://gateway.example.com/api.anthropic.com/v1",
+    "https://api.openai.com/v1",
+    "http://localhost:11434/v1",
+  ]) {
+    const requests = [];
+    await inspectServer(address, "synthetic-key", async (url, init) => {
+      requests.push(init);
+      return Response.json(
+        url.endsWith("/models")
+          ? { data: [{ id: "claude-synthetic" }] }
+          : { choices: [{ message: { content: "Red, blue" } }] },
+      );
+    });
+    assert.equal(requests.length, 2, address);
+    for (const init of requests)
+      assert.equal(anthropicVersion(init), undefined, address);
+  }
+});
+
 test("one setting changes at a time and unknown values are refused", () => {
   const config = { reviewMode: "all", secret: "kept" };
   assert.deepEqual(setOption(config, "reviewMode", "matters"), {

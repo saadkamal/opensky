@@ -97,6 +97,8 @@ const unlikely = (id) =>
   /embed|whisper|tts|rerank|moderation|dall-e|speech|guard/i.test(id);
 
 const modelId = /^[^\p{Cc}]{1,256}$/u;
+// Anthropic answers chat without an API version, but not its model list.
+const anthropic = (root) => new URL(root).hostname === "api.anthropic.com";
 
 async function serverRequest(root, path, key, request, data, ms = 8000) {
   const response = await request(root + path, {
@@ -104,6 +106,7 @@ async function serverRequest(root, path, key, request, data, ms = 8000) {
     headers: {
       ...(key ? { Authorization: "Bearer " + key } : {}),
       ...(data ? { "Content-Type": "application/json" } : {}),
+      ...(anthropic(root) ? { "anthropic-version": "2023-06-01" } : {}),
     },
     redirect: "error",
     signal: AbortSignal.timeout(ms),
