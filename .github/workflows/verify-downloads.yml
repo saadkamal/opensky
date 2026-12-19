@@ -73,7 +73,7 @@ jobs:
           prefix="Opensky-${TAG#v}"
           case "$PLATFORM" in
             windows) files=("$prefix-win-x64-Setup.exe" "$prefix-win-x64.zip") ;;
-            linux) files=("$prefix-linux-x64.AppImage" "$prefix-linux-x64.tar.gz") ;;
+            linux) files=("$prefix-linux-x64.AppImage" "$prefix-linux-x64.AppImage.zsync" "$prefix-linux-x64.tar.gz") ;;
             *) echo 'Select windows or linux for draft verification.' >&2; exit 1 ;;
           esac
           for name in "${files[@]}"; do
@@ -179,6 +179,13 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 7
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            package.json
+            scripts/appimage-update.js
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.draft_id != ''
         with:
@@ -196,16 +203,27 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
           prefix="Opensky-${TAG#v}-linux-x64"
+          files=("$prefix.AppImage" "$prefix.tar.gz")
           if [[ -z "$DRAFT_ID" ]]; then
-            for name in SHA256SUMS "$prefix.AppImage" "$prefix.tar.gz"; do
+            curl -fsSL --retry 3 "$base/SHA256SUMS" -o SHA256SUMS
+            # Older releases can still be checked manually without a sidecar.
+            if [[ "$GITHUB_EVENT_NAME" == release ]] || grep -Fq "  $prefix.AppImage.zsync" SHA256SUMS; then
+              files+=("$prefix.AppImage.zsync")
+            fi
+            for name in "${files[@]}"; do
               curl -fsSL --retry 3 "$base/$name" -o "$name"
             done
+          else
+            files+=("$prefix.AppImage.zsync")
           fi
-          for name in "$prefix.AppImage" "$prefix.tar.gz"; do
+          for name in "${files[@]}"; do
             grep -Fx "$(sha256sum "$name")" SHA256SUMS
           done
           chmod +x "$prefix.AppImage"
           "./$prefix.AppImage" --appimage-extract > /dev/null
+          if [[ -f "$prefix.AppImage.zsync" ]]; then
+            node scripts/appimage-update.js verify "$prefix.AppImage" squashfs-root/opensky.desktop
+          fi
           tar -xzf "$prefix.tar.gz"
           cmp squashfs-root/resources/app.asar "$prefix/resources/app.asar"
           for bundle in squashfs-root "$prefix"; do

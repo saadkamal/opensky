@@ -897,6 +897,8 @@ Things go wrong: the internet drops, a key expires, a plan runs out. Opensky say
 
 Opensky keeps itself up to date. Once a day it asks GitHub whether there’s a new version, downloads it in the background and installs it when you quit.
 
+Linux x64 releases also provide AppImage metadata and a matching `.zsync` download for people who use external AppImage update managers.
+
 ### Rules
 
 | Rule | What must stay true |

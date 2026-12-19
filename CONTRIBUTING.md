@@ -87,7 +87,7 @@ The macOS and Windows packages include a speech server built from pinned [whispe
 
 Build Windows packages on Windows. The script links the Visual C++ runtime into the server, because a clean PC doesn’t have it, and adds a second copy for processors without AVX. Run `npm run test:whisper -- <path to resources/whisper>` on the unpacked app to transcribe a public recording, restart a stopped server and check that a force quit leaves nothing running. `npm run test:llama -- <path to resources/llama>` starts the other server. Add `--model <folder>` with the two files named in [on-device.js](app/on-device.js) to test an answer too.
 
-Run `npm run dist -- --publish never` on the OS and architecture you’re targeting. For Linux x64, you can use `npm run dist:linux`. Building on the target OS lets npm install the correct optional Koffi binary.
+Run `npm run dist -- --publish never` on the OS and architecture you’re targeting. For Linux x64 releases, use `npm run dist:linux` with `zsyncmake` from the distribution's `zsync` package. It builds the AppImage, its update sidecar and the tar.gz archive without publishing. Building on the target OS lets npm install the correct optional Koffi binary.
 
 Each build compares the packaged app and assets with the files in the build directory, including the unpacked GNOME helper and Linux resources. It also checks for unexpected top-level files, common credential filenames and missing native binaries. Build from a clean checkout. A byte match can catch a packaging mistake, but the source and dependencies still need review.
 
@@ -99,8 +99,8 @@ The [release workflow](.github/workflows/verify-downloads.yml) verifies the publ
 
 For a pre-release check, run the workflow manually with the release tag, numeric draft ID and either **windows** or **linux**. Only do this for files ready to share. The staging job makes those two files available to repository readers as an Actions artifact for one day. Only that job gets the access GitHub requires to read drafts. It runs no code from the packages or checkout. The launch tests run separately with read-only permissions. Forks should set their publisher in [the verifier](scripts/verify-windows.ps1).
 
-To publish updates, attach the final packages and the matching platform metadata (`latest-mac.yml`, `latest-linux.yml` or `latest.yml`) to the same stable `vX.Y.Z` release. Check filenames, sizes and SHA-512 digests against the final files after signing, notarization and stapling. Update the download links in the main and translated READMEs together.
+To publish updates, attach the final packages and the matching platform metadata (`latest-mac.yml`, `latest-linux.yml` or `latest.yml`) to the same stable `vX.Y.Z` release. For Linux, also attach the generated `.AppImage.zsync` file and include it in `SHA256SUMS`. Check filenames, sizes and SHA-512 digests against the final files after signing, notarization and stapling. Update the download links in the main and translated READMEs together.
 
-Keep signing credentials out of the repository. For a fork, change the app ID, branding, publisher and update destinations in [package.json](package.json) and [app/updates.js](app/updates.js) before distributing builds.
+Keep signing credentials out of the repository. For a fork, change the app ID, branding, publisher and update destinations in [package.json](package.json) and [app/updates.js](app/updates.js) before distributing builds. The AppImageUpdate destination is derived from the GitHub homepage in `package.json`.
 
 Contributions are accepted under the [MIT license](LICENSE).

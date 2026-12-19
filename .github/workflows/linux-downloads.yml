@@ -20,6 +20,10 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: xvfb-run -a npm run smoke
+      - name: Install AppImage delta metadata tool
+        run: |
+          sudo -n apt-get update -qq
+          sudo -n apt-get install -y --no-install-recommends zsync
       - name: Package AppImage and portable archive
         run: npm run dist:linux
       - name: Check both files and the updater manifest
@@ -29,10 +33,15 @@ jobs:
           "dist/$image" --appimage-extract > /dev/null
           test -x squashfs-root/opensky
           test -f squashfs-root/resources/app-update.yml
+          node scripts/appimage-update.js verify "dist/$image" squashfs-root/opensky.desktop
+          test "$("dist/$image" --appimage-updateinfo)" = "$(node -p 'require("./scripts/appimage-update").updateInformation')"
+          zsync -i "dist/$image" -o "$RUNNER_TEMP/$image" "dist/$image.zsync"
+          cmp "dist/$image" "$RUNNER_TEMP/$image"
           tar -tzf "dist/Opensky-$version-linux-x64.tar.gz" > "$RUNNER_TEMP/files"
           grep '/resources/app.asar$' "$RUNNER_TEMP/files"
           grep -F "url: $image" dist/latest-linux.yml
           grep -F "sha512: $(openssl dgst -sha512 -binary "dist/$image" | openssl base64 -A)" dist/latest-linux.yml
+          grep -F "size: $(stat -c%s "dist/$image")" dist/latest-linux.yml
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linux-x64
@@ -42,6 +51,7 @@ jobs:
           path: |
             dist/*.tar.gz
             dist/*.AppImage
+            dist/*.AppImage.zsync
             dist/latest-linux.yml
   # The Windows app is packaged and signed elsewhere, but its speech and vision
   # servers can only be compiled on Windows.
