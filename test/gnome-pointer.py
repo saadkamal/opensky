@@ -50,6 +50,7 @@ class PointerTest(unittest.TestCase):
         self.desktop = d = object.__new__(portal["Desktop"])
         d.cursor = (320, 100)
         d.observed = 1
+        d.metadata = True
         d.origin = (0, 0)
         d.size = (800, 600)
         d.node = 1
@@ -91,6 +92,20 @@ class PointerTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.desktop.click(self.request)
         self.desktop.notify.assert_not_called()
+
+    def test_stream_without_cursor_metadata(self):
+        # pipewiresrc 1.0.x (Ubuntu 24.04) never attaches cursor metadata.
+        d = self.desktop
+        d.metadata = False
+        d.cursor = None
+        d.observed = 0
+        self.sample(None, 2.1)
+        self.time = 2.4
+        self.assertFalse(self.check())
+        self.done.assert_called_once()
+        self.fail.assert_not_called()
+        d.click(self.request)
+        self.assertEqual(d.notify.call_count, 2)
 
     def test_moved_after_confirmation(self):
         self.sample(320, 2.1)

@@ -175,6 +175,10 @@ class Activity:
 
 
 class Desktop:
+    # Set once a frame carries cursor metadata. pipewiresrc before roughly
+    # PipeWire 1.2 (Ubuntu 24.04 ships 1.0.5) never attaches it.
+    metadata = False
+
     def __init__(self, loop, emit):
         self.loop = loop
         self.emit = emit
@@ -392,6 +396,7 @@ class Desktop:
             self.sample = sample
         meta = GstVideo.buffer_get_video_region_of_interest_meta_id(data, 0)
         if meta:
+            self.metadata = True
             self.observed = received
             caps = sample.get_caps().get_structure(0)
             # Frames use physical pixels. Input uses logical coordinates.
@@ -512,6 +517,14 @@ class Desktop:
                 done()
                 return False
             if time.monotonic() >= deadline:
+                if not self.metadata:
+                    # No cursor metadata from this pipewiresrc. Trust the
+                    # absolute motion we sent. A person's mouse or keys still
+                    # register through the idle monitor and pause Opensky.
+                    self.cursor = target
+                    self.observed = time.monotonic()
+                    done()
+                    return False
                 fail("Paused. GNOME could not confirm the pointer position.")
                 return False
             return True
