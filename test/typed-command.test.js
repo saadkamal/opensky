@@ -4,7 +4,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { EventEmitter } = require("node:events");
-const { setImmediate: tick } = require("node:timers/promises");
+const { createRequire } = require("node:module");
+const { compileFunction } = require("node:vm");
+const {
+  setImmediate: tick,
+  setTimeout: wait,
+} = require("node:timers/promises");
 
 function loadCommand(t, Client, driver = {}, cursor) {
   const ipcMain = new EventEmitter();
@@ -175,4 +180,112 @@ test("GNOME asks to share for workflow replay only", async (t) => {
   await command({}, "delete workflow demo");
   assert.equal(requests, 1);
   assert.deepEqual(JSON.parse(fs.readFileSync(file)), {});
+});
+
+// Pointing watches for a takeover through the bar, which only the real
+// startup creates. Compile the real handler with a stand-in bar instead, an
+// accessibility read that finishes when the test says so, and no connection
+// open yet.
+function loadPointing(t, platform, Client) {
+  const ipcMain = new EventEmitter();
+  ipcMain.handle = () => {};
+  const state = {
+    typing: false,
+    sent: [],
+    snapshot: Promise.withResolvers(),
+  };
+  state.webContents = { send: (...message) => state.sent.push(message) };
+  const driver = { typing: () => state.typing };
+  const display = {
+    bounds: { x: 0, y: 0, width: 1000, height: 1000 },
+    scaleFactor: 1,
+  };
+  const mocks = {
+    electron: {
+      ipcMain,
+      app: {
+        commandLine: { appendSwitch() {} },
+        requestSingleInstanceLock: () => false,
+        quit() {},
+        on() {},
+      },
+      globalShortcut: { isRegistered: () => true, unregister() {} },
+      systemPreferences: { isTrustedAccessibilityClient: () => true },
+      screen: {
+        getPrimaryDisplay: () => display,
+        getCursorScreenPoint: () => ({ x: 500, y: 500 }),
+        dipToScreenRect: (_, rect) => rect,
+      },
+    },
+    "./updates": { Updates: class {} },
+    "./native": driver,
+    "./linux": { linux: () => driver },
+    "./controls/platform": {
+      platformAccess: () => ({ close() {}, run: () => state.snapshot.promise }),
+    },
+    "./providers": {
+      takeProviderEnvironment: () => ({}),
+      availableKey: () => "chatgpt",
+      readKey: () => "",
+      modelSettings: () => ({}),
+      slots: {},
+    },
+    "./codex": { Subscription: Client },
+  };
+  const filename = require.resolve("../app/main");
+  const load = createRequire(filename);
+  const boot = compileFunction(
+    fs.readFileSync(filename, "utf8") +
+      `\nbar = { isDestroyed: () => false, isFocused: () => false, webContents: state.webContents };
+      visibility = { park: () => false, restore() {} };`,
+    ["require", "process", "state"],
+    { filename },
+  );
+  boot(
+    (name) => mocks[name] ?? load(name),
+    { platform, env: {}, argv: [] },
+    state,
+  );
+  t.after(() => ipcMain.emit("stop", {}));
+  const [command] = ipcMain.listeners("command");
+  state.command = (text) => command({ sender: state.webContents }, text);
+  return state;
+}
+const paused = (sent) =>
+  sent.some(([, name, data]) => name === "end" && data?.kind === "paused");
+// A connection that only records what would have reached a model.
+const recording = (asked) =>
+  class {
+    ask(text) {
+      asked.push(text);
+      return Promise.resolve();
+    }
+    close() {}
+  };
+
+// With no model connection open yet, "Paused" must also mean that nothing
+// goes to a model, not even a picture of the screen.
+test("taking over while pointing stops before any model is asked", async (t) => {
+  for (const platform of ["win32", "darwin", "linux"]) {
+    const asked = [];
+    const desk = loadPointing(t, platform, recording(asked));
+    const pending = desk.command("point to Save");
+    // The accessibility read is still running when the person starts typing.
+    desk.typing = true;
+    for (let i = 0; i < 100 && !paused(desk.sent); i++) await wait(10);
+    assert(paused(desk.sent), platform);
+    desk.snapshot.resolve(null);
+    await pending;
+    assert.deepEqual(asked, [], platform);
+  }
+});
+test("pointing at a name that isn't on screen still asks the model", async (t) => {
+  for (const platform of ["win32", "darwin", "linux"]) {
+    const asked = [];
+    const desk = loadPointing(t, platform, recording(asked));
+    const pending = desk.command("point to Save");
+    desk.snapshot.resolve(null);
+    await pending;
+    assert.deepEqual(asked, ["point to Save"], platform);
+  }
 });

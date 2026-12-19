@@ -1228,7 +1228,10 @@ function arm() {
         driver.typing() ||
         bar.isFocused()
       ) {
-        live?.interrupt();
+        // End the request even before any connection is open, so nothing
+        // goes to a model after this.
+        if (live) live.interrupt();
+        else cancel();
         finish(tr("Paused. You took over."), "paused");
       }
     },
