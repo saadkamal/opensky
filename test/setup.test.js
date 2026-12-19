@@ -7,7 +7,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { gzipSync } = require("node:zlib");
 const { Hotkey, parse, labels, conflict } = require("../app/hotkey");
-const { download } = require("../app/download");
+const { download, DownloadError } = require("../app/download");
 const { extract } = require("../app/connector");
 const { OnDevice, ModelServer, model, total } = require("../app/on-device");
 const { trouble, unanswered } = require("../app/trouble");
@@ -149,6 +149,40 @@ test("a changed download is thrown away, and cancelling keeps what arrived", asy
     { kind: "cancelled" },
   );
   assert.equal(fs.existsSync(file), false);
+});
+
+test("cancelling during checksum verification reports cancelled, and stream overflow removes .part", async (t) => {
+  const dir = folder(t);
+  const file = path.join(dir, "model");
+  const controller = new AbortController();
+  await assert.rejects(
+    download(item, file, {
+      signal: controller.signal,
+      progress(done, total) {
+        if (done === total) controller.abort();
+      },
+      request: async () => reply(body),
+    }),
+    (error) => error instanceof DownloadError && error.kind === "cancelled",
+  );
+  assert.equal(fs.existsSync(file), false);
+  assert.equal(fs.existsSync(file + ".part"), true);
+
+  const file2 = path.join(dir, "overflow-model");
+  const chunks = [body.subarray(0, 100), Buffer.alloc(body.length)];
+  const oversized = new ReadableStream({
+    pull(stream) {
+      const next = chunks.shift();
+      if (next) stream.enqueue(next);
+      else stream.close();
+    },
+  });
+  await assert.rejects(
+    download(item, file2, { request: async () => reply(oversized) }),
+    (error) => error instanceof DownloadError && error.kind === "changed",
+  );
+  assert.equal(fs.existsSync(file2), false);
+  assert.equal(fs.existsSync(file2 + ".part"), false);
 });
 
 function tar(entries) {

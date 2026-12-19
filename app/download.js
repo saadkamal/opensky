@@ -39,6 +39,7 @@ async function download(
       timer = setTimeout(() => stalled.abort(), 30000);
     };
     const handle = await fs.promises.open(part, "a");
+    let overflow = false;
     try {
       alive();
       const response = await request(url, {
@@ -57,7 +58,10 @@ async function download(
         alive();
         signal?.throwIfAborted();
         have += chunk.length;
-        if (have > size) throw new DownloadError("changed");
+        if (have > size) {
+          overflow = true;
+          throw new DownloadError("changed");
+        }
         await handle.write(chunk);
         progress?.(have, size);
       }
@@ -68,12 +72,20 @@ async function download(
     } finally {
       clearTimeout(timer);
       await handle.close();
+      if (overflow) fs.rmSync(part, { force: true });
     }
     if (have < size) throw new DownloadError("stopped");
   }
   const hash = createHash(algorithm);
-  for await (const chunk of fs.createReadStream(part, { signal }))
-    hash.update(chunk);
+  try {
+    signal?.throwIfAborted();
+    for await (const chunk of fs.createReadStream(part, { signal }))
+      hash.update(chunk);
+    signal?.throwIfAborted();
+  } catch (error) {
+    if (signal?.aborted) throw new DownloadError("cancelled");
+    throw error;
+  }
   if (hash.digest(encoding) !== digest) {
     fs.rmSync(part, { force: true });
     throw new DownloadError("changed");
