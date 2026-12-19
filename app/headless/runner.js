@@ -170,7 +170,8 @@ function createRunner({
         );
       }
       if (a === "scroll") {
-        await check();
+        const current = await check();
+        if (s.x != null) await align(last, current, { send, read });
         await send("scroll", s.dy);
       }
       if (a === "press") await send("press", s.text, signal);
