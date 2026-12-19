@@ -35,6 +35,8 @@ The CLI reads keys from the environment only. It never reads the keys saved in t
 | `ollama`     | none. Set `OPENSKY_OLLAMA_PORT` for a port other than 11434                       | `qwen3-vl:2b-instruct`         |
 | `chatgpt`    | none. Run `codex login` first                                                     | picked from your Codex account |
 
+If your OpenRouter organization only allows EU routing, also set `OPENSKY_OPENROUTER_REGION=eu`. Opensky then sends the model list, key check and requests to `eu.openrouter.ai`. The desktop app reads the same variable when it starts.
+
 Without `--provider`, the CLI uses the first provider in the table whose variable is set. Ollama and ChatGPT run only when you choose them.
 
 Built-in commands such as `scroll down` or `open the downloads folder` run on this computer and need no provider. Without one, only requests that need a model fail, with exit code 2.

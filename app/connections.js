@@ -5,6 +5,7 @@ const {
   chatCompletionsPath,
   isLoopback,
 } = require("./gateway-url");
+const { routerRoot } = require("./openrouter");
 
 // Prove that a key works before replacing the connection someone already has.
 // These reads cost nothing and carry no voice, screen or request.
@@ -14,7 +15,7 @@ const checks = {
     "https://generativelanguage.googleapis.com/v1beta/models/" + model,
     "x-goog-api-key",
   ],
-  openrouter: () => ["https://openrouter.ai/api/v1/key"],
+  openrouter: (model, region) => [routerRoot(region) + "/key"],
   vercel: () => ["https://ai-gateway.vercel.sh/v1/credits"],
   deepseek: () => ["https://api.deepseek.com/models"],
 };
@@ -29,11 +30,11 @@ class Refused extends Error {
   }
 }
 class Unusable extends Error {}
-async function checkKey(id, model, key, request = fetch) {
+async function checkKey(id, model, key, request = fetch, region) {
   const service = serviceName(id);
   const values = { service };
   // TrustedRouter lists its models to anyone, so only a real request can tell.
-  const [url, header] = checks[id]?.(encodeURIComponent(model)) || [
+  const [url, header] = checks[id]?.(encodeURIComponent(model), region) || [
     "https://api.trustedrouter.com/v1/chat/completions",
   ];
   const init = checks[id]

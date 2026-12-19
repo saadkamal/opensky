@@ -68,6 +68,10 @@ test("a provider comes from the environment in table order", () => {
   assert.equal(router.id, "openrouter");
   assert.equal(router.key, "sk-or-a");
   assert.equal(router.model, "openai/gpt-6.1-terra");
+  assert.deepEqual(
+    selectProvider({}, { ...both, OPENSKY_OPENROUTER_REGION: "eu" }).options,
+    { region: "eu" },
+  );
   const vercel = selectProvider({}, { AI_GATEWAY_API_KEY: "vck_b" });
   assert.equal(vercel.id, "vercel");
   assert.equal(vercel.model, "openai/gpt-6.1-terra");

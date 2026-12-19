@@ -17,6 +17,7 @@ const providers = {
   openrouter: {
     env: "OPENROUTER_API_KEY",
     Client: () => require("../openrouter").OpenRouter,
+    options: (env) => ({ region: env.OPENSKY_OPENROUTER_REGION }),
   },
   vercel: {
     env: "AI_GATEWAY_API_KEY",

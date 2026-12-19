@@ -21,6 +21,7 @@ test("provider settings survive isolation without exposing values to the UI", ()
     OPENSKY_CUSTOM_API_KEY: "synthetic-custom",
     OPENSKY_CUSTOM_BASE_URL: "https://gateway.example.com/team/v1/",
     OPENSKY_MODEL: "custom-model",
+    OPENSKY_OPENROUTER_REGION: "eu",
     CODEX_API_KEY: "synthetic-codex",
     PATH: "path",
   };
@@ -28,6 +29,7 @@ test("provider settings survive isolation without exposing values to the UI", ()
   const config = { customBaseUrl: "https://gateway.example.com/team/v1" };
   assert.equal(availableKey(config, settings), "gemini");
   assert.equal(modelSettings(config, settings).api, "custom-model");
+  assert.equal(settings.OPENSKY_OPENROUTER_REGION, "eu");
   for (const id of [
     "api",
     "vercel",

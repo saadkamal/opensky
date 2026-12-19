@@ -774,7 +774,13 @@ handle("connect", async (choice) => {
   const next = saveConfig(config, prefs, safeStorage, providerEnv);
   const secret = readKey(connection, next, safeStorage, providerEnv);
   if (slots[connection] && connection !== "custom" && (key || !same))
-    await checkKey(connection, model, secret).catch((error) => {
+    await checkKey(
+      connection,
+      model,
+      secret,
+      fetch,
+      providerEnv.OPENSKY_OPENROUTER_REGION,
+    ).catch((error) => {
       throw error.text ? Error(tr(error.text, error.values)) : error;
     });
   // Speech stays here whenever Opensky brings its own speech server.
@@ -831,7 +837,11 @@ let routerList;
 handle("models", async () => {
   const id = provider();
   const list = {
-    openrouter: async () => (routerList = await catalog()),
+    openrouter: async () =>
+      (routerList = await catalog(
+        fetch,
+        providerEnv.OPENSKY_OPENROUTER_REGION,
+      )),
     trustedrouter: trustedRouterModels,
     vercel: gatewayModels,
     deepseek: async () =>
@@ -1807,6 +1817,9 @@ function connect() {
     provider: mode,
     model: modelSettings(config, providerEnv)[mode],
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
+    ...(mode === "openrouter"
+      ? { region: providerEnv.OPENSKY_OPENROUTER_REGION }
+      : {}),
     ...(mode === "here" ? { server: () => onDevice.start() } : {}),
     speed: config.speed,
     selected: (model) => {

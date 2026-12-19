@@ -70,6 +70,37 @@ test("checking a key sends it to its own service and never repeats it in errors"
   }
 });
 
+test("OpenRouter's EU region sends every request to its EU address only", async () => {
+  const { OpenRouter, OpenRouterText, catalog } = require("../app/openrouter");
+  const hosts = [];
+  const request = async (url) => {
+    hosts.push(new URL(url).host);
+    return Response.json({ data: [] });
+  };
+  // Any other value keeps the default, so a key never goes to another host.
+  for (const region of ["eu", " EU ", undefined, "evil.example.com"]) {
+    await catalog(request, region);
+    await checkKey(
+      "openrouter",
+      "mock/model",
+      "synthetic-key",
+      request,
+      region,
+    );
+    for (const Client of [OpenRouter, OpenRouterText])
+      hosts.push(
+        new URL(new Client("synthetic-key", { region }).endpoint).host,
+      );
+  }
+  const expected = (host) => Array(4).fill(host);
+  assert.deepEqual(hosts, [
+    ...expected("eu.openrouter.ai"),
+    ...expected("eu.openrouter.ai"),
+    ...expected("openrouter.ai"),
+    ...expected("openrouter.ai"),
+  ]);
+});
+
 test("an unencrypted server address must be on this computer or the home network", () => {
   for (const url of [
     "http://127.0.0.1:8080/v1",
