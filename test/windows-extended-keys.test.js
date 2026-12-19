@@ -27,6 +27,37 @@ const events = () =>
     .splice(0)
     .map((b) => ({ vk: b.readUInt16LE(8), flags: b.readUInt32LE(12) }));
 
+test("Windows sends the physical arrow scan code on both down and up", () => {
+  for (const [name, vk, scan] of [
+    ["left", 37, 0x4b],
+    ["up", 38, 0x48],
+    ["right", 39, 0x4d],
+    ["down", 40, 0x50],
+  ]) {
+    driver.press(name);
+    assert.deepEqual(
+      sent
+        .splice(0)
+        .map((b) => [
+          b.readUInt16LE(8),
+          b.readUInt16LE(10),
+          b.readUInt32LE(12),
+        ]),
+      [
+        [vk, scan, 1],
+        [vk, scan, 3],
+      ],
+      name,
+    );
+  }
+  // U+0026 has the same numeric value as VK_UP.
+  driver.type("&");
+  assert.deepEqual(
+    sent.splice(0).map((b) => b.readUInt16LE(10)),
+    [38, 38],
+  );
+});
+
 test("Windows marks navigation keys as extended so Shift survives Num Lock", () => {
   driver.press("shift+home");
   assert.deepEqual(events(), [
