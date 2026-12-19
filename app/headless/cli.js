@@ -414,7 +414,13 @@ async function main({
   } catch (e) {
     // Built-in commands need no model, so only a request that does fails.
     if (!e.unconfigured) {
-      stderr.write(e.message + "\n");
+      // A JSON reader gets the reason as an event, as it does for a failed
+      // request, so it never has to read stderr.
+      if (options.json)
+        stdout.write(
+          JSON.stringify({ type: "error", message: e.message }) + "\n",
+        );
+      else stderr.write(e.message + "\n");
       return e.exit ?? 1;
     }
     provider = { missing: e };

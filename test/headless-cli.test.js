@@ -120,6 +120,25 @@ test("without a key the error lists every variable and exits 2", async () => {
     assert.match(run.stderr(), new RegExp(name.replace("|", "\\|")));
 });
 
+test("an unknown provider exits 2 as an event in JSON mode and as text otherwise", async () => {
+  const json = harness({
+    argv: ["--json", "--provider", "not-a-provider", "hello"],
+  });
+  assert.equal(await json.code, 2);
+  assert.equal(json.stderr(), "");
+  assert.deepEqual(JSON.parse(json.stdout()), {
+    type: "error",
+    message: "Unknown provider not-a-provider. Choose fake.",
+  });
+  const plain = harness({ argv: ["--provider", "not-a-provider", "hello"] });
+  assert.equal(await plain.code, 2);
+  assert.equal(plain.stdout(), "");
+  assert.equal(
+    plain.stderr(),
+    "Unknown provider not-a-provider. Choose fake.\n",
+  );
+});
+
 test("built-in commands run without any provider configured", async () => {
   const oneShot = harness({
     argv: ["open", "the", "downloads", "folder"],
