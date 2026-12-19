@@ -79,6 +79,12 @@ For [numbered navigation](docs/commands.md#choose-a-control-by-number), Opensky 
 
 ### When Opensky asks first
 
+**Windows screen capture.** By default Opensky asks Windows to leave the question and pointer out of captures. Starting Opensky with `--stream-overlays` makes them visible to capture software for that session. This applies to **all** recorders and viewers, including anyone watching a shared screen. The question can contain private text or a cropped picture of the target. Use this only with trusted viewers. Quit and restart normally to turn protection back on.
+
+The switch doesn’t grant approval or change the timeout. When a streamed question opens, Opensky releases its screen capture track and keeps voice input available. It requests a fresh view when it needs the screen again. It discards frames that overlap a question before sending them to the model or using them as a reference for an action.
+
+With streaming enabled, internal screenshots briefly hide all overlay marks, including marks shown after capture starts. They stay hidden until overlapping captures finish. This prevents Opensky’s own feedback from looking like a changed target. Real target changes, Stop and takeover still prevent input. Screen recordings retain the marks.
+
 **Only when it matters** is the default for new setups. Opensky asks before a step that could pay, order, send, post, share, delete, move, record, run a command, install something or accept terms. It doesn’t ask for other clicks, typing or shortcuts. An earlier version also had a level called “Clicks and typing”. That level is gone, and anyone who had it now has this one. Version 0.8.0 saved **Every click and keystroke** for everyone, so 0.9.1 moves it to this level once, and a message in the bar says so. If you choose it again, it stays. **Never** isn’t changed.
 
 Opensky decides on this computer, using:

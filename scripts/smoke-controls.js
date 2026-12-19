@@ -35,7 +35,12 @@ module.exports = async function checkControls(bar) {
     workArea: { ...primary.workArea, width: primary.workArea.width - 80 },
   };
   const display = portalDisplay([primary, selected], selected.bounds);
-  for (const allow of [false, true]) {
+  const cases = [
+    [false, false],
+    [true, false],
+  ];
+  if (process.platform === "win32") cases.push([false, true], [true, true]);
+  for (const [allow, streamOverlays] of cases) {
     const controller = new AbortController();
     const signal = AbortSignal.any([
       controller.signal,
@@ -48,6 +53,7 @@ module.exports = async function checkControls(bar) {
       (text, values) => translate(allow ? "zh-Hans" : "en", text, values),
       {
         ...(allow ? { display, globalKeys: false, locale: "zh-Hans" } : {}),
+        streamOverlays,
         onVisible: (visible) => visibility.push(visible),
         // What the app passes while it isn't listening.
         listen: false,
@@ -79,6 +85,12 @@ module.exports = async function checkControls(bar) {
         });
       }
       assert(panel.isVisible());
+      if (process.platform === "win32")
+        assert.equal(
+          panel.isContentProtected(),
+          !streamOverlays,
+          "Only a trusted stream should see the review",
+        );
       assert.deepEqual(visibility, [true]);
       if (allow) {
         const area = selected.workArea;

@@ -20,7 +20,9 @@ async function fixture(t, extra) {
   fs.writeFileSync(join(project, "app", "helper.py"), "original");
   fs.writeFileSync(join(project, "assets", "icon.png"), Buffer.from([0, 255]));
   if (extra) fs.writeFileSync(join(project, extra), "fixture");
-  await asar.createPackageWithOptions(project, archive, { unpack: "**/*.py" });
+  // asar matches an absolute native path. A basename glob also works with
+  // Windows separators and still creates a genuinely unpacked test helper.
+  await asar.createPackageWithOptions(project, archive, { unpack: "*.py" });
   return { project, archive, verify: () => verifySources(archive, project) };
 }
 

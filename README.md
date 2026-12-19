@@ -89,6 +89,8 @@ Where global shortcuts work, press <kbd>Esc</kbd> during a task to stop. Press i
 
 **When does it ask first?** Before it sends, buys, deletes, moves or records something, Opensky shows exactly what it’s about to do. Press or say **Allow**, or the other button. Paying and deleting need a click or a key. Prefer to approve every click and keystroke? Choose that under **Settings → Ask before**. [What it asks about](SECURITY.md#when-opensky-asks-first)
 
+**See “Waiting for you” but no question over a Windows stream?** Choose **Quit Opensky** in the tray. If you trust everyone watching, open PowerShell in the app folder and run `.\Opensky.exe --stream-overlays` to show the question and pointer. **Recorders and other viewers can also see the proposed text and picture.** Quit and start normally to restore protection. [What changes](SECURITY.md#when-opensky-asks-first)
+
 **Prefer to choose by number?** On Mac, Windows or X11, type `show numbers` to label the controls in the active window. If the one you want has a 2 beside it, type `click 2` and check the preview before approving. [Choose a control by number](docs/commands.md#choose-a-control-by-number)
 
 **Doing the same thing every day?** [Save a workflow](docs/commands.md#save-and-replay-a-workflow) to repeat a short sequence of local commands. For example, save the steps for searching a page, then tell Opensky what to find each time.

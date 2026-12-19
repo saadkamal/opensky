@@ -134,7 +134,7 @@ test("it fades its pointer for a picture where Windows can't leave it out", asyn
   assert.equal(await unseen.read(read), "picture");
   unseen = new Unseen({ win, needed: true, showing: () => false, delay });
   assert.equal(await unseen.read(read), "picture");
-  assert.deepEqual(log.splice(0), ["read", "read"]);
+  assert.deepEqual(log.splice(0), ["read", 0, "read", 1]);
 
   unseen = new Unseen({ win, needed: true, showing: () => true, delay });
   assert.equal(await unseen.read(read), "picture");
@@ -148,4 +148,107 @@ test("it fades its pointer for a picture where Windows can't leave it out", asyn
     log.filter((entry) => typeof entry === "number"),
     [0, 1],
   );
+});
+
+test("a hidden overlay stays transparent if a mark appears during a picture", async () => {
+  let visible = false,
+    opacity = 1,
+    waits = 0;
+  const unseen = new Unseen({
+    win: {
+      isDestroyed: () => false,
+      setOpacity: (value) => (opacity = value),
+    },
+    needed: true,
+    showing: () => visible,
+    delay: async () => waits++,
+  });
+  const frame = await unseen.read(async () => {
+    await Promise.resolve();
+    visible = true;
+    return opacity ? "marked" : "clean";
+  });
+  assert.equal(frame, "clean");
+  assert.equal(opacity, 1);
+  assert.equal(waits, 0);
+});
+
+test("overlapping pictures keep a newly shown overlay hidden until both finish", async () => {
+  let visible = false,
+    opacity = 1,
+    release;
+  const log = [];
+  const unseen = new Unseen({
+    win: {
+      isDestroyed: () => false,
+      setOpacity(value) {
+        opacity = value;
+        log.push(value);
+      },
+    },
+    needed: true,
+    showing: () => visible,
+    delay: async () => {},
+  });
+  const pending = unseen.read(
+    () =>
+      new Promise((resolve) => {
+        release = () => resolve(opacity ? "marked" : "clean");
+      }),
+  );
+  visible = true;
+  assert.equal(
+    await unseen.read(async () => (opacity ? "marked" : "clean")),
+    "clean",
+  );
+  assert.equal(opacity, 0);
+  release();
+  assert.equal(await pending, "clean");
+  assert.equal(opacity, 1);
+  assert.deepEqual(log, [0, 1]);
+});
+
+test("failed hidden captures restore the overlay without changing its visibility", async () => {
+  let opacity = 1;
+  const unseen = new Unseen({
+    win: {
+      isDestroyed: () => false,
+      setOpacity: (value) => (opacity = value),
+    },
+    needed: true,
+    showing: () => false,
+    delay: assert.fail,
+  });
+  await assert.rejects(
+    unseen.read(async () => {
+      assert.equal(opacity, 0);
+      throw Error("No screen");
+    }),
+    /No screen/,
+  );
+  assert.equal(opacity, 1);
+  assert.equal(unseen.reading, 0);
+});
+
+test("destroying an overlay during capture never tries to restore its opacity", async () => {
+  let destroyed = false;
+  const log = [];
+  const unseen = new Unseen({
+    win: {
+      isDestroyed: () => destroyed,
+      setOpacity: (value) => log.push(value),
+    },
+    needed: true,
+    showing: () => false,
+    delay: assert.fail,
+  });
+  assert.equal(
+    await unseen.read(async () => {
+      destroyed = true;
+      return "picture";
+    }),
+    "picture",
+  );
+  assert.deepEqual(log, [0]);
+  assert.equal(unseen.reading, 0);
 });

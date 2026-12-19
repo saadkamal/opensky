@@ -124,6 +124,7 @@ function approve(
     locale = "en",
     display,
     anchor,
+    streamOverlays = false,
     globalKeys = true,
     listen,
     onClick,
@@ -256,7 +257,7 @@ function approve(
     panel.webContents.once("render-process-gone", cancel);
     panel.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     panel.webContents.on("will-navigate", (e) => e.preventDefault());
-    panel.setContentProtection(true);
+    panel.setContentProtection(!streamOverlays);
     onTop(panel);
     everywhere(panel);
     panel

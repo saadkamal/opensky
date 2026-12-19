@@ -8,7 +8,7 @@ const { linux } = require("../app/linux");
 
 // Run the real batch dispatcher and Guard on a desktop with two windows.
 // The screen image is identical when only the keyboard focus changes.
-function desktop(platform) {
+function desktop(platform, argv = []) {
   const state = {
     focus: "editor",
     frame: 1,
@@ -63,8 +63,9 @@ function desktop(platform) {
     "./controls/review": {
       reviewing: () => false,
       patchMatches: (a, b) => a === b,
-      async approve({ step }) {
+      async approve({ step }, _, options) {
         state.approvals.push(step.action);
+        state.onPanel?.(options);
         if (step.action !== "click") await state.onReview?.();
         return true;
       },
@@ -79,6 +80,10 @@ function desktop(platform) {
       `\nconfig = { reviewMode: "all" };
       bar = { isDestroyed: () => false, isFocused: () => false, webContents: { send() {} } };
       visibility = { park: () => false, restore() {}, review() {} };
+      toBar = (_, name, data) => state.messages?.push([name, data]);
+      overlay = { isDestroyed: () => false, isVisible: () => true,
+        setContentProtection(value) { state.protection = value; },
+        showInactive() {}, hide() {}, webContents: { send() {} } };
       guard.read = async () => String(state.frame);
       guard.delay = async () => {};
       return { act, cancel, guard, stop: () => ipcMain.emit("stop", { sender: bar.webContents }) };`,
@@ -87,7 +92,7 @@ function desktop(platform) {
   );
   const api = boot(
     (name) => mocks[name] ?? load(name),
-    { platform, env: {}, argv: [] },
+    { platform, env: {}, argv },
     state,
   );
   return Object.assign(state, api, { driver });
@@ -96,6 +101,39 @@ function desktop(platform) {
 const click = { action: "click", x: 500, y: 500 };
 const type = { action: "type", text: "hello" };
 const press = { action: "press", text: "enter" };
+test("streaming reviews is an explicit Windows launch choice and never approves a step", async () => {
+  for (const [platform, argv, enabled] of [
+    ["win32", [], false],
+    ["win32", ["--stream-overlays=false"], false],
+    ["darwin", ["--stream-overlays"], false],
+    ["linux", ["--stream-overlays"], false],
+    ["win32", ["--stream-overlays"], true],
+  ]) {
+    const desk = desktop(platform, argv);
+    let visibleToStream, pointerProtected;
+    desk.messages = [];
+    desk.onPanel = ({ streamOverlays, onVisible }) => {
+      visibleToStream = streamOverlays;
+      pointerProtected = desk.protection;
+      onVisible(true);
+      desk.cancel();
+      onVisible(false);
+    };
+    await assert.rejects(desk.act([click]), /aborted|Cancelled/);
+    assert.deepEqual(desk.approvals, ["click"]);
+    assert.deepEqual(desk.clicks, []);
+    assert.equal(visibleToStream, enabled);
+    if (platform === "win32") assert.equal(pointerProtected, !enabled);
+    const displayed = desk.messages.filter(
+      ([name]) => name === "review" || name === "releaseDisplay",
+    );
+    assert.deepEqual(displayed, [
+      ...(enabled ? [["releaseDisplay", undefined]] : []),
+      ["review", true],
+      ["review", false],
+    ]);
+  }
+});
 for (const platform of ["win32", "darwin", "linux"]) {
   for (const step of [type, press]) {
     test(

@@ -192,6 +192,10 @@ const relaunch =
   !process.argv.some((arg) => arg.startsWith("--ozone-platform="));
 const providerEnv = relaunch ? {} : takeProviderEnvironment(process.env);
 const mac = process.platform === "darwin";
+// Only an explicit Windows launch can opt in. A second instance, a renderer
+// or a model request must never change which windows a recorder can see.
+const streamOverlays =
+  process.platform === "win32" && process.argv.includes("--stream-overlays");
 let bar,
   overlay,
   presence,
@@ -335,6 +339,7 @@ const guard = new Guard({
     try {
       allowed = await approve(proposal, tr, {
         locale,
+        streamOverlays,
         display: shared(),
         anchor: driver.gnome ? undefined : layout.anchor(),
         globalKeys: !driver.gnome,
@@ -344,6 +349,8 @@ const guard = new Guard({
         },
         onStop: () => stop(),
         onVisible: (visible) => {
+          // Don't reuse a video frame containing the question after it closes.
+          if (visible && streamOverlays) ui("releaseDisplay");
           ui("review", visible);
           visibility.review(visible);
         },
@@ -1305,13 +1312,26 @@ function mark(s) {
 let pointing = false,
   pointerTimer,
   unseen;
+function configureOverlayCapture() {
+  if (process.platform !== "win32") return;
+  // Streamed marks must stay out of both the observation and target checks.
+  overlay.setContentProtection(!streamOverlays);
+  const needed =
+    streamOverlays || !driver.leftOut(overlay.getNativeWindowHandle());
+  overlay.setContentProtection(false);
+  unseen = new Unseen({
+    win: overlay,
+    needed,
+    showing: () => (streamOverlays ? overlay.isVisible() : pointing),
+  });
+}
 async function showPointer({ x, y }) {
   if (!overlay || overlay.isDestroyed()) return;
   clearTimeout(pointerTimer);
   clearTimeout(clearMarks);
   if (!overlay.isVisible()) overlay.setBounds(shared().bounds);
   pointing = true;
-  overlay.setContentProtection(true);
+  overlay.setContentProtection(!streamOverlays);
   overlay.showInactive();
   const slow = !!config.slow;
   overlay.webContents.send("mark", { action: "pointer", x, y, slow });
@@ -1873,11 +1893,9 @@ function connect() {
         hands: guard.hands(),
         frame: await media("frame"),
       };
-      if (token === epoch && (background !== true || working))
-        guard.saw(frame, hands);
-      return token === epoch && count === reviewCount() && !reviewing()
-        ? frame
-        : "";
+      if (token !== epoch || count !== reviewCount() || reviewing()) return "";
+      if (background !== true || working) guard.saw(frame, hands);
+      return frame;
     },
     arm,
   }));
@@ -2379,12 +2397,7 @@ else
       ...primary().bounds,
     });
     overlay.setIgnoreMouseEvents(true);
-    if (process.platform === "win32") {
-      overlay.setContentProtection(true);
-      const needed = !driver.leftOut(overlay.getNativeWindowHandle());
-      overlay.setContentProtection(false);
-      unseen = new Unseen({ win: overlay, needed, showing: () => pointing });
-    }
+    configureOverlayCapture();
     bar = windowFor("bar", {
       ...compact,
       ...(mac ? { type: "panel" } : type),

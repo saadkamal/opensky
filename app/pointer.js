@@ -58,20 +58,22 @@ class Pointer {
 }
 
 // Opensky checks that nothing changed at a target before it clicks, and its own
-// pointer is right there. macOS and Windows 11 leave it out of pictures of the
-// screen. Windows 10 can't do that for a see-through window, so it fades there
-// until the picture is taken.
+// pointer is right there. macOS and protected Windows windows can leave it out
+// of pictures. Otherwise it fades until the picture is taken, including marks
+// that appear after a capture has already started.
 class Unseen {
   constructor({ win, needed, showing, delay = wait }) {
     Object.assign(this, { win, needed, showing, delay, reading: 0 });
   }
   async read(picture) {
-    if (!this.needed || !this.showing() || this.win.isDestroyed())
-      return picture();
+    if (!this.needed || this.win.isDestroyed()) return picture();
+    const visible = this.showing();
     if (!this.reading++) this.win.setOpacity(0);
     try {
       // A shared screen sends 24 pictures a second. Wait for a fresh one.
-      await this.delay(120);
+      // An already hidden overlay needs no wait, but must stay transparent if
+      // another task shows a mark before the picture arrives.
+      if (visible) await this.delay(120);
       return await picture();
     } finally {
       if (!--this.reading && !this.win.isDestroyed()) this.win.setOpacity(1);

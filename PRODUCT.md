@@ -493,7 +493,7 @@ Your AI needs to see the screen to help with it. Opensky takes a picture of your
 | **SEE-3** | A live conversation keeps sharing while it listens, even when you’re quiet. Opensky says so before it starts, and Stop ends it. |
 | **SEE-4** | Pictures for the AI are never saved to disk by Opensky. |
 | **SEE-5** | While a question is open, no new picture goes to the AI. |
-| **SEE-6** | Opensky’s own pointer isn’t in the pictures. |
+| **SEE-6** | Opensky’s own pointer isn’t in the pictures. With Windows streaming enabled, internal screenshots also exclude labels, boxes, lines and numbered marks, including marks that appear during capture. Overlapping captures keep them excluded until the last one finishes. Screen recordings retain the marks. |
 | **SEE-7** | Opensky can read the names of buttons in the window in front, to aim better. The names stay on your computer unless you turn on **Share button names**. It also looks up which box has the keyboard and where it is, and that never leaves your computer. It never reads what’s inside text or password fields. |
 
 **Code and tests.** [share.js](app/share.js) picks the screen. The `capture` and `media` functions in [main.js](app/main.js) take the pictures. [map.js](app/controls/map.js) turns button names into a list and leaves out anything that looks private. [platform.js](app/controls/platform.js) reads them through [mac.js](app/controls/mac.js), [windows.js](app/controls/windows.js) or [linux.js](app/controls/linux.js), in a separate [worker](app/controls/worker.js). Tests: [share](test/share.test.js), [control guard](test/control-guard.test.js), [Mac](test/mac-controls.test.js), [Windows](test/windows-controls.test.js) and [Linux](test/linux-controls.test.js) controls.
@@ -561,6 +561,8 @@ This is how Opensky earns trust. It doesn’t ask about every click, because peo
 | **Only when it matters** | The table above. This is what everyone starts with |
 | **Every click and keystroke** | Asks before nearly everything. Good for anything sensitive |
 | **Never** | Doesn’t ask. Opensky explains the risk first |
+
+**Windows streaming.** With Sunshine and Moonlight you may see “Waiting for you” without the question. On a trusted connection, quit Opensky and start it with `--stream-overlays`. The same question, its picture and the pointer can then appear in streams and recordings. The pointer briefly fades when Opensky checks the screen. This choice lasts until you quit and doesn't change which steps need approval.
 
 ### Rules
 

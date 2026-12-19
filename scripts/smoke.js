@@ -1297,9 +1297,9 @@ app
       }
       console.log("A slow share survives a new request and ends with Stop");
     }
-    // Losing the microphone must also end sharing and leave typing usable.
-    await run("beginVoice()");
-    await run(`(async () => {
+    // A streamed review drops the old screen track, but keeps local voice.
+    const shareCanvas = () =>
+      run(`(async () => {
       const canvas = document.createElement("canvas");
       const screen = canvas.captureStream(1);
       const original = navigator.mediaDevices.getDisplayMedia;
@@ -1312,6 +1312,15 @@ app
         navigator.mediaDevices.getDisplayMedia = original;
       }
     })()`);
+    await run("beginVoice()");
+    await shareCanvas();
+    await check('voice && display && window.sharedTrack.readyState==="live"');
+    bar.webContents.send("ui", "releaseDisplay");
+    await check(
+      'voice && !display && !video.srcObject && window.sharedTrack.readyState==="ended"',
+    );
+    // Losing the microphone must also end sharing and leave typing usable.
+    await shareCanvas();
     await check('voice && display && window.sharedTrack.readyState==="live"');
     await run('stream.getAudioTracks()[0].dispatchEvent(new Event("ended"))');
     await notice("can’t hear you");
