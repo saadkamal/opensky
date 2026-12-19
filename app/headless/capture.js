@@ -19,9 +19,19 @@ function run(file, args, signal) {
         maxBuffer: 64 * 1024 * 1024,
         signal,
       },
-      (error, out) => {
+      (error, out, stderr) => {
         if (!error) return resolve(out);
         if (signal?.aborted) return reject(Error("Cancelled"));
+        // Use only the known error ID; stderr can contain private script text.
+        if (
+          file === "powershell.exe" &&
+          /^[ \t]*\+[ \t]*FullyQualifiedErrorId[ \t]*:[ \t]*ScriptContainedMaliciousContent[ \t]*\r?$/m.test(
+            String(stderr ?? ""),
+          )
+        )
+          return reject(
+            Error("Windows security software blocked screen capture."),
+          );
         reject(
           Error(
             error.code === "ENOENT"

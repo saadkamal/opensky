@@ -15,6 +15,46 @@ function fake(reply) {
   return { calls, exec };
 }
 
+test("Windows capture explains a security block without exposing stderr", async (t) => {
+  const childProcess = require("node:child_process");
+  const id = require.resolve("../app/headless/capture");
+  const cached = require.cache[id];
+  let stderr = Buffer.from(
+    "private script details\r\n    + FullyQualifiedErrorId : ScriptContainedMaliciousContent\r\n",
+  );
+  const helper = t.mock.method(
+    childProcess,
+    "execFile",
+    (file, args, options, done) => {
+      done(Error("private process details"), Buffer.alloc(0), stderr);
+    },
+  );
+  let capture;
+  try {
+    delete require.cache[id];
+    capture = require(id);
+  } finally {
+    require.cache[id] = cached;
+    helper.mock.restore();
+  }
+
+  const screen = capture.createScreen({ platform: "win32", native: {} });
+  await assert.rejects(screen.frame(), {
+    message: "Windows security software blocked screen capture.",
+  });
+  await assert.rejects(screen.crop({ x: 0, y: 0, w: 1, h: 1 }), {
+    message: "Windows security software blocked screen capture.",
+  });
+
+  stderr = Buffer.from(
+    "private details mentioning ScriptContainedMaliciousContent",
+  );
+  await assert.rejects(screen.frame(), {
+    message:
+      "powershell.exe failed. Check your desktop session and permissions.",
+  });
+});
+
 test("scale the longest side to 1440 and keep crops inside the screen", () => {
   assert.deepEqual(fit(2560, 1600), { width: 1440, height: 900 });
   assert.deepEqual(fit(1080, 1920), { width: 810, height: 1440 });
