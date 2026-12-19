@@ -83,8 +83,11 @@ class OpenAI extends WhisperGateway {
     return {
       model: this.model,
       stream: true,
-      // Ask OpenAI not to keep the screenshots and replies.
+      // Ask OpenAI not to keep the screenshots and replies. Without storage
+      // the reasoning item must travel encrypted, or replaying it on the next
+      // turn is rejected by the Responses API.
       store: false,
+      include: ["reasoning.encrypted_content"],
       reasoning: { effort: "low" },
       parallel_tool_calls: false,
       instructions: messages.find(({ role }) => role === "system")?.content,

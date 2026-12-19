@@ -73,6 +73,9 @@ test("OpenAI gets the Responses format, with storage off and reasoning replayed"
   assert(log.statuses.includes("Fin"));
   const [first, second] = bodies;
   assert.equal(first.store, false);
+  // With storage off, encrypted reasoning must be requested or the replayed
+  // reasoning item carries no payload and the next turn is rejected.
+  assert.deepEqual(first.include, ["reasoning.encrypted_content"]);
   assert.equal(first.parallel_tool_calls, false);
   assert.match(first.instructions, /Be brief\./);
   assert.equal(first.tools[0].name, "desktop");
