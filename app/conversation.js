@@ -41,4 +41,18 @@ function conversation(text, history, preferences) {
     { role: "user", content: text },
   ];
 }
-module.exports = { conversation };
+// Retain a bounded text reference for corrections. Never replay a cancelled
+// tool call or retain a screenshot, transcript preview or raw audio here.
+function interrupted(history, text) {
+  if (!text) return history;
+  return [
+    ...history,
+    { role: "user", content: text.slice(0, 2000) },
+    {
+      role: "assistant",
+      content:
+        "Interrupted. Some actions may already have happened. This request is cancelled. Do not resume it without an explicit request. Check the current screen before acting.",
+    },
+  ].slice(-8);
+}
+module.exports = { conversation, interrupted };

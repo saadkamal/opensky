@@ -112,6 +112,8 @@ function hit(items, x, y) {
 function pointTarget(text, language = "auto", limit = 96) {
   if (typeof text !== "string") return;
   const command = text.trim();
+  const circle = /^circle (?:the )?(.{1,160}?)\s*[.?]?$/i.exec(command)?.[1];
+  if (circle && circle.length <= limit) return { label: circle, circle: true };
   const label =
     /^(?:point (?:to|at)|highlight) (?:the )?(.{1,160}?)\s*[.?]?$/i.exec(
       command,

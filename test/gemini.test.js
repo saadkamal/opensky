@@ -998,3 +998,19 @@ test("only unique, confident, whole lines can refine a label", () => {
   assert.deepEqual(link(copy), { x: 150, y: 200 });
   assert.equal(link([...copy, ...copyLink]), null);
 });
+
+test("switching to typing closes live video and ignores old socket events", async (t) => {
+  const { bot, actions, errors } = setup(t);
+  const ws = await start(bot);
+  bot.audio(Buffer.alloc(bot.rate / 25));
+  await flush();
+  assert.equal(bot.streaming, true);
+  bot.pauseVoice();
+  assert.equal(bot.screen, null);
+  assert.equal(ws.readyState, 3);
+  assert.equal(bot.streaming, false);
+  ws.message({ toolCall: { functionCalls: [call] } });
+  await flush();
+  assert.deepEqual(actions, []);
+  assert.deepEqual(errors, []);
+});

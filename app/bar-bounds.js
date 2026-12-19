@@ -56,4 +56,28 @@ class BarBounds {
 // land where they should.
 const onlyRoom = (metrics) =>
   !!metrics?.length && metrics.every((metric) => metric === "workArea");
-module.exports = { compact, BarBounds, onlyRoom };
+// On fractional Windows displays Electron rounds the native edges outwards.
+// Measure once and compensate only for the extra logical pixels. Never feed
+// the adjusted request back into the layout or shrink below the content.
+function setBarBounds(win, target, scale, platform = process.platform) {
+  win.setBounds(target);
+  if (
+    platform !== "win32" ||
+    !Number.isFinite(scale) ||
+    Number.isInteger(scale)
+  )
+    return;
+  const measured = win.getBounds();
+  const adjusted = { ...target };
+  for (const key of ["width", "height"]) {
+    const extra = measured[key] - target[key];
+    if (extra > 0 && extra <= 2) adjusted[key] -= extra;
+  }
+  if (adjusted.width === target.width && adjusted.height === target.height)
+    return;
+  win.setBounds(adjusted);
+  const actual = win.getBounds();
+  if (actual.width < target.width || actual.height < target.height)
+    win.setBounds(target);
+}
+module.exports = { compact, BarBounds, onlyRoom, setBarBounds };

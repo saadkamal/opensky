@@ -341,3 +341,43 @@ test("Realtime connection failures use fixed messages without upstream text", ()
     }
   }
 });
+
+test("switching to typing drops buffered audio and late speech events", async () => {
+  const { client, ws } = setup();
+  client.audio(Uint8Array.of(1, 2));
+  client.pauseVoice();
+  ws.open();
+  await client.receive({ type: "input_audio_buffer.speech_started" });
+  await client.receive({ type: "input_audio_buffer.committed" });
+  assert.deepEqual(
+    ws.sent.map((x) => x.type),
+    ["session.update"],
+  );
+  await client.ask("use the second option");
+  assert.equal(ws.sent.at(-1).type, "response.create");
+  client.close();
+});
+test("identical frames skip uploads but keep fresh observations and re-anchor", async () => {
+  let frame = "A",
+    count = 0;
+  const { client, ws } = setup({
+    frame: async () => frame,
+    observe: async () => "hint " + ++count,
+  });
+  ws.open();
+  await client.ask("look");
+  for (const round of [1, 2, 3, 4]) {
+    client.rounds = round;
+    if (round === 4) frame = "B";
+    await client.respond(client.generation);
+  }
+  const messages = ws.sent.filter((e) => e.item).map((e) => e.item.content);
+  assert.deepEqual(
+    messages.map((m) => m.find((p) => p.type === "input_image")?.image_url),
+    ["A", undefined, undefined, "A", "B"],
+  );
+  assert.equal(messages[1].at(-1).text, "hint 2");
+  client.pauseVoice();
+  assert.equal(client.lastFrame, null);
+  client.close();
+});

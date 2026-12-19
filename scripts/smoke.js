@@ -167,7 +167,9 @@ app
         "Timeout waiting for " +
           code +
           " " +
-          (await run("JSON.stringify([mode, said, document.body.innerText])")),
+          (await run(
+            "JSON.stringify([mode, said, document.body.innerText, innerWidth,innerHeight, size, over, input.value.length, devicePixelRatio])",
+          )),
       );
     };
     // The environment names a server, so nothing is missing at first. Setup
@@ -714,6 +716,32 @@ app
         }
         check();
       })`),
+    );
+    overlay.webContents.send("clear");
+    for (const shape of [
+      "circle",
+      "arrow",
+      "arrow-up",
+      "arrow-left",
+      "arrow-back",
+    ]) {
+      overlay.webContents.send("mark", {
+        action: shape === "circle" ? "box" : "line",
+        shape,
+        x: 400,
+        y: 400,
+        w: 200,
+        h: 100,
+        text: "<example>",
+      });
+    }
+    await until(
+      () =>
+        overlay.webContents.executeJavaScript(`
+      [...document.querySelectorAll(".mark path")].filter(path =>
+        path.getTotalLength()>0 && path.closest(".mark").querySelector("span")?.textContent==="<example>"
+      ).length===5`),
+      "circle, directional arrows and safe captions",
     );
     overlay.webContents.send("clear");
     const times = [];

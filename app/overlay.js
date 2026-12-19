@@ -23,6 +23,69 @@ function drawBox(el, x, y, w, h) {
   const bottom = Math.min(innerHeight - edge, y + h + 10);
   place(el, left, top, Math.max(0, right - left), Math.max(0, bottom - top));
 }
+function drawPath(el, x, y, w, h, shape) {
+  place(el, x, y, w, h);
+  const node = (name) =>
+    document.createElementNS("http://www.w3.org/2000/svg", name);
+  const svg = node("svg");
+  svg.setAttribute("width", "100%");
+  svg.setAttribute("height", "100%");
+  const path = node("path");
+  if (shape === "circle") {
+    // The ellipse circumscribes the target rectangle, including its corners.
+    const rx = Math.min(
+      w / Math.SQRT2 + 5,
+      w / 2 + x - 4,
+      innerWidth - x - w / 2 - 4,
+    );
+    const ry = Math.min(
+      h / Math.SQRT2 + 5,
+      h / 2 + y - 4,
+      innerHeight - y - h / 2 - 4,
+    );
+    if (Math.hypot(w / (2 * rx), h / (2 * ry)) >= 1 || rx <= 0 || ry <= 0) {
+      el.className = "mark box";
+      return drawBox(el, x, y, w, h);
+    }
+    place(el, x + w / 2 - rx, y + h / 2 - ry, 2 * rx, 2 * ry);
+    const arc = ["a", rx, ry, 0, 1, 0];
+    path.setAttribute(
+      "d",
+      ["M", 0, ry, ...arc, 2 * rx, 0, ...arc, -2 * rx, 0, "Z"].join(" "),
+    );
+  } else {
+    const left = shape === "arrow-back" || shape === "arrow-left";
+    const up = shape === "arrow-back" || shape === "arrow-up";
+    const dx = left ? -w : w,
+      dy = up ? -h : h;
+    const angle = Math.atan2(dy, dx);
+    const size = Math.min(16, Math.hypot(w, h) / 3);
+    const tip = [left ? 0 : w, up ? 0 : h];
+    const wing = (a) => [
+      tip[0] - size * Math.cos(a),
+      tip[1] - size * Math.sin(a),
+    ];
+    path.setAttribute(
+      "d",
+      [
+        "M",
+        left ? w : 0,
+        up ? h : 0,
+        "L",
+        ...tip,
+        "M",
+        ...wing(angle - 0.52),
+        "L",
+        ...tip,
+        "L",
+        ...wing(angle + 0.52),
+      ].join(" "),
+    );
+  }
+  path.setAttribute("pathLength", "1");
+  svg.append(path);
+  el.append(svg);
+}
 function drawLine(el, x, y, w, h) {
   place(el, x, y, w, h);
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -78,7 +141,10 @@ sky.on("mark", (s) => {
   }
   const w = ((s.w || 0) * innerWidth) / 1000;
   const h = ((s.h || 0) * innerHeight) / 1000;
-  if (s.action === "line") drawLine(el, x, y, w, h);
+  if (s.shape) {
+    el.className = "mark line";
+    drawPath(el, x, y, w, h, s.shape);
+  } else if (s.action === "line") drawLine(el, x, y, w, h);
   else drawBox(el, x, y, w, h);
   if (s.text) placeCaption(el, s.text);
 });

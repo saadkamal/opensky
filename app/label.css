@@ -81,6 +81,31 @@
     drop-shadow(0 0 1px var(--color-primary));
   overflow: visible;
 }
+.line path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .line path {
+    animation: trace-mark var(--motion-move) var(--ease-out);
+  }
+  .label svg {
+    animation: guide-tip var(--motion-arrive) var(--ease-out);
+  }
+}
+@keyframes trace-mark {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes guide-tip {
+  from {
+    translate: 0 -12px;
+    opacity: 0;
+  }
+}
+.line path,
 .line line {
   stroke: var(--color-accent);
   stroke-linecap: round;

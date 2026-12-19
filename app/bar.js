@@ -2,6 +2,33 @@ const $ = (id) => document.getElementById(id);
 const input = $("prompt");
 const panel = $("bar");
 const wave = new Wave($("wave"));
+const spoken = replied(
+  window.speechSynthesis,
+  window.SpeechSynthesisUtterance,
+  Date.now,
+  {
+    synthesize: (text) => sky.invoke("offlineSpeak", text),
+    play(bytes, finish) {
+      const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+      const audio = new Audio(url);
+      let cleaned = false;
+      function dispose() {
+        if (cleaned) return;
+        cleaned = true;
+        audio.pause();
+        audio.removeAttribute("src");
+        URL.revokeObjectURL(url);
+      }
+      const settle = () => {
+        dispose();
+        finish();
+      };
+      audio.onended = audio.onerror = settle;
+      audio.play().catch(settle);
+      return dispose;
+    },
+  },
+);
 $("go").append(draw("mic"));
 $("stop").append(draw("stop"));
 
@@ -263,6 +290,12 @@ function finish({ kind, text, notice: problem }) {
     }, 5000);
     return refresh();
   }
+  if (
+    prefs?.spokenReplies &&
+    prefs.hears === "here" &&
+    (kind === "reply" || kind === "done")
+  )
+    spoken.speak(text, input.lang);
   if (kind === "reply") {
     show(voice ? "listening" : "idle");
     showReply(text);
@@ -308,6 +341,7 @@ function releaseDisplay() {
   opening = null;
 }
 function reset() {
+  spoken.stop();
   release();
   clearTimeout(audioTimer);
   context?.close();
@@ -366,7 +400,7 @@ async function startVoice(automatic) {
       refresh();
     }
     wave.set(loudness(data));
-    sky.send("audio", data);
+    if (!spoken.blocksMic()) sky.send("audio", data);
   };
   context
     .createMediaStreamSource(stream)
@@ -377,6 +411,7 @@ async function startVoice(automatic) {
 }
 $("command").onsubmit = async (e) => {
   e.preventDefault();
+  spoken.stop();
   if (input.value.trim()) {
     clearTimeout(startErrorTimer);
     closeSheet();
@@ -428,25 +463,38 @@ async function listenOnOpen() {
 // Typing instead of speaking goes into the bar and stops listening.
 function typeInstead(e) {
   const paused = mode === "paused";
-  if (!waiting && !paused && !(mode === "listening" && !said)) return;
+  if (!$("settings").hidden) return;
+  if (!$("sheet").hidden && $("sheet").dataset.kind !== "reply") return;
+  if (
+    !paused &&
+    mode !== "listening" &&
+    mode !== "working" &&
+    !(waiting && mode === "idle")
+  )
+    return;
   if (e.metaKey || e.ctrlKey || e.altKey || [...e.key].length !== 1) return;
   if (e.key === " " && e.target.closest?.("button")) return;
   e.preventDefault();
+  if (!$("sheet").hidden) closeSheet();
   if (paused) show("idle");
   // After a pause the microphone can still be on.
   if (!paused || voice) {
     reset();
-    sky.send("stop");
+    sky.send("stop", "typing");
   }
   input.value += e.key;
   refresh();
   input.focus();
 }
-$("stop").onclick = () => sky.send("stop");
+$("stop").onclick = () => {
+  spoken.stop();
+  sky.send("stop");
+};
 $("carry").onclick = () => sky.send("next", "carry");
 document.onkeydown = (e) => {
   if (e.isComposing) return;
   if (e.key !== "Escape") return typeInstead(e);
+  spoken.stop();
   if (!$("settings").hidden) settingsBack();
   else if (!$("sheet").hidden) {
     const { kind } = $("sheet").dataset;
@@ -554,6 +602,7 @@ function record(seconds) {
 sky.on("ui", async (name, data) => {
   switch (name) {
     case "prefs":
+      if (!data.spokenReplies || data.hears !== "here") spoken.stop();
       applyPrefs(data);
       break;
     case "open":

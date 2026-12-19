@@ -344,6 +344,12 @@ const pages = {
         prefs.voice,
         attempt((on) => set("voice", on)),
       ),
+      toggles(
+        tr("Speak replies aloud"),
+        tr("Uses a local system voice outside Live Conversation."),
+        prefs.spokenReplies,
+        attempt((on) => set("spokenReplies", on)),
+      ),
       section("language", tr("Language"), languageName(prefs.language)),
       prefs.voice &&
         toggles(

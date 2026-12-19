@@ -405,3 +405,31 @@ test("a remote audio provider gets no speculative request", async () => {
   assert.equal(signals.length, 0);
   assert.deepEqual(actions, []);
 });
+
+test("stable private speech starts one local classification and cancels changed words", async () => {
+  const { Speech } = require("../app/speech");
+  const classified = [];
+  const speech = new Speech(() => {}, assert.fail, assert.fail, 16000);
+  let words = "Which row is blue?";
+  speech.useLocalTranscription(
+    async () => words,
+    () => {},
+  );
+  speech.previewIntent = (text, signal) => classified.push({ text, signal });
+  async function speak(n) {
+    for (let i = 0; i < n; i++) speech.push(Buffer.alloc(640, 20));
+    await tick();
+  }
+  await speak(20);
+  assert.equal(classified.length, 0);
+  await speak(16);
+  assert.equal(classified.length, 1);
+  assert.equal(classified[0].text, words);
+  assert.equal(classified[0].signal.aborted, false);
+  words = "Which row is blue? Actually, red.";
+  await speak(16);
+  assert.equal(classified[0].signal.aborted, true);
+  await speak(16);
+  assert.equal(classified.length, 1);
+  speech.reset();
+});

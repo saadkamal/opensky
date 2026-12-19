@@ -1,4 +1,4 @@
-const { conversation } = require("./conversation");
+const { conversation, interrupted } = require("./conversation");
 const { Speech, noTranscript } = require("./speech");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
@@ -121,6 +121,7 @@ class ChatCompletions {
         if (turn.signal.aborted) return;
         audio = null;
       }
+      this.inProgress = text;
       const dialogue =
         !audio && conversation(text, this.history, this.preferences);
       const messages = dialogue || [
@@ -191,6 +192,7 @@ class ChatCompletions {
         if (!message.tool_calls?.length) {
           if (typeof message.content !== "string" || !message.content.trim())
             throw Error("No answer from this model.");
+          this.inProgress = null;
           this.history = [
             ...this.history,
             { role: "user", content: text || "Previous spoken request" },
@@ -265,11 +267,14 @@ class ChatCompletions {
     );
   }
   interrupt() {
+    this.history = interrupted(this.history, this.inProgress);
+    this.inProgress = null;
     this.turn?.abort();
     this.speech.reset();
     this.cancel();
   }
   close() {
+    this.inProgress = null;
     this.closed = true;
     this.turn?.abort();
     this.speech.reset();

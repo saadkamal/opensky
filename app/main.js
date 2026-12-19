@@ -85,7 +85,7 @@ const { Presence } = require("./presence");
 const { normalizeBaseUrl } = require("./gateway-url");
 const { Updates } = require("./updates");
 const { permissions, requestMicrophone, OldAccess } = require("./permissions");
-const { compact, BarBounds, onlyRoom } = require("./bar-bounds");
+const { compact, BarBounds, onlyRoom, setBarBounds } = require("./bar-bounds");
 const {
   Visibility,
   everywhere,
@@ -611,6 +611,7 @@ function settings() {
     startAtLoginError: loginStatus.error,
     startedAtLogin,
     voice: config.voice !== false,
+    spokenReplies: config.spokenReplies === true,
     autoListen: listensOnOpen(config, {
       voiceHere: !!whisper,
       direct: hearsDirectly(),
@@ -652,6 +653,16 @@ function handle(name, fn) {
     return fn(...args);
   });
 }
+const offlineSpeak = require("./local-spoken-voice").localVoice(
+  app.isPackaged
+    ? path.join(process.resourcesPath, "spoken-voice")
+    : path.join(__dirname, "../vendor/spoken-voice"),
+);
+handle("offlineSpeak", (text) =>
+  process.platform === "win32" && config.spokenReplies === true
+    ? offlineSpeak(text)
+    : null,
+);
 handle("set", change);
 handle("account", (login) => account(login === true));
 handle("checkUpdates", checkForUpdates);
@@ -910,7 +921,7 @@ function position(size) {
   const bounds = bar.getBounds();
   const next = layout.fit(screen, bounds, size);
   if (Object.keys(next).some((key) => next[key] !== bounds[key]))
-    bar.setBounds(next);
+    setBarBounds(bar, next, screen.getDisplayMatching(next).scaleFactor);
   // macOS draws the shadow from the shape of the window's contents.
   if (mac) bar.invalidateShadow();
 }
@@ -1120,15 +1131,38 @@ function cancel() {
   ui("cancel");
   if (!numbers.active) clearOverlay();
 }
-function stop(message = "") {
+function expireSession() {
+  clearTimeout(idleTimer);
+  const idle = live;
+  idleTimer = setTimeout(() => {
+    if (live !== idle || voice || busy) return;
+    idle?.close();
+    live = null;
+  }, 90000);
+}
+function stop(message = "", typing = false) {
   numbers.clear();
   shortcuts.reset();
   clearTimeout(idleTimer);
   clearTimeout(escapeTimer);
-  cancel();
+  // Only retain clients that can silence their microphone and frame producers.
+  // Stop, hide, permission changes and review cancellation always disconnect.
+  const keep =
+    typing &&
+    !reviewing() &&
+    live &&
+    !live.closed &&
+    (live.speech || live.pauseVoice);
+  if (keep) {
+    if (live.pauseVoice) live.pauseVoice();
+    else live.interrupt();
+    expireSession();
+  } else {
+    cancel();
+    live?.close();
+    live = null;
+  }
   sharing.end();
-  live?.close();
-  live = null;
   // Ends GNOME's screen sharing. Only a new command or voice session opens it.
   driver.close?.();
   // Release the OCR pool with the session; a new one is built on demand.
@@ -1164,11 +1198,7 @@ function finish(message, kind = "done") {
   if (!voice) {
     if (!numbers.active) globalShortcut.unregister("Escape");
     ui("release");
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
-      live?.close();
-      live = null;
-    }, 90000);
+    expireSession();
   }
 }
 // Only monitor physical input while a model is deciding what to do.
@@ -1895,10 +1925,11 @@ ipcMain.on("resize", (event, width, height) => {
   position({ width, height });
 });
 ipcMain.on("stop", (event, reason) => {
+  if (event.sender !== bar?.webContents) return;
   if (setup?.trial) return setup.failedTrial();
-  if (event.sender === bar?.webContents && reason === "microphone")
+  if (reason === "microphone")
     return stop("Voice stopped. Check your microphone and try again.");
-  stop();
+  stop("", reason === "typing");
 });
 ipcMain.on("quit", (event) => {
   if (event.sender === bar?.webContents) app.quit();
@@ -2378,7 +2409,11 @@ else
       });
     bar.on("focus", barFocused);
     bar.webContents.on("before-input-event", (_, input) => barTyped(input));
-    bar.setBounds(layout.place(primary().workArea, null));
+    setBarBounds(
+      bar,
+      layout.place(primary().workArea, null),
+      primary().scaleFactor,
+    );
     if (process.platform === "win32")
       stopActiveWatch = watchActiveWindow(bar, () => {
         previous = driver.active();
