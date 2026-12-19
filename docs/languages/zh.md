@@ -26,7 +26,7 @@
 
 0.9.3 安装版支持简体中文、繁体中文、英文和韩文界面。Opensky 会根据系统的语言偏好显示界面。
 
-在系统托盘或 **Settings → More → Updates** 检查更新。Opensky 每天从 GitHub 获取一次新版本，并在你退出时安装。`tar.gz` 版请自行更新。
+在系统托盘或 **设置 → 更多 → 更新**（Settings → More → Updates）检查更新。首次检查前，Opensky 会提示你可以关闭自动更新。支持自动更新的版本默认每天检查一次 GitHub，发现新版本后会在后台下载，并在你退出 Opensky 时安装。`tar.gz` 版请自行更新。
 
 | OS | 下载 | 安装 |
 | --- | --- | --- |
@@ -36,7 +36,7 @@
 
 Mac 和 Windows 下载文件均已签名，Apple 已对 Mac 应用和磁盘映像完成公证。X11 使用 `xdotool`。使用 Omarchy / Hyprland 时，请只启用一台显示器。
 
-在 [GNOME / Wayland](../linux.md#gnome-on-wayland) 上，Opensky 通过桌面门户请求屏幕共享和桌面控制权限。在授权窗口中选择要共享的显示器，启用 **Allow Remote Interaction**，再点 **Share**。点击 Opensky 的 **Stop** 可结束共享。
+在 [GNOME / Wayland](../linux.md#gnome-on-wayland) 上，Opensky 通过桌面门户请求屏幕共享和桌面控制权限。在授权窗口中选择要共享的显示器，启用 **Allow Remote Interaction**，再点 **Share**。点击 Opensky 的 **停止**（Stop）可结束共享。
 
 在 niri 或 Sway 上试用[实验性本地模式](../linux.md#niri-and-sway)时，请只启用一台显示器。指令栏只支持四类本地指令，例如 `label Hello`、`open calculator`、`scroll down` 和 `screenshot`。此模式不支持点击、键盘操作、语音或模型请求。执行 `screenshot` 前请先隐藏隐私内容。全屏截图会直接复制到剪贴板，不会弹出授权窗口。
 
@@ -60,20 +60,20 @@ Mac 和 Windows 下载文件均已签名，Apple 已对 Mac 应用和磁盘映�
 
 <kbd>Ctrl</kbd> + <kbd>Space</kbd> · **Ask Opensky**
 
-Mac 和 Windows 已内置语音。在这两个系统上，语音默认在你的电脑上转成文字。使用实时对话时，声音会发送给该 AI。**Turn speech into text on this computer** 关闭时，ChatGPT 也会直接听到你的声音，Linux 一开始就是关闭的。说话前，请先查看 **Settings → Voice**。如果麦克风已关闭，请打开 **Settings → Access**。
+Mac 和 Windows 已内置语音。在这两个系统上，语音默认在你的电脑上转成文字。使用实时对话时，声音会发送给该 AI。关闭本地转写（**在这台 Mac 上把语音转成文字** 或 **在这台电脑上把语音转成文字**）时，ChatGPT 也会直接听到你的声音，Linux 一开始就是关闭的。说话前，请先查看 **设置 → 语音**（Settings → Voice）。如果麦克风已关闭，请打开 **设置 → 权限**（Settings → Access）。
 
-开启 **Settings → Open at login** 后，Opensky 会在登录系统时静默启动到托盘。即使开启了 **Start listening when Opensky opens**，开机启动也不会打开麦克风或屏幕共享。要使用语音，请打开指令栏，在指令栏为空时点击麦克风按钮，Opensky 才会开始聆听。输入文字不会开启麦克风。
+开启 **设置 → 登录时打开**（Settings → Open at login）后，Opensky 会在登录系统时静默启动到托盘。即使开启了 **打开 Opensky 时开始聆听**（Start listening when Opensky opens），开机启动也不会打开麦克风或屏幕共享。如果打开指令栏后没有自动开始聆听，请在指令栏为空时点击麦克风按钮。输入文字不会开启麦克风。
 
 > [!IMPORTANT]
-> 从指令栏或托盘选 **Stop** 可结束会话。支持全局快捷键时，按 <kbd>Esc</kbd> 停止任务，一秒内再按一次可隐藏指令栏。在 Hyprland 中绑定 `opensky --stop`，例如 <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>Esc</kbd>。**即使你没有说话，Gemini Live 和 MiniCPM Live 也会持续共享麦克风和主屏幕。** MiniCPM 在本机处理数据。启用 **Start listening when Opensky opens** 后，打开应用即开始共享。关闭含有隐私内容的窗口，观察每步操作。停止无法撤销已发生的点击或按键。
+> 从指令栏或托盘选 **停止** 可结束会话。支持全局快捷键时，按 <kbd>Esc</kbd> 停止任务，一秒内再按一次可隐藏指令栏。在 Hyprland 中绑定 `opensky --stop`，例如 <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>Esc</kbd>。**即使你没有说话，Gemini Live 和 MiniCPM Live 也会持续共享麦克风和主屏幕。** MiniCPM 在本机处理数据。启用 **打开 Opensky 时开始聆听** 后，打开应用即开始共享。关闭含有隐私内容的窗口，观察每步操作。停止无法撤销已发生的点击或按键。
 
 [Opensky · Security](../../SECURITY.md)
 
 ### 使用简体中文
 
-在 **Settings → Voice → Language** 中保留 **Automatic** 自动切换，或选择简体中文用于短语音指令与回复。输入 `向下滚动` · `向上滚动` · `打开计算器` · `打开浏览器` 可以不调用模型直接执行。复杂请求和语音理解取决于所选模型。
+在 **设置 → 语音 → 语言**（Settings → Voice → Language）中，选择 **自动**（Automatic）或指定简体中文。这里设置的是语音指令和回复的语言，界面语言跟随系统偏好。输入 `向下滚动` · `向上滚动` · `打开计算器` · `打开浏览器` 可以不调用模型直接执行。复杂请求和语音理解取决于所选模型。
 
-[**Language**](../screenshots/settings-voice.png) · [Whisper](../local.md#add-voice-with-whisper) · [`phrases.json`](../../app/phrases.json)
+[**语言**](../screenshots/settings-voice.png) · [Whisper](../local.md#add-voice-with-whisper) · [`phrases.json`](../../app/phrases.json)
 
 ## 界面截图
 
@@ -107,14 +107,14 @@ Mac 和 Windows 已内置语音。在这两个系统上，语音默认在你的�
 
 ## 选择连接和模型
 
-| **Settings → Your AI** | 选择连接和模型 |
+| **设置 → 你的 AI**（Settings → Your AI） | 选择连接和模型 |
 | --- | --- |
-| **Use ChatGPT** | 使用你的 ChatGPT 套餐。 |
-| **Keep it on this Mac** / **this PC** | 只需下载一次 1.9 GB，之后免费使用，数据留在本机。 |
-| **Use an API key** | OpenAI · Google · OpenRouter · Vercel · DeepSeek · TrustedRouter |
-| **Connect your own server** | [Ollama](../local.md#ollama) · [MonstarX Studio](../local.md#monstarx-studio) · LM Studio · vLLM · Azure OpenAI |
+| **使用 ChatGPT**（Use ChatGPT） | 使用你的 ChatGPT 套餐。 |
+| **保留在这台 Mac 上** / **保留在这台电脑上**（Keep it on this Mac / this PC） | 只需下载一次 1.9 GB，之后免费使用，数据留在本机。 |
+| **使用 API 密钥**（Use an API key） | OpenAI · Google · OpenRouter · Vercel · DeepSeek · TrustedRouter |
+| **连接你自己的服务器**（Connect your own server） | [Ollama](../local.md#ollama) · [MonstarX Studio](../local.md#monstarx-studio) · LM Studio · vLLM · Azure OpenAI |
 
-| **Use an API key** | **Model** | **Live conversation** |
+| **使用 API 密钥**（Use an API key） | **模型** | **实时对话** |
 | --- | --- | --- |
 | [OpenAI API](https://platform.openai.com/api-keys) | `gpt-6.1-terra` | `gpt-realtime-2.1` |
 | [Google AI Studio](https://aistudio.google.com/apikey) | `gemini-4-neon` | `gemini-4-live` |
@@ -136,7 +136,7 @@ Mac 和 Windows 已内置语音。在这两个系统上，语音默认在你的�
 ## 在本机运行
 
 - **Keep it on this Mac** / **this PC** — 只需下载一次 1.9 GB，之后免费使用，数据留在本机。
-- **Connect your own server** — 在 Linux 上，或想使用自己的模型时，请启动服务器并输入它的地址。Linux 上的语音需要 Whisper。
+- **连接你自己的服务器**（Connect your own server） — 在 Linux 上，或想使用自己的模型时，请启动服务器并输入它的地址。Linux 上的语音需要 Whisper。
 
 ```sh
 git clone https://github.com/saadkamal/monstarx-studio.git
@@ -197,7 +197,7 @@ DeepSeek 的估算采用非高峰费率。周一至周五（中国法定节假�
 
 ## 内置指令
 
-如果正在共享屏幕或麦克风，请先按 **Stop** 结束共享，再在指令栏中输入指令。`open calculator`、`open files`、`open browser` 打开对应应用，具体取决于桌面环境。`scroll down`、`scroll up 400` 和 `scroll down a little` 滚动指针下的区域。
+如果正在共享屏幕或麦克风，请先按 **停止** 结束共享，再在指令栏中输入指令。`open calculator`、`open files`、`open browser` 打开对应应用，具体取决于桌面环境。`scroll down`、`scroll up 400` 和 `scroll down a little` 滚动指针下的区域。
 
 也可以试 `next tab`、`zoom in`、`open downloads`、`select all`、`bold the selection`。`click` 用 <kbd>Enter</kbd> 提交，在指针处点击。`type Hello` 向当前应用输入文字。`press primary+a` 在 Mac 是 Command+A，在 Windows 和 Linux 是 Ctrl+A。`label Look here` 临时显示标签。
 
@@ -209,7 +209,7 @@ DeepSeek 的估算采用非高峰费率。周一至周五（中国法定节假�
 
 **Windows 上响应慢？** 打开一个能向下滚动的长网页，把鼠标指针放在正文上，在指令栏输入 `scroll down`，按 <kbd>Enter</kbd>。这一步无需语音识别或模型。如果这一步也慢，反馈时请注明。若只有使用模型时慢，请附上连接方式、模型、输入方式（文字或语音）以及等到第一个动作的大致时间。
 
-Mac 和 Windows 已内置语音。在这两个系统上，语音默认在你的电脑上转成文字。使用实时对话时，声音会发送给该 AI。**Turn speech into text on this computer** 关闭时，ChatGPT 也会直接听到你的声音，Linux 一开始就是关闭的。说话前，请先查看 **Settings → Voice**。如果麦克风已关闭，请打开 **Settings → Access**。 [GitHub Issues](https://github.com/saadkamal/opensky/issues)
+Mac 和 Windows 已内置语音。在这两个系统上，语音默认在你的电脑上转成文字。使用实时对话时，声音会发送给该 AI。关闭本地转写（**在这台 Mac 上把语音转成文字** 或 **在这台电脑上把语音转成文字**）时，ChatGPT 也会直接听到你的声音，Linux 一开始就是关闭的。说话前，请先查看 **设置 → 语音**。如果麦克风已关闭，请打开 **设置 → 权限**。 [GitHub Issues](https://github.com/saadkamal/opensky/issues)
 
 [Linux / Omarchy](../linux.md) · [`opensky.lua`](../../packaging/omarchy/opensky.lua) · [GitHub Issues](https://github.com/saadkamal/opensky/issues/new?template=bug.yml)
 
