@@ -1615,6 +1615,9 @@ async function execute(steps, localOnly, resolveStep) {
       continue;
     }
     if (a === "open") {
+      // Earlier steps take time. Check that the person hasn't taken over
+      // before anything opens. Built-in commands keep their own timing.
+      if (!localOnly) await check();
       await openProgram(s.text);
       if (!localOnly) await delay(220);
       await verify();

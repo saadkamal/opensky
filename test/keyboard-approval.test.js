@@ -16,6 +16,7 @@ function desktop(platform) {
     approvals: [],
     moves: [],
     clicks: [],
+    opened: [],
     x: 500,
   };
   const driver = {
@@ -38,8 +39,15 @@ function desktop(platform) {
   const bounds = { x: 0, y: 0, width: 1000, height: 1000 };
   const mocks = {
     electron: {
-      app: { requestSingleInstanceLock: () => false, quit() {}, on() {} },
+      app: {
+        requestSingleInstanceLock: () => false,
+        quit() {},
+        on() {},
+        getPath: (name) => "/sample/" + name,
+      },
       ipcMain,
+      // Record what would open. Nothing on the test machine opens.
+      shell: { openPath: async (file) => (state.opened.push(file), "") },
       globalShortcut: { unregister() {}, isRegistered: () => false },
       systemPreferences: { isTrustedAccessibilityClient: () => true },
       screen: {
@@ -69,7 +77,7 @@ function desktop(platform) {
         return true;
       },
     },
-    "node:timers/promises": { setTimeout: async () => {} },
+    "node:timers/promises": { setTimeout: async (ms) => state.onDelay?.(ms) },
   };
   const filename = require.resolve("../app/main");
   const load = createRequire(filename);
@@ -96,6 +104,8 @@ function desktop(platform) {
 const click = { action: "click", x: 500, y: 500 };
 const type = { action: "type", text: "hello" };
 const press = { action: "press", text: "enter" };
+const wait = { action: "wait" };
+const downloads = { action: "open", text: "downloads", effect: "none" };
 for (const platform of ["win32", "darwin", "linux"]) {
   for (const step of [type, press]) {
     test(
@@ -251,6 +261,27 @@ test("typing by hand, or a click into another window, still stops it", async () 
     };
     await assert.rejects(other.act([type]), /target changed/);
     assert.deepEqual(other.keys, []);
+  }
+});
+// An open that follows another step comes after a pause. Typing during it
+// means the person has taken over, so nothing may open then.
+test("typing during an earlier step stops a model's open", async () => {
+  for (const platform of ["win32", "darwin", "linux"]) {
+    const desk = desktop(platform);
+    desk.onDelay = (ms) => ms === 400 && (desk.driver.typing = () => true);
+    const error = await desk.act([wait, downloads]).then(
+      () => null,
+      (e) => e,
+    );
+    assert.deepEqual(desk.opened, [], platform);
+    assert.match(error?.message ?? "", /You took control/, platform);
+  }
+});
+test("a model's open still runs when nobody takes over", async () => {
+  for (const platform of ["win32", "darwin", "linux"]) {
+    const desk = desktop(platform);
+    await desk.act([wait, downloads]);
+    assert.deepEqual(desk.opened, ["/sample/downloads"], platform);
   }
 });
 // A busy app can fail to name its window for a moment, often after a click.
