@@ -31,6 +31,8 @@ test("allow only named folders and apps, including polite spoken requests", () =
     ["open the calculator app", "calculator"],
     ["Can you open System Settings?", "settings"],
     ["open up my downloads", "downloads"],
+    ["open VS Code", "vscode"],
+    ["open Visual Studio Code", "vscode"],
   ]) {
     const step = local(input);
     assert.deepEqual(step, { action: "open", text: name });
@@ -66,6 +68,23 @@ test("allow only named folders and apps, including polite spoken requests", () =
     assert.equal(local(input), undefined, input);
   assert.throws(
     () => validate([{ action: "open", text: "/tmp" }]),
+    /Unsupported app/,
+  );
+});
+
+test("VS Code is a named app on every desktop", () => {
+  for (const platform of ["darwin", "win32", "linux"]) {
+    for (const [input, name] of [
+      ["open VS Code", "vscode"],
+      ["open Visual Studio Code", "vscode"],
+    ]) {
+      const step = local(input, "en", platform);
+      assert.deepEqual(step, { action: "open", text: name }, platform);
+      validate([step]);
+    }
+  }
+  assert.throws(
+    () => validate([{ action: "open", text: "Terminal" }]),
     /Unsupported app/,
   );
 });
