@@ -85,7 +85,7 @@ const { Presence } = require("./presence");
 const { normalizeBaseUrl } = require("./gateway-url");
 const { Updates } = require("./updates");
 const { permissions, requestMicrophone, OldAccess } = require("./permissions");
-const { compact, BarBounds, onlyRoom } = require("./bar-bounds");
+const { compact, BarBounds, onlyRoom, setBarBounds } = require("./bar-bounds");
 const {
   Visibility,
   everywhere,
@@ -910,7 +910,7 @@ function position(size) {
   const bounds = bar.getBounds();
   const next = layout.fit(screen, bounds, size);
   if (Object.keys(next).some((key) => next[key] !== bounds[key]))
-    bar.setBounds(next);
+    setBarBounds(bar, next, screen.getDisplayMatching(next).scaleFactor);
   // macOS draws the shadow from the shape of the window's contents.
   if (mac) bar.invalidateShadow();
 }
@@ -2398,7 +2398,11 @@ else
       });
     bar.on("focus", barFocused);
     bar.webContents.on("before-input-event", (_, input) => barTyped(input));
-    bar.setBounds(layout.place(primary().workArea, null));
+    setBarBounds(
+      bar,
+      layout.place(primary().workArea, null),
+      primary().scaleFactor,
+    );
     if (process.platform === "win32")
       stopActiveWatch = watchActiveWindow(bar, () => {
         previous = driver.active();

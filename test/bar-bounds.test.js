@@ -125,3 +125,45 @@ test("a Dock or taskbar that makes room isn't a changed display", () => {
   ])
     assert.equal(onlyRoom(metrics), false);
 });
+
+test("Windows fractional scaling fits the requested bar without clipping", () => {
+  const { setBarBounds } = require("../app/bar-bounds");
+  const target = { x: 648, y: 7, ...compact };
+  for (const [scale, round, expected] of [
+    [1.25, 1, 42],
+    [1.75, 2, 42],
+    [1.5, 0, 42],
+    [1, 0, 42],
+  ]) {
+    const win = {
+      setBounds(b) {
+        this.actual = { ...b, height: b.height + round };
+      },
+      getBounds() {
+        return this.actual;
+      },
+    };
+    setBarBounds(win, target, scale, "win32");
+    assert.deepEqual(win.actual, { ...target, height: expected });
+    assert.equal(target.height, 42);
+  }
+});
+test("Windows restores the requested size if rounding would clip the bar", () => {
+  const { setBarBounds } = require("../app/bar-bounds");
+  const calls = [];
+  const win = {
+    setBounds(b) {
+      calls.push(b.height);
+    },
+    getBounds() {
+      return { ...compact, height: calls.at(-1) === 42 ? 43 : 41 };
+    },
+  };
+  setBarBounds(win, compact, 1.25, "win32");
+  assert.deepEqual(calls, [42, 41, 42]);
+  for (const platform of ["linux", "darwin"]) {
+    calls.length = 0;
+    setBarBounds(win, compact, 1.25, platform);
+    assert.deepEqual(calls, [42]);
+  }
+});
