@@ -129,3 +129,46 @@ test("the hidden window behind the Windows taskbar button lets Opensky quit", ()
   assert.equal(close(), false);
   assert.deepEqual(chosen, ["quit"]);
 });
+
+test("the tray recreates its menu after the previous one was destroyed", () => {
+  const sent = [];
+  const destroyed = {
+    isDestroyed: () => true,
+    isVisible: () => {
+      throw new TypeError("Object has been destroyed");
+    },
+  };
+  const replacement = {
+    isDestroyed: () => false,
+    isVisible: () => false,
+    webContents: {
+      isLoading: () => false,
+      send: (channel, payload) => sent.push({ channel, payload }),
+    },
+  };
+  let created = 0;
+  const presence = {
+    menu: destroyed,
+    state: () => ({
+      tr,
+      keys: ["Ctrl", "Space"],
+      updates: true,
+      settings: true,
+      listening: false,
+      text: "Ready",
+      kind: "ready",
+    }),
+    createMenu() {
+      created++;
+      this.menu = replacement;
+    },
+  };
+  assert.doesNotThrow(() => Presence.prototype.popup.call(presence));
+  assert.equal(created, 1);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].channel, "menu:items");
+  assert.deepEqual(
+    sent[0].payload.items.filter((item) => !item.line).map((item) => item.id),
+    ["show", "listen", "settings", "updates", "quit"],
+  );
+});

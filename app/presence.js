@@ -180,7 +180,8 @@ class Presence {
     ]);
   }
   popup() {
-    if (this.menu?.isVisible()) return this.menu.hide();
+    if (this.menu && !this.menu.isDestroyed() && this.menu.isVisible())
+      return this.menu.hide();
     // A click on the icon also takes the focus away and hides the menu.
     if (Date.now() - (this.hidden || 0) < 250) return;
     if (!this.menu || this.menu.isDestroyed()) this.createMenu();
