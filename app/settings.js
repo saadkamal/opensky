@@ -316,7 +316,27 @@ const pages = {
   },
   switch() {
     const setup = (step) => () => sky.invoke("openSetup", step).catch(fail);
+    const envProviders = [
+      "api",
+      "google",
+      "openrouter",
+      "vercel",
+      "deepseek",
+      "trustedrouter",
+    ]
+      .filter((id) => id !== prefs.provider && prefs.credentials?.[id]?.env)
+      .map((id) =>
+        opens(
+          tr(serviceName(id)),
+          prefs.credentials[id].env,
+          attempt(async () => {
+            await connect(id, prefs.models?.[id]);
+            go("ai");
+          }),
+        ),
+      );
     return [
+      ...envProviders,
       opens("ChatGPT", tr("Uses the plan you already have"), setup("chatgpt")),
       opens(
         tr("On {computer}", { computer: here() }),
