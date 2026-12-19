@@ -142,6 +142,37 @@ test("a server’s models are offered only after seeing a test picture", async (
   );
 });
 
+test("duplicate server models share one row and one picture check", async () => {
+  const asked = [];
+  const ids = [
+    "vision-a",
+    "vision-a",
+    "vision-a",
+    "vision-a",
+    "vision-b",
+    "Vision-b",
+    "vision-c",
+    "vision-d",
+    "vision-d",
+  ];
+  const { models } = await inspectServer(
+    "https://gateway.example.com/v1",
+    "",
+    async (url, init) => {
+      if (url.endsWith("/models"))
+        return Response.json({ data: ids.map((id) => ({ id })) });
+      const { model } = JSON.parse(init.body);
+      asked.push(model);
+      const content = model === "vision-b" ? "Red, blue." : "No idea";
+      return Response.json({ choices: [{ message: { content } }] });
+    },
+  );
+  assert.deepEqual(asked, ["vision-a", "vision-b", "Vision-b", "vision-c"]);
+  assert.equal(models.length, 5);
+  assert.deepEqual(models[0], { id: "vision-b", sees: true });
+  assert.deepEqual(models[1], { id: "vision-d", sees: null });
+});
+
 test("a typed model name is tested by itself, whatever the server lists", async () => {
   const asked = [];
   const server = (answer) => async (url, init) => {
