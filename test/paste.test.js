@@ -235,3 +235,52 @@ test("say so if the clipboard can't be put back", async () => {
   };
   await assert.rejects(run([clipboard]), /put your clipboard back/);
 });
+
+test("time out stalled ownership reads using limit and await async clear()", async () => {
+  // 1. Hanging item.getType(MARK) must time out under limit rather than hanging forever.
+  const stalledMark = place({ "text/plain": "old" });
+  let sent = false;
+  const startMark = Date.now();
+  await assert.rejects(
+    paste("hi", {
+      places: [stalledMark],
+      ClipboardItem,
+      limit: 30,
+      beforeSend: async () => {
+        stalledMark.read = async () => [
+          { types: [MARK], getType: () => new Promise(() => {}) },
+        ];
+      },
+      send: async () => {
+        sent = true;
+      },
+    }),
+    /Clipboard changed\. Nothing was pasted\./,
+  );
+  assert.equal(sent, false);
+  assert(Date.now() - startMark < 400);
+
+  // 2. Hanging place.read() during owns() must honor limit rather than hardcoded 1000ms.
+  const stalledRead = place({ "text/plain": "old" });
+  const startRead = Date.now();
+  await assert.rejects(
+    paste("hi", {
+      places: [stalledRead],
+      ClipboardItem,
+      limit: 30,
+      beforeSend: async () => {
+        stalledRead.read = () => new Promise(() => {});
+      },
+      send: async () => {},
+    }),
+    /Clipboard changed\. Nothing was pasted\./,
+  );
+  assert(Date.now() - startRead < 400);
+
+  // 3. Rejecting async place.clear() when restoring an initially empty clipboard must surface an error.
+  const empty = place();
+  empty.clear = async () => {
+    throw Error("clear failed");
+  };
+  await assert.rejects(run([empty]), /put your clipboard back/);
+});
