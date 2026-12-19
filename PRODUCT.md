@@ -175,7 +175,7 @@ The order matters. Voice comes before the AI, because hearing it work is the mom
 | **SETUP-1** | Setup can always be finished. Every “no”, “not now” and failure has a way on. |
 | **SETUP-2** | Nothing is downloaded, installed or sent until someone presses the button for it. |
 | **SETUP-3** | Closing the window keeps what’s done. Opening Opensky again returns to the same step. |
-| **SETUP-4** | While you try your voice, nothing reaches an AI, and nothing you say is acted on outside the setup window. |
+| **SETUP-4** | While you try your voice, nothing reaches an AI, and nothing you say is acted on outside the setup window. Leaving the voice step or closing setup stops the trial, even if Whisper is still loading. |
 | **SETUP-5** | Practice uses the real bar and the real questions, so what people learn is true later. Each task can be skipped. |
 | **SETUP-6** | Someone who updates keeps their AI, keys and settings. They can open setup again under **Settings → More → Set up again**. |
 

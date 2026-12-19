@@ -177,8 +177,25 @@ class Setup {
 
   /* Trying the voice. The same speech server and microphone as later, but
      nothing reaches an AI and no words are acted on outside this window. */
-  startTrial() {
+  async listen(prepare) {
+    if (!this.active || this.step !== "voice") return;
+    // The same step can be open again by the time Whisper is ready.
     this.stopTrial();
+    const pending = new AbortController();
+    this.pendingTrial = pending;
+    try {
+      await prepare(pending.signal);
+    } catch (error) {
+      if (pending.signal.aborted) return;
+      throw error;
+    } finally {
+      if (this.pendingTrial === pending) this.pendingTrial = null;
+    }
+    if (pending.signal.aborted || !this.active || this.step !== "voice") return;
+    this.startTrial();
+    return this.startListening();
+  }
+  startTrial() {
     const turn = { controller: new AbortController() };
     const speech = new Speech(
       () => {},
@@ -217,6 +234,8 @@ class Setup {
     this.trial?.push(bytes);
   }
   stopTrial() {
+    this.pendingTrial?.abort();
+    this.pendingTrial = null;
     const { trial } = this;
     if (!trial) return;
     this.trial = null;

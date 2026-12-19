@@ -688,12 +688,7 @@ handle("setup", async (action, value) => {
     return setup.showHelper(value);
   if (action === "listen") {
     if (!whisperLanguage(config.language)) throw Error("Typing only.");
-    await ready("whisper");
-    // Loading takes a moment. Never listen once they've left that screen.
-    if (setup.step !== "voice") return;
-    setup.startTrial();
-    bar.showInactive();
-    return ui("listen");
+    return setup.listen((signal) => ready("whisper", fetch, signal));
   }
   if (action === "quiet") return setup.stopTrial();
   if (action === "showBar") return show();
@@ -2395,6 +2390,10 @@ else
           transcribe(audio, fetch, signal, languageCode(config.language), tr),
         isScroll: (text) =>
           shortcuts.match(text, config.language)?.action === "scroll",
+        startListening: () => {
+          bar.showInactive();
+          return ui("listen");
+        },
         stopListening: () => {
           ui("reset");
           bar.hide();
