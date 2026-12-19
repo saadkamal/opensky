@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const { isWorkflow, workflow } = require("../app/workflows");
+const { controlMap } = require("../app/controls/map");
 const { maxSteps } = require("../app/commands");
 const ChatCompletions = require("../app/chat-completions");
 const LocalVision = require("../app/local-vision");
@@ -227,6 +228,46 @@ test("a failed check or unverified action skips remaining inputs", async (t) => 
   };
   assert.match(await run("run workflow inspect"), /paused/);
   assert.deepEqual(actions, [{ action: "press", text: "ctrl+tab" }]);
+});
+
+test("a saved workflow advances once from page 1 and stops before an extra click from page 2", async (t) => {
+  for (const start of [1, 2]) {
+    const { run, actions, guard } = setup(t);
+    const bounds = { x: 0, y: 0, width: 1000, height: 1000 };
+    const control = (id, name, role, x) => ({
+      id,
+      name,
+      role,
+      x,
+      y: 30,
+      width: 8,
+      height: 20,
+    });
+    // The Page 1 link stays on page 2, so only the current-page button names the page.
+    const page = (n) => ({
+      window: "main",
+      controls: [
+        control("page-1", "Page 1", "link", 10),
+        control("next", "Next", "button", 40),
+        control("current", "Current page " + n, "button", 70),
+      ],
+    });
+    guard.map = async () =>
+      controlMap(actions.length ? page(2) : page(start), bounds);
+    await run(
+      'save workflow next-page ["expect Current page 1","click Next","expect Current page 2"]',
+    );
+    if (start === 1) {
+      assert.equal(await run("run workflow next-page"), "Workflow complete");
+      assert.deepEqual(actions, [{ action: "click", x: 44, y: 40 }]);
+    } else {
+      await assert.rejects(
+        run("run workflow next-page"),
+        /one matching control/,
+      );
+      assert.deepEqual(actions, []);
+    }
+  }
 });
 
 test("locally transcribed workflows stay out of provider requests and history", async (t) => {
