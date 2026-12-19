@@ -129,11 +129,13 @@ function withoutCommandPrefix(input) {
     .replace(/^(?:please,?\s+)?(?:can|could)\s+you\s+/i, "")
     .replace(/^please,?\s+/i, "");
 }
+// Same sentence-final marks as languages.normalize(). English local
+// commands used to keep CJK punctuation, so "open chrome。" never matched.
+function withoutTrailingPunctuation(text) {
+  return text.replace(/[。.!！?？؟۔।።]+$/u, "");
+}
 function spoken(input) {
-  const text = input
-    .trim()
-    .toLowerCase()
-    .replace(/[.!?]+$/, "")
+  const text = withoutTrailingPunctuation(input.trim().toLowerCase())
     .trim()
     .replace(/\s+/g, " ");
   return withoutCommandPrefix(text).replace(/,? please$/, "");
@@ -369,6 +371,7 @@ module.exports = {
   chineseCommands,
   spoken,
   withoutCommandPrefix,
+  withoutTrailingPunctuation,
   local,
   navigation,
   normalizeShortcut,
