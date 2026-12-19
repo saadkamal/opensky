@@ -156,6 +156,8 @@ When there’s a new version, Opensky downloads it in the background without ask
 
 The updater checks the file against the SHA-512 digest in the release metadata. Mac updates also require a valid app signature, and Windows updates one from the same publisher. The Linux AppImage and its digest come from the same GitHub release, so this check alone cannot protect against a compromised release account.
 
+External AppImage update managers can use the embedded GitHub release locator and `.zsync` file. Those managers control their own checks, downloads and installation. Opensky’s in-app updater still uses the SHA-512 release metadata.
+
 ## Where keys and settings live
 
 - Opensky ships without provider keys. It encrypts saved keys with Electron’s `safeStorage`. On Linux, it won’t save a key if the only available backend is `basic_text`. You can also use [environment variables](README.md#choose-a-connection).

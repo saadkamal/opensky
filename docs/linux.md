@@ -53,7 +53,7 @@ ln -s ~/.local/opt/Opensky-0.9.3-linux-x64/opensky ~/.local/bin/opensky
 ~/.local/bin/opensky
 ```
 
-Keep the executable and its resources together. Add `~/.local/bin` to your desktop session’s `PATH` if needed. To build from source, run `npm ci && npm run dist:linux` in the repository.
+Keep the executable and its resources together. Add `~/.local/bin` to your desktop session’s `PATH` if needed. To build from source, have `zsyncmake` from your distribution’s `zsync` package available, then run `npm ci && npm run dist:linux` in the repository.
 
 ## 3. Set up shortcuts on Omarchy
 

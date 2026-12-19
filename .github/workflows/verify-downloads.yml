@@ -223,6 +223,8 @@ jobs:
           "./$prefix.AppImage" --appimage-extract > /dev/null
           if [[ -f "$prefix.AppImage.zsync" ]]; then
             node scripts/appimage-update.js verify "$prefix.AppImage" squashfs-root/opensky.desktop
+          else
+            node scripts/appimage-update.js verify "$prefix.AppImage" squashfs-root/opensky.desktop --allow-legacy
           fi
           tar -xzf "$prefix.tar.gz"
           cmp squashfs-root/resources/app.asar "$prefix/resources/app.asar"
