@@ -69,7 +69,7 @@ Open Opensky and follow setup. It tries your microphone, helps you choose an AI,
 | --- | --- |
 | **Use ChatGPT** | Sign in with the account you have. Requests count toward your plan. Best for most people. |
 | **Keep it on this Mac** or **this PC** | Private and free after one 1.9 GB download. Nothing you say or show leaves your computer. On Mac and Windows. |
-| **Use an API key** | Paste a key from OpenAI, Google, OpenRouter, Vercel, DeepSeek or TrustedRouter. Opensky recognizes whose it is. You pay that company. |
+| **Use an API key** | Paste a key from OpenAI, Google, OpenRouter, Vercel, DeepSeek, OpenCode Go or TrustedRouter. Opensky recognizes whose it is. You pay that company. |
 | **Connect your own server** | Enter the address of Ollama, MonstarX Studio, LM Studio, vLLM, Azure OpenAI or anything else that speaks the OpenAI API. |
 
 [More about each one](#choose-a-connection) · [Costs](#what-does-it-cost) · [Screenshots](#inside-opensky) · [What each company receives](SECURITY.md#what-leaves-your-computer)
@@ -242,6 +242,7 @@ Choose an AI in setup, or change it later under **Settings → Your AI**. The on
 | API key · OpenRouter | Sends text and a screenshot on demand. Starts with `openai/gpt-6.1-terra`. **Live conversation** uses `google/gemini-3.8-live`. | [OpenRouter key](https://openrouter.ai/settings/keys) |
 | API key · Vercel AI Gateway | Sends text and a screenshot on demand. Starts with `openai/gpt-6.1-terra`. | [AI Gateway key](https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys) |
 | API key · DeepSeek | Sends text and a screenshot on demand. Starts with `deepseek-flash`, with thinking off. | [DeepSeek API key](https://platform.deepseek.com/api_keys) |
+| API key · OpenCode Go | Sends text and a screenshot on demand. Starts with `deepseek-v4.1-flash`. Needs an OpenCode Go subscription. | [OpenCode Console](https://opencode.ai/console) |
 | API key · TrustedRouter | Sends text and a screenshot on demand. Starts with `anthropic/claude-haiku-5.5`. | [TrustedRouter key](https://trustedrouter.com/console/api-keys) |
 | Connect your own server | Sends text and screenshots to your address, and nowhere else. | An address, a model that can see pictures and use tools, and a key if your server needs one. [Ollama and MonstarX Studio](docs/local.md) work this way. |
 
@@ -313,7 +314,7 @@ Yes. Choose **Keep it on this Mac** or **this PC** in setup. After one 1.9 GB do
 
 Open **Settings → Voice** before you speak. It shows where your voice goes with the AI you’re using.
 
-- **Your computer.** This is the default on Mac and Windows, and the only way with your own server, DeepSeek, Vercel or TrustedRouter. Your AI gets the text.
+- **Your computer.** This is the default on Mac and Windows, and the only way with your own server, DeepSeek, OpenCode Go, Vercel or TrustedRouter. Your AI gets the text.
 - **A live conversation.** Your voice goes to that AI while you talk.
 - **ChatGPT.** If **Turn speech into text on this computer** is off, ChatGPT gets a voice clip of each request, provided the model understands speech. It starts off on Linux. If you turned it off in an earlier version, it stays off after an update. Turn it on to keep the sound on your computer. Linux also needs [Whisper](docs/local.md#add-voice-with-whisper) for that. Starting Whisper doesn’t turn it on for you.
 - **OpenRouter on Linux.** If the model you picked understands speech, OpenRouter and that model’s provider get a voice clip of each request. On Mac and Windows they get the text.

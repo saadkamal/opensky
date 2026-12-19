@@ -164,6 +164,7 @@ class ChatCompletions {
             ...(this.key ? { Authorization: "Bearer " + this.key } : {}),
             "Content-Type": "application/json",
             ...this.constructor.headers,
+            ...this.requestHeaders?.(),
           },
           body: JSON.stringify(this.payload(messages, dialogue)),
         }).catch((e) => {
