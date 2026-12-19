@@ -752,31 +752,38 @@ handle("shortcut", async (action, value) => {
 });
 // Connect only after the service accepted the key. Until then, the AI that
 // worked before stays in place.
+let connectSeq = 0;
 handle("connect", async (choice) => {
+  const seq = ++connectSeq;
   const { connection, model, key = "", address } = choice || {};
   if (typeof key !== "string" || typeof model !== "string")
     throw Error("Choose a model first.");
-  const same = connection === provider() && config.provider;
-  const prefs = {
-    ...config,
-    provider: connection,
-    model,
-    key: key.trim(),
-    baseUrl: address ?? config.customBaseUrl,
-    preferences: config.preferences || "",
-    reviewMode: reviewMode(),
-    // A new AI never inherits permission to read names, or to be sent sound
-    // as soon as the bar opens. A “no” to listening stays a no.
-    autoListen: same || !config.autoListen ? config.autoListen : undefined,
-    shareControls: same ? config.shareControls : false,
+  const buildPrefs = () => {
+    const same = connection === provider() && config.provider;
+    return {
+      ...config,
+      provider: connection,
+      model,
+      key: key.trim(),
+      baseUrl: address ?? config.customBaseUrl,
+      preferences: config.preferences || "",
+      reviewMode: reviewMode(),
+      // A new AI never inherits permission to read names, or to be sent sound
+      // as soon as the bar opens. A “no” to listening stays a no.
+      autoListen: same || !config.autoListen ? config.autoListen : undefined,
+      shareControls: same ? config.shareControls : false,
+    };
   };
   // Check the form first, so a key is only ever sent to its own service.
-  const next = saveConfig(config, prefs, safeStorage, providerEnv);
-  const secret = readKey(connection, next, safeStorage, providerEnv);
-  if (slots[connection] && connection !== "custom" && (key || !same))
+  const sameBefore = connection === provider() && config.provider;
+  const initial = saveConfig(config, buildPrefs(), safeStorage, providerEnv);
+  const secret = readKey(connection, initial, safeStorage, providerEnv);
+  if (slots[connection] && connection !== "custom" && (key || !sameBefore))
     await checkKey(connection, model, secret).catch((error) => {
       throw error.text ? Error(tr(error.text, error.values)) : error;
     });
+  if (seq !== connectSeq) return settings();
+  const next = saveConfig(config, buildPrefs(), safeStorage, providerEnv);
   // Speech stays here whenever Opensky brings its own speech server.
   next.routerAudio =
     connection === "openrouter" &&
