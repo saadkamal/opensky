@@ -389,7 +389,11 @@ class Gemini {
     }
     if (e.spoken && this.streaming) {
       this.speaking = false;
-      if (!this.turn) this.begin();
+      if (!this.turn) {
+        // Video keeps streaming while Gemini computes its first action. A
+        // later frame cannot vouch for a click aimed at the earlier layout.
+        this.begin().requestFrame = this.screen?.previous;
+      }
     }
     const turn = this.turn;
     // Never let a frame, a greeting or a late response initiate desktop input.
@@ -486,7 +490,8 @@ class Gemini {
     try {
       // Live audio has no initial text turn. Keep the first lookup local.
       if (!turn.observed && this.observe) {
-        await this.observe(this.screen.previous, false);
+        await this.observe(turn.requestFrame || this.screen.previous, false);
+        turn.requestFrame = null;
         if (this.turn !== turn) return;
         turn.observed = true;
       }

@@ -149,6 +149,33 @@ test("Gemini pairs controls with the typed turn and final tool image", async (t)
   assert.deepEqual(errors, []);
 });
 
+test("a later video frame cannot validate a click aimed at the previous layout", async (t) => {
+  let view = blue;
+  const observed = [];
+  const { bot } = setup(t, "gemini", {
+    frame: async () => view,
+    observe: async (frame) => {
+      observed.push(frame);
+    },
+  });
+  const ws = await start(bot);
+  bot.audio(Buffer.alloc(640));
+  await flush();
+  ws.message({ serverContent: { inputTranscription: { text: "Click Edit" } } });
+  view = red;
+  await bot.screen.update(true);
+  ws.message({ voiceActivity: { type: "ACTIVITY_END" } });
+  ws.message({
+    toolCall: {
+      functionCalls: [
+        { ...call, args: { steps: [{ action: "click", x: 863, y: 395 }] } },
+      ],
+    },
+  });
+  await flush();
+  assert.deepEqual(observed, [blue, red]);
+});
+
 test("Gemini audio keeps its initial control lookup local and skips idle video", async (t) => {
   const observed = [];
   const { bot, actions } = setup(t, "gemini", {
