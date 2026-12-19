@@ -117,6 +117,10 @@ const {
 const { paste } = require("./paste");
 const { portalDisplay, portalSource } = require("./gnome");
 const { createShare, primarySource } = require("./share");
+const {
+  describesSecondDisplay,
+  secondaryCapture,
+} = require("./controls/describe-display");
 const { Login, LOGIN_FLAG } = require("./login");
 const {
   pointerMode,
@@ -1111,13 +1115,23 @@ function clearOverlay() {
     overlay.webContents.send("clear");
   }
 }
+let displayRead;
+function setDisplayRead(next) {
+  if (displayRead === next) return;
+  displayRead = next;
+  sharing.end();
+  ui("releaseDisplay");
+}
 const sharing = createShare(async () => {
+  const read = displayRead;
   const selected = driver.gnome && driver.portal.bounds;
   if (driver.gnome && !selected) return null;
   const sources = await desktopCapturer.getSources({
     types: ["screen"],
     thumbnailSize: { width: 0, height: 0 },
   });
+  if (displayRead !== read) return null;
+  if (read) return read.source(sources);
   if (!driver.gnome)
     return primarySource(sources, primary().id, driver.primaryScreen);
   return selected === driver.portal.bounds
@@ -1129,6 +1143,7 @@ function cancel() {
   guard.reset(numbers.active);
   disarm();
   epoch++;
+  setDisplayRead(undefined);
   ui("cancel");
   if (!numbers.active) clearOverlay();
 }
@@ -1167,6 +1182,7 @@ function finish(message, kind = "done") {
   }
   guard.reset(numbers.active);
   restPointer();
+  setDisplayRead(undefined);
   visibility?.restore();
   presence?.setToolTip(voice ? listeningTip() : "Opensky");
   disarm();
@@ -1251,11 +1267,15 @@ async function capture() {
   return img;
 }
 // Every picture of the screen, without Opensky's own pointer in it.
-const media = (kind, arg) =>
-  unseen && kind !== "record"
-    ? unseen.read(() => takeMedia(kind, arg))
-    : takeMedia(kind, arg);
-async function takeMedia(kind, arg) {
+const media = (kind, arg) => {
+  const read = displayRead;
+  const token = epoch;
+  const take = () => takeMedia(kind, arg, read, token);
+  return unseen && kind !== "record" ? unseen.read(take) : take();
+};
+async function takeMedia(kind, arg, read, token) {
+  if (read !== displayRead || token !== epoch) throw Error("Cancelled");
+  read?.check();
   if (driver.gnome && kind === "record") shared();
   if (compositor && kind !== "record") {
     let img = await capture();
@@ -1285,8 +1305,14 @@ async function takeMedia(kind, arg) {
     requests.set(id, (value, error) => {
       clearTimeout(timer);
       requests.delete(id);
-      if (error) reject(Error(error));
-      else resolve(value);
+      try {
+        if (error) throw Error(error);
+        if (read !== displayRead || token !== epoch) throw Error("Cancelled");
+        read?.check();
+        resolve(value);
+      } catch (e) {
+        reject(e);
+      }
     });
     ui("media", { id, kind, arg, fresh: driver.gnome && kind === "record" });
   });
@@ -1822,21 +1848,27 @@ function connect() {
     cancel,
     shortcuts,
     workflow: (text) => {
+      if (displayRead) throw Error("This screen request is read-only.");
       request = text;
       acted = false;
       return isWorkflow(text) ? runWorkflow(text, true) : undefined;
     },
     observe: (frame, share = true) =>
-      guard.observe(frame, share && config.shareControls === true),
-    point: (text) => guard.point(text, config.language),
+      displayRead
+        ? ""
+        : guard.observe(frame, share && config.shareControls === true),
+    point: (text) => !displayRead && guard.point(text, config.language),
     partial: (text) => ui("partial", text),
     numbers: (text) => {
+      if (displayRead) return;
       const command = numberCommand(text, numbers.active, config.language);
       if (command !== undefined) return navigate(command);
       numbers.clear();
     },
-    act: (steps, localOnly) =>
-      act(steps, !!localOnly && !steps.some((s) => needsReview(s))),
+    act: (steps, localOnly) => {
+      if (displayRead) throw Error("This screen request is read-only.");
+      return act(steps, !!localOnly && !steps.some((s) => needsReview(s)));
+    },
     // After doing something, a few words are enough. An answer stays open.
     done: (message) =>
       message.startsWith("Paused · ")
@@ -1928,7 +1960,7 @@ ipcMain.on("audio", (_, bytes) => {
   else live?.audio(bytes);
 });
 ipcMain.handle("voice", async (event, automatic = false) => {
-  if (event.sender !== bar?.webContents) return;
+  if (event.sender !== bar?.webContents || displayRead) return;
   // Trying the voice in setup uses the same microphone, and nothing else.
   if (setup?.trial) {
     if (mac) {
@@ -2171,7 +2203,9 @@ ipcMain.on("next", (event, act, updateRequest) => {
   const local =
     shortcuts.match(request, config.language) || isWorkflow(request);
   run(
-    act === "retry" || local
+    act === "retry" ||
+      local ||
+      (process.platform === "win32" && describesSecondDisplay(request))
       ? request
       : "Carry on with this request. Part of it may already be done, so look at the screen first: " +
           request,
@@ -2187,6 +2221,19 @@ async function run(input) {
       : { action: "numbers", command };
   const target = !step && pointTarget(input, config.language);
   const saved = isWorkflow(input);
+  const describeSecondary =
+    process.platform === "win32" &&
+    !saved &&
+    !step &&
+    describesSecondDisplay(input);
+  if (describeSecondary && provider() !== "chatgpt") {
+    problem("Describing the second display requires the ChatGPT connection.");
+    return;
+  }
+  if (describeSecondary && voice) {
+    problem("Stop voice before requesting the second display.");
+    return;
+  }
   // File operations stay local on GNOME. Replay still requests sharing.
   const localWorkflow = driver.gnome && saved && managesWorkflows(input);
   if (!saved && !step && !configured() && !target) {
@@ -2202,6 +2249,7 @@ async function run(input) {
   busy = true;
   ui("busy", true);
   try {
+    if (describeSecondary) setDisplayRead(secondaryCapture(screen));
     // Only grant a release window to Enter already held at submission.
     // A button submit or a later keypress must use the normal input guard.
     driver.beginInput?.();
@@ -2252,7 +2300,7 @@ async function run(input) {
         arm();
         status(tr("Looking at your screen"));
       }
-      if (await guard.point(input, config.language)) {
+      if (!displayRead && (await guard.point(input, config.language))) {
         if (token === epoch) finish(tr("Marked"));
         return;
       }
@@ -2262,7 +2310,12 @@ async function run(input) {
         return;
       }
       const client = connect();
-      const request = client.ask(input);
+      const request = client.ask(
+        displayRead
+          ? input +
+              "\nThe attached frame is from the selected secondary display. Describe what you can verify in it. Do not use desktop actions."
+          : input,
+      );
       // Realtime starts its own epoch synchronously inside ask().
       const requestEpoch = epoch;
       await request.catch((e) => {
@@ -2470,6 +2523,10 @@ else
     screen.on("display-metrics-changed", displayChanged);
     screen.on("display-removed", displayChanged);
     if (waylandOnly) screen.on("display-added", displayChanged);
+    else if (process.platform === "win32")
+      screen.on("display-added", () => {
+        if (displayRead) displayChanged();
+      });
     // A login launch waits in the tray; the shortcut and tray menu still work.
     bar.once("ready-to-show", () => {
       barReady = true;

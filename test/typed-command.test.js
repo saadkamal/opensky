@@ -4,11 +4,15 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { EventEmitter } = require("node:events");
+const { createRequire } = require("node:module");
+const { compileFunction } = require("node:vm");
 const { setImmediate: tick } = require("node:timers/promises");
 
-function loadCommand(t, Client, driver = {}, cursor) {
+function loadCommand(t, Client, driver = {}, cursor, desktop) {
   const ipcMain = new EventEmitter();
-  ipcMain.handle = () => {};
+  ipcMain.handle = (name, fn) => {
+    if (desktop && name === "voice") desktop.voice = fn;
+  };
   if (driver.gnome) t.after(() => ipcMain.emit("stop", {}));
   // Load the real command handler with no desktop, credentials, or provider.
   function stub(name, exports) {
@@ -31,7 +35,8 @@ function loadCommand(t, Client, driver = {}, cursor) {
       on() {},
     },
     globalShortcut: { isRegistered: () => true, unregister() {} },
-    screen: { getCursorScreenPoint: cursor },
+    screen: { getCursorScreenPoint: cursor, ...desktop?.screen },
+    desktopCapturer: { getSources: desktop?.sources },
   });
   stub("../app/updates", { Updates: class {} });
   stub("../app/native", driver);
@@ -39,7 +44,7 @@ function loadCommand(t, Client, driver = {}, cursor) {
   stub("../app/controls/platform", { platformAccess: () => ({ close() {} }) });
   stub("../app/providers", {
     takeProviderEnvironment: () => ({}),
-    availableKey: () => "chatgpt",
+    availableKey: () => desktop?.provider || "chatgpt",
     readKey: () => "",
     modelSettings: () => ({}),
     slots: {},
@@ -47,7 +52,21 @@ function loadCommand(t, Client, driver = {}, cursor) {
   stub("../app/codex", { Subscription: Client });
   const main = require.resolve("../app/main");
   t.after(() => delete require.cache[main]);
-  require("../app/main");
+  if (desktop) {
+    desktop.ipc = ipcMain;
+    compileFunction(
+      fs.readFileSync(main, "utf8") +
+        "\nbar=desktop.bar; previous=desktop.previous; visibility={park:()=>false,restore(){}}; desktop.capture=(callback)=>sharing.answer(callback);",
+      ["require", "__dirname", "process", "desktop"],
+      { filename: main },
+    )(
+      createRequire(main),
+      path.dirname(main),
+      { platform: "win32", env: {}, argv: [] },
+      desktop,
+    );
+    t.after(() => ipcMain.emit("stop", { sender: desktop.bar.webContents }));
+  } else require("../app/main");
   const [command] = ipcMain.listeners("command");
   return command;
 }
@@ -176,3 +195,122 @@ test("GNOME asks to share for workflow replay only", async (t) => {
   assert.equal(requests, 1);
   assert.deepEqual(JSON.parse(fs.readFileSync(file)), {});
 });
+
+for (const outcome of [
+  "secondary",
+  "unplug",
+  "empty IDs",
+  "stop",
+  "carry",
+  "change provider",
+]) {
+  test(`#371 real typed handler: ${outcome}`, async (t) => {
+    const main = {
+      id: 1,
+      bounds: { x: 0, y: 0, width: 800, height: 600 },
+      scaleFactor: 1.5,
+    };
+    const left = {
+      id: 2,
+      bounds: { x: -800, y: 0, width: 800, height: 600 },
+      scaleFactor: 1,
+    };
+    let displays = [main, left];
+    const images = [];
+    let captureCalls = 0;
+    const attemptedActions = [],
+      failures = [];
+    const screens = [
+      { display_id: "1", id: "screen:0:0", fixture: "PRIMARY ONLY" },
+      { display_id: "2", id: "screen:1:0", fixture: "SECONDARY ONLY" },
+    ];
+    const desktop = {
+      previous: "A",
+      bar: {
+        isFocused: () => false,
+        isDestroyed: () => false,
+        webContents: {
+          send(_, name, data) {
+            if (name === "media") {
+              desktop.capture((result) => {
+                const video = result?.video;
+                desktop.ipc.emit(
+                  "result",
+                  { sender: this },
+                  data.id,
+                  video?.fixture,
+                  video ? undefined : "Capture refused",
+                );
+              });
+            }
+          },
+        },
+      },
+      screen: {
+        getPrimaryDisplay: () => main,
+        getAllDisplays: () => displays,
+        dipToScreenRect: (_, r) => r,
+      },
+      sources: async () => {
+        captureCalls++;
+        if (outcome === "unplug") displays = [main];
+        if (outcome === "stop")
+          desktop.ipc.emit("stop", { sender: desktop.bar.webContents });
+        return ["empty IDs", "carry", "change provider"].includes(outcome) &&
+          captureCalls === 1
+          ? screens.map((source) => ({ ...source, display_id: "" }))
+          : screens;
+      },
+    };
+    class Client {
+      constructor(_, c) {
+        this.c = c;
+        this.interrupt = c.cancel;
+      }
+      async ask() {
+        const frame = await this.c.frame();
+        if (!frame) return;
+        images.push(frame);
+        assert.equal(await this.c.observe(frame), "");
+        if (frame === "SECONDARY ONLY")
+          assert.throws(
+            () => this.c.act([{ action: "click", x: 10, y: 10 }]),
+            /read-only/,
+          );
+      }
+      fail(message) {
+        failures.push(message);
+      }
+      close() {}
+    }
+    const input = loadCommand(
+      t,
+      Client,
+      {
+        click: () => attemptedActions.push("click"),
+        active: () => "A",
+        windowOwner: () => 55,
+        windowBounds: () => main.bounds,
+      },
+      () => ({ x: 100, y: 100 }),
+      desktop,
+    );
+    await input(
+      { sender: desktop.bar.webContents },
+      "Describe the second monitor",
+    );
+    if (outcome === "carry" || outcome === "change provider") {
+      if (outcome === "change provider") desktop.provider = "openai";
+      const [next] = desktop.ipc.listeners("next");
+      next({ sender: desktop.bar.webContents }, "carry");
+      await tick();
+    }
+    assert.equal(captureCalls, outcome === "carry" ? 2 : 1);
+    assert.deepEqual(
+      images,
+      ["secondary", "carry"].includes(outcome) ? ["SECONDARY ONLY"] : [],
+    );
+    assert.deepEqual(attemptedActions, []);
+    if (outcome === "secondary") assert.deepEqual(failures, []);
+  });
+}

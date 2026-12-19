@@ -167,3 +167,12 @@ Numbered selections always ask. Switching to another AI changes **Never** back t
 After an input that should affect the screen, Opensky checks for a visible response. For a click with coordinates it checks the area around the click, so an animation elsewhere doesn't count as feedback. If that area stays the same after a second sample, Opensky skips dependent steps and asks the model to inspect the new image. The click may have worked elsewhere on the screen. A changed image alone cannot prove that a payment, save or other operation succeeded. Check the result in the app.
 
 **Settings → More → Share button names** is optional. It can help distinguish similar targets. Check [what gets shared](../SECURITY.md#active-window-controls) before turning it on.
+
+### Describe another screen on Windows
+
+With ChatGPT selected and voice off, type “Describe the second monitor” or
+“Describe what is on the second monitor”. On a two-display setup both refer
+to the non-primary display. Opensky sends one screen at a time, never falls
+back to the primary display for this request, and does not perform desktop
+actions in this mode. If the capture source cannot be identified, try again
+after checking the display connection.
