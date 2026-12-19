@@ -125,7 +125,9 @@ Mac 和 Windows 已内置语音。在这两个系统上，语音默认在你的�
 
 `GEMINI_API_KEY` · `OPENROUTER_API_KEY` · `TRUSTEDROUTER_API_KEY` · `AI_GATEWAY_API_KEY` · `DEEPSEEK_API_KEY` · `OPENAI_API_KEY`
 
-**连接自己的服务器。** 填入服务器地址，例如 `http://127.0.0.1:8080/v1` 或 `https://gateway.example.com/v1`，再选择它提供的模型。列表中没有时，可以直接输入模型名称。请选择支持图片输入和工具调用的模型。服务器允许匿名访问时，密钥可留空。公网地址必须使用 HTTPS。家庭网络中的服务器可以使用 HTTP，Opensky 会先提醒你。只连接你信任的服务器，它会收到请求内容和必要的截图。
+**连接自己的服务器。** 填入服务器地址，例如 `http://127.0.0.1:8080/v1` 或 `https://gateway.example.com/v1`，再选择它提供的模型。列表中没有时，可以直接输入模型名称。请选择支持图片输入和工具调用的模型。服务器允许匿名访问时，密钥可留空。只连接你信任的服务器，它会收到请求内容和必要的截图。
+
+从 0.9.0 起，在可信的局域网中也可以用 HTTP 连接服务器，例如 `http://192.168.1.20:8080/v1`（私有 IP）或 `http://studio.local:1234/v1`（`.local` 设备名）。HTTP 不加密，Opensky 会先提醒你。公网地址必须使用 HTTPS。`gateway.example.com` 这样的域名即使解析到私有 IP，也必须使用 HTTPS。
 
 **Azure OpenAI。** 填入 `https://<resource>.openai.azure.com`，将 `<resource>` 替换为资源名称。模型名称填部署名称。
 
