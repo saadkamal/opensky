@@ -112,7 +112,7 @@ Each entry Opensky writes carries `X-Opensky-Managed=true`. Opensky only changes
 
 If the entry cannot be read, for example because something that is not a folder sits at `~/.config/autostart`, Settings still opens. The toggle is disabled and shows the path to fix, and turning the setting on or off never replaces what is in the way.
 
-**Quit Opensky** from the tray ends the process, so the shortcut stops working until the next login. An `autostart` entry starts it again at login; the Omarchy binding below starts it at any time.
+**Quit Opensky** from the tray ends the process, so the shortcut stops working until the next login. An `autostart` entry starts it again at login; the [Omarchy binding above](#3-set-up-shortcuts-on-omarchy) starts it at any time.
 
 For a desktop launcher that works while Opensky is closed, save `~/.local/share/applications/opensky.desktop` and point `Exec` at your AppImage or `opensky` binary:
 
