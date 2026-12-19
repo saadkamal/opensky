@@ -1415,6 +1415,7 @@ app
     }
     // The bar and its settings follow the language of the computer.
     for (const [locale, ask, language] of [
+      ["ja-JP", "Openskyに依頼…", "ja"],
       ["ko-KR", "Opensky에 요청하세요…", "ko"],
       ["zh-Hans", translate("zh-Hans", "Ask Opensky…"), "zh-Hans"],
       ["zh-Hant", translate("zh-Hant", "Ask Opensky…"), "zh-Hant"],
@@ -1431,7 +1432,7 @@ app
       );
       await run("closeSettings()");
     }
-    console.log("Korean and Chinese bar and settings passed");
+    console.log("Japanese, Korean and Chinese bar and settings passed");
     // Quit is in the menu. Only an entry the menu offers can do something.
     const { Presence, entries } = require("../app/presence");
     assert.equal(

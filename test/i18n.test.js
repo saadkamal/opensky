@@ -2,12 +2,15 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { language, translate, translateDocument } = require("../app/i18n");
 
-test("Korean regional variants select Korean and unsupported UI locales fall back to English", () => {
+test("Japanese and Korean regional variants select their UI and unsupported locales fall back to English", () => {
+  for (const locale of ["ja", "ja-JP", "ja_JP", "JA-jp"])
+    assert.equal(language(locale), "ja");
   for (const locale of ["ko", "ko-KR", "ko_KR", "KO-kp"])
     assert.equal(language(locale), "ko");
-  for (const locale of ["en", "ja-JP", "kok", undefined])
+  for (const locale of ["en", "kok", "jax", undefined])
     assert.equal(language(locale), "en");
   assert.equal(translate("en", "Start listening"), "Start listening");
+  assert.equal(translate("ja", "Start listening"), "聞き取りを開始");
   assert.equal(translate("ko", "Start listening"), "듣기 시작");
   assert.equal(translate("ko", "External diagnostic"), "External diagnostic");
 });
@@ -26,7 +29,7 @@ test("Chinese UI honors the script before the region and survives a second looku
     assert.equal(language(locale), "zh-Hant");
   for (const locale of ["zh-Hans", "zh-Hant"])
     assert.equal(language(language(locale)), locale);
-  for (const locale of ["zhx", "en-ZH", "en-HK", "ja-TW", null])
+  for (const locale of ["zhx", "en-ZH", "en-HK", null])
     assert.equal(language(locale), "en");
 });
 
@@ -34,6 +37,7 @@ test("privacy notices name who receives what, and keep a diagnostic as it is", (
   const notice =
     "Your voice and screen go to {service} until you stop. This can cost money.";
   for (const [locale, privacy, allow] of [
+    ["ja", /停止するまで、音声と画面.*Google.*料金/, "許可"],
     ["ko", /중지할 때까지 음성과 화면.*Google.*요금/, "허용"],
     ["zh-Hans", /停止之前，声音和屏幕.*Google.*费用/, "允许"],
     ["zh-Hant", /停止之前，聲音和螢幕.*Google.*費用/, "允許"],
@@ -73,6 +77,7 @@ test("static localization updates text and ARIA, but not option values or script
     querySelectorAll: () => [element],
   };
   for (const [locale, settings, voice] of [
+    ["ja", "設定", "聞き取りを開始"],
     ["ko", "설정", "듣기 시작"],
     ["zh-Hans", "设置", "开始聆听"],
     ["zh-Hant", "設定", "開始聆聽"],

@@ -2359,14 +2359,811 @@ const traditionalChinese = {
     "本機模型超過 {seconds} 秒仍未回覆。請改用較小的模型或縮短請求。",
 };
 
+const japanese = {
+  "Opensky did the first part, but can’t tell if it’s finished. Check the screen, then ask for the next step.":
+    "Openskyが最初の部分を実行しましたが、完了したかどうか分かりません。画面を確認してから、次の手順を依頼してください。",
+  "Your voice and screen go to {service} until you stop. This can cost money.":
+    "停止するまで、音声と画面が{service}に送信されます。料金が発生する場合があります。",
+  "Encrypted on {computer}. Only ever sent to Google. On its free plan, Google may use what you send to improve its products.":
+    "{computer}上で暗号化されます。送信先はGoogleのみです。無料プランでは、送信した内容がGoogleの製品改善に使用される場合があります。",
+  "Stop what Opensky is doing, then check for updates again to restart.":
+    "Openskyの作業を停止してから、もう一度更新を確認して再起動してください。",
+  "ChatGPT isn’t connected yet": "ChatGPTはまだ接続されていません",
+  "Nothing has changed. You can try again or choose another way.":
+    "何も変更されていません。もう一度試すか、別の方法を選んでください。",
+  "Sign in": "ログイン",
+  "Choose another way": "別の方法を選ぶ",
+  "Add the ChatGPT connector": "ChatGPTコネクターを追加",
+  "A small helper from OpenAI": "OpenAI提供の小さなヘルパー",
+  "Opens in your browser": "ブラウザーで開きます",
+  "Pick the best model on your plan": "プランで最適なモデルを選びます",
+  "Needs to see the screen and answer quickly":
+    "画面を見て素早く答える必要があります",
+  "Connecting ChatGPT": "ChatGPTに接続中",
+  "Opensky handles each of these for you.":
+    "Openskyがこれらをすべて代わりに行います。",
+  "{done} of {total} MB": "{done} / {total} MB",
+  "{done} of {total} GB": "{done} / {total} GB",
+  Added: "追加しました",
+  "ChatGPT is connected": "ChatGPTが接続されました",
+  "Opensky picked {model}. You can change it in Settings.":
+    "Openskyが{model}を選びました。設定で変更できます。",
+  "Enough memory": "メモリは十分です",
+  "Enough storage": "ストレージは十分です",
+  "Good at questions and simple steps. ChatGPT does better at longer tasks.":
+    "質問や簡単な手順が得意です。長いタスクはChatGPTの方が向いています。",
+  Download: "ダウンロード",
+  "Private on {computer}": "{computer}上でプライベートに動作",
+  "Your screen and voice stay here. Works offline once downloaded.":
+    "画面と音声はこの中にとどまります。ダウンロード後はオフラインで動作します。",
+  "Needs {size} GB": "{size} GBが必要です",
+  "Needs {size} GB free": "空き容量が{size} GB必要です",
+  "Free {size} GB, then check again":
+    "{size} GB空けてから、もう一度確認してください",
+  "{size} GB free": "空き{size} GB",
+  "Continue while it downloads": "ダウンロード中に続ける",
+  Checking: "確認中",
+  "The download stopped. What’s here is kept. Check your internet connection, then carry on.":
+    "ダウンロードが止まりました。ここまでの分は保持されています。インターネット接続を確認してから、続行してください。",
+  "Check again": "もう一度確認",
+  Resume: "再開",
+  "This needs the Opensky app for macOS or Windows. Connect Ollama or another server instead.":
+    "これにはmacOSまたはWindows用のOpenskyアプリが必要です。代わりにOllamaや別のサーバーを接続してください。",
+  "This model needs more memory than {computer} has. ChatGPT or an API key works well here.":
+    "このモデルには{computer}にある以上のメモリが必要です。ここではChatGPTやAPIキーが適しています。",
+  "Paste a key": "キーを貼り付け",
+  "Checking…": "確認中…",
+  "Not accepted": "受け付けられませんでした",
+  "Encrypted on {computer}. Only ever sent to {service}, never to Opensky.":
+    "{computer}上で暗号化されます。送信先は{service}のみで、Openskyには決して送信されません。",
+  "Encrypted on {computer}. Only ever sent to the service it belongs to.":
+    "{computer}上で暗号化されます。送信先は、そのキーのサービスのみです。",
+  "A few services use keys like this. Which one is yours from?":
+    "このようなキーを使うサービスがいくつかあります。どのサービスのキーですか？",
+  "Opensky doesn’t recognize this key. It works with keys from":
+    "Openskyはこのキーを認識できません。対応しているキーは次のサービスのものです",
+  "Works with keys from these. Choose one to get a key.":
+    "これらのサービスのキーに対応しています。キーを取得するには1つ選んでください。",
+  "Paste your API key": "APIキーを貼り付け",
+  "Opensky works out who it’s from and suggests a model. You’ll find more in Settings.":
+    "Openskyが発行元を判別してモデルを提案します。詳しくは設定をご覧ください。",
+  "Server address": "サーバーのアドレス",
+  "Key, only if your server needs one": "キー（サーバーに必要な場合のみ）",
+  Connect: "接続",
+  "This address isn’t encrypted. Fine at home, but others on a shared network could see what’s sent.":
+    "このアドレスは暗号化されていません。自宅では問題ありませんが、共有ネットワークでは他の人に送信内容が見られる可能性があります。",
+  "Your screen and requests go only to this address. Voice stays on {computer}.":
+    "画面とリクエストの送信先はこのアドレスのみです。音声は{computer}にとどまります。",
+  Testing: "テスト中",
+  Connected: "接続済み",
+  "Can see your screen. Passed a quick test.":
+    "画面を見ることができます。簡単なテストに合格しました。",
+  "Can’t see pictures, so it can’t help on screen.":
+    "画像を見ることができないため、画面上のお手伝いはできません。",
+  "Not tested yet.": "まだテストされていません。",
+  "No answer from this address.": "このアドレスから応答がありません。",
+  "No answer": "応答なし",
+  "Not connected": "未接続",
+  "Nothing answered there. Check that the server is on, allows connections from other computers, and is on the same network.":
+    "応答がありませんでした。サーバーが起動していること、他のコンピューターからの接続を許可していること、同じネットワーク上にあることを確認してください。",
+  "Anything that speaks the OpenAI API works, like Ollama, LM Studio or vLLM.":
+    "Ollama、LM Studio、vLLMなど、OpenAI APIに対応したものなら何でも使えます。",
+  "Off. Opensky can explain and point, but can’t click.":
+    "オフです。Openskyは説明や指し示しはできますが、クリックはできません。",
+  "Off. Opensky can’t find things on your screen.":
+    "オフです。Openskyは画面上のものを見つけられません。",
+  "Continue for now": "とりあえず続ける",
+  "Open System Settings": "システム設定を開く",
+  "Choose a screen": "画面を選ぶ",
+  "Open it from the tray": "トレイから開く",
+  "Other apps already use the usual shortcuts. You can choose your own keys in Settings.":
+    "よく使われるショートカットは他のアプリが使用しています。設定で独自のキーを選べます。",
+  "Call it from anywhere": "どこからでも呼び出す",
+  "Press {keys} together.": "{keys}を同時に押してください。",
+  "Try it for real": "実際に試す",
+  "Follow the panel on your desktop.": "デスクトップのパネルに従ってください。",
+  "Voice through {service}": "{service}経由の音声",
+  "Voice on {computer}": "{computer}上の音声",
+  "Voice is off.": "音声はオフです。",
+  "No AI yet.": "AIはまだありません。",
+  "Screen access": "画面へのアクセス",
+  "Screen access is off.": "画面へのアクセスはオフです。",
+  "Opensky is ready": "Openskyの準備ができました",
+  "Press {keys} whenever you need it. It’s also in your menu bar and Dock.":
+    "必要なときは{keys}を押してください。メニューバーとDockにもあります。",
+  "Press {keys} whenever you need it. It’s also in your tray and taskbar.":
+    "必要なときは{keys}を押してください。トレイとタスクバーにもあります。",
+  "Open it from the tray whenever you need it.":
+    "必要なときはトレイから開いてください。",
+  "Start using Opensky": "Openskyを使い始める",
+  "Voice couldn’t start. You can skip this and type, then try again later.":
+    "音声を開始できませんでした。これをスキップして入力し、後でもう一度試すことができます。",
+  "Heard {words}. Now try {phrase}.":
+    "{words}と聞き取りました。次は{phrase}と試してください。",
+  "It heard you": "聞き取りました",
+  "That happened on {computer}. The sound was never saved or sent.":
+    "これは{computer}上で行われました。音声が保存・送信されることはありませんでした。",
+  "There it is": "ありました",
+  "Same keys to hide it. You can pick a different shortcut in Settings.":
+    "同じキーで隠せます。設定で別のショートカットを選べます。",
+  "No answer, so Opensky stopped": "応答がないため、Openskyは停止しました",
+  Stopped: "停止しました",
+  "Opensky waits 24 seconds, then cancels to be safe.":
+    "Openskyは24秒待ってから、安全のためキャンセルします。",
+  "Everything is still as it was, in case you cancelled by accident.":
+    "誤ってキャンセルした場合に備え、すべて元のままになっています。",
+  Discard: "破棄",
+  "Ask me again": "もう一度聞く",
+  "Did that work?": "うまくいきましたか？",
+  "Opensky clicked, but nothing on screen changed. It stopped so it doesn’t click twice.":
+    "Openskyがクリックしましたが、画面に変化はありませんでした。二重にクリックしないよう停止しました。",
+  "Look again": "もう一度見る",
+  "Getting Opensky {version}": "Opensky {version}を取得中",
+  "It restarts in a few seconds and keeps your settings.":
+    "数秒後に再起動し、設定は保持されます。",
+  Restart: "再起動",
+  "Setup isn’t finished": "セットアップが完了していません",
+  "Some access is off": "一部のアクセスがオフです",
+  "Moving the mouse": "マウスを移動中",
+  Clicking: "クリック中",
+  Typing: "入力中",
+  "Pressing keys": "キーを押しています",
+  Scrolling: "スクロール中",
+  "Taking a screenshot": "スクリーンショットを撮影中",
+  Recording: "録音中",
+  Thinking: "考え中",
+  "Checking the result": "結果を確認中",
+  "Connecting to ChatGPT": "ChatGPTに接続中",
+  "There isn’t enough free space for the ChatGPT connector.":
+    "ChatGPTコネクター用の空き容量が足りません。",
+  "The ChatGPT connector didn’t arrive intact, so Opensky threw it away. Try again.":
+    "ChatGPTコネクターが正常に届かなかったため、Openskyが破棄しました。もう一度試してください。",
+  "The ChatGPT connector couldn’t be downloaded. Check your internet connection.":
+    "ChatGPTコネクターをダウンロードできませんでした。インターネット接続を確認してください。",
+  "Turn on Voice first.": "まず音声をオンにしてください。",
+  "That setting couldn’t be changed.": "その設定を変更できませんでした。",
+  "Opensky couldn’t see the screen.":
+    "Openskyは画面を見ることができませんでした。",
+  "Opensky can’t turn this language into text on this computer yet. Type instead, or choose another language.":
+    "Openskyはまだこのコンピューターでこの言語をテキスト化できません。代わりに入力するか、別の言語を選んでください。",
+  "Your plan has no model that can see the screen yet.":
+    "プランにはまだ画面を見られるモデルがありません。",
+  "None of its models can see pictures. Load one that can, or type its name.":
+    "画像を見られるモデルがありません。対応モデルを読み込むか、名前を入力してください。",
+  "Couldn’t reach {service}. Check your internet connection, then try again.":
+    "{service}に接続できませんでした。インターネット接続を確認してから、もう一度試してください。",
+  "This key can’t use that model. Choose another one.":
+    "このキーではそのモデルを使えません。別のモデルを選んでください。",
+  "This server needs a key, or didn’t accept the one you entered.":
+    "このサーバーにはキーが必要か、入力したキーが受け付けられませんでした。",
+  "This server didn’t list any models. Load one, or type its name.":
+    "このサーバーはモデルを一覧表示しませんでした。モデルを読み込むか、名前を入力してください。",
+  "Model name, if it isn’t listed": "モデル名（一覧にない場合）",
+  "The server didn’t accept “{name}”. Check the name.":
+    "サーバーが「{name}」を受け付けませんでした。名前を確認してください。",
+  "“{name}” didn’t give a usable answer. Check the name, or try another model.":
+    "「{name}」から使える応答が得られませんでした。名前を確認するか、別のモデルを試してください。",
+  "That model name can’t be used.": "そのモデル名は使用できません。",
+  "It answers, but may not see pictures.":
+    "応答はしますが、画像を見られない場合があります。",
+  "Sees your screen well, and answers quickly.":
+    "画面をよく見て、素早く答えます。",
+  "Sees your screen well. Billed separately from ChatGPT.":
+    "画面をよく見ます。ChatGPTとは別に課金されます。",
+  "Better at long tasks. Costs more.": "長いタスクが得意です。料金は高めです。",
+  "Hears you directly, so your voice goes to OpenAI.":
+    "直接聞き取るため、音声はOpenAIに送信されます。",
+  "Follows along live. Your voice and screen go to Google.":
+    "リアルタイムで追従します。音声と画面はGoogleに送信されます。",
+  "The earlier version. Also hears you directly.":
+    "以前のバージョンです。こちらも直接聞き取ります。",
+  "Your voice stays on this computer.":
+    "音声はこのコンピューターにとどまります。",
+  "Anthropic’s small, quick model.": "Anthropicの小さくて速いモデルです。",
+  "Google’s quick model.": "Googleの速いモデルです。",
+  "Your voice and screen go to OpenRouter and Google.":
+    "音声と画面はOpenRouterとGoogleに送信されます。",
+  "Quick, and sees your screen well.": "速く、画面もよく見ます。",
+  "Better at long tasks. Uses more of your plan.":
+    "長いタスクが得意です。プランの使用量は多めです。",
+  "The most capable. Uses the most of your plan.":
+    "最も高性能です。プランの利用量を最も多く消費します。",
+  "Your server": "自分のサーバー",
+  "On-device AI": "オンデバイスAI",
+  "Use another AI": "別のAIを使う",
+  "Opensky can’t hear you": "Openskyが音声を聞き取れません",
+  "Check that the microphone is on and that Opensky may use it. You can still type.":
+    "マイクがオンで、Openskyが使用できるようになっているか確認してください。テキスト入力は引き続き使えます。",
+  "Opensky isn’t allowed to click": "Openskyにクリックの許可がありません",
+  "Turn on “Click and type” and Opensky will finish this for you.":
+    "「クリックと入力」をオンにすると、Openskyがこの操作を完了します。",
+  "Windows protects this window": "Windowsがこのウィンドウを保護しています",
+  "It’s running as administrator, so Opensky can’t click here. You can do this step, then carry on.":
+    "管理者として実行されているため、Openskyはここをクリックできません。この手順だけ手動で行い、その後続けてください。",
+  "ChatGPT needs you to sign in": "ChatGPTへのサインインが必要です",
+  "Sign in to carry on. Your settings are still here.":
+    "続けるにはサインインしてください。設定はそのまま残っています。",
+  "You’ve reached your {service} limit": "{service}の上限に達しました",
+  "It comes back when your plan resets. Quick commands still work.":
+    "プランがリセットされると復旧します。クイックコマンドは引き続き使えます。",
+  "Check your credit with {service}, or try again soon. Quick commands still work.":
+    "{service}のクレジット残高を確認するか、しばらくしてからもう一度お試しください。クイックコマンドは引き続き使えます。",
+  "{service} didn’t accept your key": "{service}がキーを承認しませんでした",
+  "It may have been deleted or replaced. Paste a new one to carry on.":
+    "キーが削除または置き換えられた可能性があります。続けるには新しいキーを貼り付けてください。",
+  "Paste a new key": "新しいキーを貼り付け",
+  "Can’t reach {service}": "{service}に接続できません",
+  "Check your internet connection. Quick commands like “Scroll down” still work.":
+    "インターネット接続を確認してください。「下にスクロール」のようなクイックコマンドは引き続き使えます。",
+  "Your server isn’t answering": "サーバーが応答していません",
+  "Check that {service} is open on {computer}.":
+    "{computer}で{service}が開いているか確認してください。",
+  "Check that it’s on and on the same network as {computer}.":
+    "電源が入っていて、{computer}と同じネットワークに接続されているか確認してください。",
+  "The model isn’t here yet": "モデルがまだありません",
+  "The download needs to finish first. Quick commands already work.":
+    "まずダウンロードを完了する必要があります。クイックコマンドはすでに使えます。",
+  "Open the download": "ダウンロードを開く",
+  "The model on {computer} stopped": "{computer}のモデルが停止しました",
+  "Closing other large apps can help. Quick commands still work.":
+    "他の大きなアプリを閉じると改善する場合があります。クイックコマンドは引き続き使えます。",
+  "Not sent": "送信されていません",
+  "Not paid": "支払われていません",
+  "Nothing deleted": "何も削除されていません",
+  "Nothing moved": "何も移動されていません",
+  "Not recorded": "記録されていません",
+  "Not run": "実行されていません",
+  "“Turn on dark mode”": "「ダークモードをオンにして」",
+  "Turn on dark mode": "ダークモードをオンにする",
+  "Dark mode is on": "ダークモードがオンになりました",
+  "Changes a setting without the hunt.": "設定を探し回らずに変更します。",
+  "“Where do I turn on captions?”": "「字幕はどこでオンにできる？」",
+  "Points to it on your screen.": "画面上でその場所を指し示します。",
+  "“Where did I go over budget?”": "「どこで予算オーバーした？」",
+  "Where did I go over budget?": "どこで予算オーバーした？",
+  "Groceries and eating out": "食料品と外食",
+  "Reads the sheet in front of you and explains it.":
+    "表示中のシートを読み取って説明します。",
+  "“Put my screenshots in a folder”":
+    "「スクリーンショットをフォルダに入れて」",
+  "Put my screenshots in a folder": "スクリーンショットをフォルダに入れる",
+  "Moved 9 screenshots": "スクリーンショット9件を移動しました",
+  "Tidies up, and checks before it moves anything.":
+    "整理を行い、何かを移動する前に確認します。",
+  "“Fill in this form from the PDF”": "「PDFの内容でこのフォームを入力して」",
+  "Copies details from one window to another.":
+    "詳細をあるウィンドウから別のウィンドウへコピーします。",
+  "“What does this error mean?”": "「このエラーはどういう意味？」",
+  "Tells you in plain words, and what to do next.":
+    "分かりやすい言葉で説明し、次に何をすべきか伝えます。",
+  "You’re in control": "操作の主導権を握れます",
+  "Say or press Stop at any time to end what Opensky is doing.":
+    "いつでも「停止」と言うか停止ボタンを押すと、Openskyの作業を終了できます。",
+  "Some access is still off": "一部のアクセスがまだオフです",
+  "You can turn it on now, or carry on and do it later.":
+    "今オンにすることも、後で行うこともできます。",
+  "Let Opensky help on screen": "Openskyに画面上の操作を手伝わせる",
+  "macOS asks you to allow two things. Drag Opensky into each list and you’re done.":
+    "macOSでは2つの許可が必要です。Openskyをそれぞれのリストにドラッグすれば完了です。",
+  "Your desktop asks once. Pick a screen, turn on remote interaction, then press Share.":
+    "デスクトップで一度だけ確認が表示されます。画面を選び、リモート操作をオンにして、「共有」を押してください。",
+  "This one happens on your real computer, and it’s easy to undo.":
+    "これは実際のコンピューター上で行われ、簡単に元に戻せます。",
+  "Ask to switch it back whenever you like.":
+    "いつでも元に戻すよう依頼できます。",
+  "How do I make text bigger?": "文字を大きくするにはどうすればいい？",
+  "Ask how, and it shows you where to click.":
+    "方法を聞くと、クリックする場所を表示します。",
+  "Click it yourself, or ask Opensky to do it.":
+    "自分でクリックするか、Openskyに依頼してください。",
+  "Before it moves, sends or buys anything, it checks with you.":
+    "移動・送信・購入の前に、必ず確認します。",
+  "That’s all it takes": "これで完了です",
+  "Opensky always asks before a step like that.":
+    "Openskyはそのような手順の前に必ず確認します。",
+  "Menu bar": "メニューバー",
+  Dock: "Dock",
+  Tray: "トレイ",
+  Taskbar: "タスクバー",
+  "Any page": "どのページでも",
+  "Any app": "どのアプリでも",
+  "Any keys": "どのキーでも",
+  "Where you’re typing": "入力中の場所",
+  "Then “Click 6”": "次に「6をクリック」",
+  "To the clipboard": "クリップボードへ",
+  "Seconds of video": "動画の秒数",
+  "The local model isn’t part of this version of Opensky.":
+    "ローカルモデルはこのバージョンのOpenskyには含まれていません。",
+  "I couldn’t locate that control.":
+    "そのコントロールを見つけられませんでした。",
+  "Ask a follow-up…": "続けて質問…",
+  Send: "送信",
+  "That didn’t work": "うまくいきませんでした",
+  "Recording, {now} of {total}": "記録中 {now} / {total}",
+  Answering: "回答中",
+  "Press + below the list, then choose Opensky. Finder shows where it is.":
+    "リストの下の + を押して、Openskyを選んでください。Finderに場所が表示されます。",
+  "Drag Opensky into the list": "Openskyをリストにドラッグ",
+  "This turns on “Click and type”. Your Mac may ask for Touch ID.":
+    "これで「クリックと入力」がオンになります。MacでTouch IDを求められる場合があります。",
+  "This turns on “See your screen”. If your Mac offers “Quit & Reopen”, choose it.":
+    "これで「画面を見る」がオンになります。Macで「終了して再度開く」と表示されたら、それを選んでください。",
+  "Not now": "後で",
+  "Add Opensky to the list": "Openskyをリストに追加",
+  "Paused. You took over.": "一時停止中。操作を引き継ぎました。",
+  Paused: "一時停止中",
+  "Carry on": "続ける",
+  "You can keep working.": "そのまま作業を続けられます。",
+  "Opensky asks again": "Openskyが再び確認します",
+  "Opensky asks less now": "Openskyの確認が減りました",
+  "It checks with you only when it matters, like before paying or deleting. You can go back to approving every step.":
+    "支払いや削除の前など、重要な場合にのみ確認します。各手順を承認する設定に戻すこともできます。",
+  "You switched AI, so it checks with you before anything that matters.":
+    "AIを切り替えたため、重要な操作の前に確認します。",
+  Change: "変更",
+  Ready: "準備完了",
+  "Finish setup": "セットアップを完了",
+  "Turn on microphone": "マイクをオンにする",
+  "Turn on access": "アクセスをオンにする",
+  "Stopped. Press Esc again to hide.":
+    "停止しました。もう一度Escキーを押すと非表示になります。",
+  "Opening {name}": "{name}を開いています",
+  "Saved to Movies": "ムービーに保存しました",
+  "Saved to Videos": "ビデオに保存しました",
+  "Didn’t catch that. Try again?":
+    "聞き取れませんでした。もう一度お試しください。",
+  "Connecting to {service}": "{service}に接続中",
+  "Voice couldn’t start": "音声を開始できませんでした",
+  "Type instead": "代わりに入力する",
+  "Try again": "もう一度試す",
+  "Looking at your screen": "画面を確認中",
+  "Couldn’t find that on your screen.": "画面上で見つかりませんでした。",
+  "Ask Opensky": "Openskyに聞く",
+  "Stop listening": "聞き取りを停止",
+  "Settings…": "設定…",
+  "Check for updates": "アップデートを確認",
+  "this Mac": "このMac",
+  "this PC": "このPC",
+  "this computer": "このコンピューター",
+  Automatic: "自動",
+  "Turned off by whoever manages this computer":
+    "このコンピューターの管理者によりオフにされています",
+  Help: "ヘルプ",
+  "Turn on": "オンにする",
+  On: "オン",
+  Off: "オフ",
+  "To hear you": "音声を聞き取るため",
+  "Click and type": "クリックと入力",
+  "Only when you ask for something": "依頼したときのみ",
+  "See your screen": "画面を見る",
+  "To find the right button": "正しいボタンを見つけるため",
+  "To find the right button, and to check its work":
+    "正しいボタンを見つけ、作業を確認するため",
+  "Not set up yet": "まだ設定されていません",
+  "Signed in": "サインイン済み",
+  "On {computer}": "{computer}上",
+  "Key from {variable}": "{variable}からのキー",
+  "Key saved on {computer}": "{computer}に保存されたキー",
+  "Your AI": "使用するAI",
+  Voice: "音声",
+  "Heard by {service}": "{service}が聞き取ります",
+  "Turned into text on {computer}": "{computer}でテキストに変換されます",
+  "Ask before": "事前に確認",
+  Access: "アクセス権限",
+  "Something is off": "オフになっている項目があります",
+  "Everything is on": "すべてオンになっています",
+  Shortcut: "ショートカット",
+  "Not set": "未設定",
+  "Show Opensky in": "Openskyの表示場所",
+  Both: "両方",
+  "Open at login": "ログイン時に開く",
+  More: "もっと見る",
+  "Version {version}": "バージョン {version}",
+  "The one you chose": "選択したモデル",
+  Switch: "切り替え",
+  "Switch AI": "AIを切り替え",
+  Suggested: "おすすめ",
+  "More models": "その他のモデル",
+  Speed: "速度",
+  "Fast uses more of your plan": "「高速」はプランの使用量が多くなります",
+  Normal: "通常",
+  Fast: "高速",
+  "Live conversation": "ライブ会話",
+  "Your voice and screen go to {service} while you talk":
+    "話している間、音声と画面が{service}に送信されます",
+  "Follows along as you talk. Costs more.":
+    "話しながらそのままついてきます。料金は高くなります。",
+  "Search models": "モデルを検索",
+  "Nothing found. Only models that can see are listed.":
+    "見つかりませんでした。画面を見られるモデルだけが表示されます。",
+  "Uses the plan you already have": "既存のプランをそのまま使います",
+  "Private and free. One 1.9 GB download.":
+    "プライベートで無料です。1.9 GBのダウンロードが1回必要です。",
+  "API key": "APIキー",
+  "OpenAI, Google, OpenRouter, Vercel and more":
+    "OpenAI、Google、OpenRouter、Vercelなど",
+  "OpenAI, Google, OpenRouter, Vercel and more.":
+    "OpenAI、Google、OpenRouter、Vercelなどに対応しています。",
+  "Your own server": "自分のサーバー",
+  "On your network or online": "ネットワーク内でもオンラインでも",
+  "Your current AI stays connected until the new one works.":
+    "新しいAIが動作するまで、現在のAIが接続されたままになります。",
+  "Say it instead of typing": "入力する代わりに話す",
+  "You can still type": "入力もできます",
+  "Start listening when Opensky opens": "Openskyを開いたときに聞き取りを開始",
+  "{service} hears you directly while you talk.":
+    "話している間、{service}が音声を直接聞きます。",
+  "Turn speech into text on {computer}": "{computer}で音声をテキストに変換",
+  "The sound is never saved or sent": "音声が保存・送信されることはありません",
+  "Off. ChatGPT hears you directly.": "オフ。ChatGPTが音声を直接聞きます。",
+  "This ChatGPT model can’t hear you. Open Settings → Voice and turn speech into text on this computer.":
+    "このChatGPTモデルは音声を聞けません。設定 → 音声を開き、このコンピューターで音声をテキストに変換するようにしてください。",
+  "Speech is turned into text on {computer}. The sound is never saved or sent.":
+    "音声は{computer}でテキストに変換されます。音声が保存・送信されることはありません。",
+  "Search {count} languages": "{count}件の言語を検索",
+  "Search languages": "言語を検索",
+  "Switches as you do": "話す言語に合わせて切り替わります",
+  "Typing only": "入力のみ",
+  "No language with that name.": "その名前の言語はありません。",
+  "Moving, sending, buying, deleting or recording.":
+    "移動、送信、購入、削除、記録のとき。",
+  "Moving, sending, buying, deleting": "移動、送信、購入、削除",
+  "Every click and keystroke": "すべてのクリックとキー入力",
+  "Slower. You approve each step.": "遅くなります。各ステップで承認します。",
+  Never: "確認しない",
+  "Never asks": "確認しません",
+  "Opensky acts without checking with you.": "Openskyは確認せずに操作します。",
+  "A wrong click could send, buy or delete something. Stop still works at any time.":
+    "誤ったクリックで送信・購入・削除してしまうことがあります。停止はいつでも使えます。",
+  "You can always say or press Stop.":
+    "いつでも「停止」と言うか、停止ボタンを押せます。",
+  "The test stays on {computer}.": "テストは{computer}内だけで行われます。",
+  "Test everything": "すべてテスト",
+  "Testing…": "テスト中…",
+  "Tested just now. Everything works.":
+    "たった今テストしました。すべて正常です。",
+  "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Opensky.":
+    "このデスクトップではアプリから設定できません。キーボード設定で、Openskyを開くショートカットを追加してください。",
+  "Opens and hides Opensky from any app.":
+    "どのアプリからでもOpenskyを開いたり隠したりできます。",
+  "What you can say": "話せるコマンド",
+  "Quick commands that skip your AI": "AIを介さないクイックコマンド",
+  Instructions: "指示",
+  "How Opensky should work with you": "Openskyの作業方法",
+  "Pause when I move the mouse": "マウスを動かしたら一時停止",
+  Easily: "敏感に",
+  Less: "控えめに",
+  "Slower mouse": "マウスをゆっくりに",
+  "So you can follow along": "動きを目で追えるように",
+  "Share button names": "ボタン名を共有",
+  "Helps your AI find things. Names can include private text.":
+    "AIが項目を見つけやすくなります。名前にプライベートなテキストが含まれる場合があります。",
+  Updates: "アップデート",
+  "Set up again": "再設定",
+  "These happen right away, without your AI.":
+    "AIを介さず、すぐに実行されます。",
+  "For example: use metric units, and keep emails short.":
+    "例：メートル法を使い、メールは短くしてください。",
+  "Sent to {service} with your requests. Don’t put passwords here.":
+    "リクエストと一緒に{service}に送信されます。ここにパスワードを書かないでください。",
+  Save: "保存",
+  "Check every day": "毎日確認",
+  "Opensky keeps itself up to date": "Openskyが自動で最新状態を保ちます",
+  "Once a day, it gets new versions from GitHub and installs them when you quit. GitHub sees your internet address, but nothing you say or do.":
+    "1日1回、GitHubから新しいバージョンを取得し、終了時にインストールします。GitHubに伝わるのはインターネットアドレスだけで、発言や操作の内容は伝わりません。",
+  "This copy can’t update itself. Download the new one.":
+    "このコピーは自動更新できません。新しいものをダウンロードしてください。",
+  "Update automatically": "自動でアップデート",
+  "Restart to update": "再起動してアップデート",
+  "Opensky checks for updates": "Openskyがアップデートを確認します",
+  "Once a day, it asks GitHub if there’s a new version. GitHub sees your internet address, but nothing you say or do.":
+    "1日1回、新しいバージョンがあるかGitHubに確認します。GitHubに伝わるのはインターネットアドレスだけで、発言や操作の内容は伝わりません。",
+  "Keep on": "オンにしておく",
+  "Turn off": "オフにする",
+  "Check now": "今すぐ確認",
+  "switching keyboards": "キーボードの切り替え",
+  "Hold Control, Option or Command and press another key with it.":
+    "Control、Option、Commandのいずれかを押しながら、別のキーを押してください。",
+  "{app} already uses this one. Pick another.":
+    "{app}がすでにこのショートカットを使っています。別のものを選んでください。",
+  "Another app already uses this one. Pick another.":
+    "別のアプリがすでにこのショートカットを使っています。別のものを選んでください。",
+  "Keep {keys}": "{keys}のままにする",
+  "Press the keys you want": "使いたいキーを押してください",
+  "Use Control, Option or Command with another key.":
+    "Control、Option、Commandのいずれかを、別のキーと組み合わせてください。",
+  "Use Ctrl or Alt with another key.":
+    "CtrlまたはAltを、別のキーと組み合わせてください。",
+  Back: "戻る",
+  "Step {now} of {total}": "全{total}ステップ中{now}ステップ目",
+  "Your computer, by voice": "コンピューターを、声で。",
+  "Say what you want, or type it. Opensky sees your screen and does the clicking.":
+    "したいことを話すか入力してください。Openskyが画面を見て、クリックを代行します。",
+  "Set up Opensky": "Openskyを設定",
+  "Voice needs one more step": "音声にはもう1ステップ必要です",
+  "The built-in voice isn’t in the Linux app yet. You can add it with a short guide, or type for now.":
+    "Linuxアプリには内蔵音声がまだ入っていません。短いガイドで追加するか、今は入力で使ってください。",
+  "Open the guide": "ガイドを開く",
+  "Type for now": "今は入力で使う",
+  "The microphone is off": "マイクがオフになっています",
+  "Microphone is off": "マイクがオフです",
+  "Wrong button? Easy to fix. macOS only asks once, so the switch is now in System Settings. Opensky takes you straight to it.":
+    "押し間違えましたか？簡単に直せます。macOSは一度しか確認しないため、スイッチはシステム設定にあります。Openskyがその画面を直接開きます。",
+  "Windows keeps the switch in Settings. Opensky takes you straight to it.":
+    "Windowsではスイッチが設定にあります。Openskyがその画面を直接開きます。",
+  "Let Opensky hear you": "Openskyに声を聞かせる",
+  "Press the button, then choose Allow when your Mac asks. Your speech turns into text right on this Mac.":
+    "ボタンを押し、Macに確認されたら「許可」を選んでください。音声はこのMac上でそのままテキストに変換されます。",
+  "Press the button and start talking. Your speech turns into text right on this computer.":
+    "ボタンを押して話し始めてください。音声はこのコンピューター上でそのままテキストに変換されます。",
+  "Continue without voice": "音声なしで続ける",
+  "Open Microphone Settings": "マイク設定を開く",
+  "Things you can say": "こんなふうに言ってみてください",
+  "Say {phrase}": "「{phrase}」と言ってみてください",
+  "Type {phrase}": "「{phrase}」と入力してみてください",
+  "Go ahead. It’s listening.": "どうぞ。聞き取っています。",
+  Skip: "スキップ",
+  "Nothing yet. Check that the right microphone is selected, or skip this.":
+    "まだ聞こえません。正しいマイクが選択されているか確認するか、スキップしてください。",
+  "Choose your AI": "AIを選ぶ",
+  "It reads your screen and works out the steps. You can switch any time.":
+    "画面を読み取り、手順を考えます。いつでも切り替えられます。",
+  "Use ChatGPT": "ChatGPTを使う",
+  "Sign in with the account you have. Requests count toward your plan.":
+    "お持ちのアカウントでサインインしてください。リクエストはプランの使用量にカウントされます。",
+  "Best for most people": "ほとんどの人におすすめ",
+  "Keep it on {computer}": "{computer}内だけで使う",
+  "Use an API key": "APIキーを使う",
+  "Connect your own server": "自分のサーバーを接続",
+  "On your network or online, if it’s OpenAI compatible.":
+    "OpenAI互換であれば、ネットワーク内でもオンラインでも使えます。",
+  "Keep {service}": "{service}のままにする",
+  "Decide later": "後で決める",
+  "Only when it matters": "重要なときだけ",
+  "Click “{name}”?": "「{name}」をクリックしますか？",
+  "Double-click “{name}”?": "「{name}」をダブルクリックしますか？",
+  "Right-click “{name}”?": "「{name}」を右クリックしますか？",
+  "Opensky will press {keys} in {app}.": "Openskyが{app}で{keys}を押します。",
+  "Opensky will press {keys}.": "Openskyが{keys}を押します。",
+  "Opensky will click “{name}” in {app}.":
+    "Openskyが{app}で「{name}」をクリックします。",
+  "Opensky will click “{name}”.": "Openskyが「{name}」をクリックします。",
+  "Opensky can’t read what this button does. Check the picture first.":
+    "Openskyはこのボタンの役割を読み取れません。先に画像を確認してください。",
+  "Pay for this?": "支払いますか？",
+  "Don’t pay": "支払わない",
+  "Delete this?": "削除しますか？",
+  "Keep it": "そのまま残す",
+  "Send this?": "これを送信しますか？",
+  "Don’t send": "送信しない",
+  "Run this command?": "このコマンドを実行しますか？",
+  "Don’t run": "実行しない",
+  "Move or rename this?": "これを移動または名前変更しますか？",
+  "Record your screen for {seconds} seconds?":
+    "画面を{seconds}秒間録画しますか？",
+  "Video only, no sound. It saves to your Movies folder.":
+    "映像のみで、音声はありません。ムービーフォルダに保存されます。",
+  "Video only, no sound. It saves to your Videos folder.":
+    "映像のみで、音声はありません。ビデオフォルダに保存されます。",
+  "Copy a picture of your screen?": "画面の画像をコピーしますか？",
+  "It replaces what’s on your clipboard.":
+    "クリップボードの内容が置き換わります。",
+  "Type this?": "これを入力しますか？",
+  "Press {keys}?": "{keys}を押しますか？",
+  "In {app}.": "対象は{app}です。",
+  "This can give access or accept terms.":
+    "これによりアクセスを許可したり、規約に同意したりする場合があります。",
+  "Click here?": "ここをクリックしますか？",
+  Allow: "許可",
+  "Click Allow or press {keys}. Voice can’t approve this.":
+    "「許可」をクリックするか、{keys}を押してください。音声では承認できません。",
+  "Click Allow to continue. Voice can’t approve this.":
+    "続行するには「許可」をクリックしてください。音声では承認できません。",
+  "Say “Allow” or “{no}”": "「許可」または「{no}」と言ってください",
+  "{keys} allows. Esc cancels.": "{keys}で許可、Escでキャンセルします。",
+  "Waiting for you": "入力を待っています",
+  "Scroll to the end first": "先に最後までスクロールしてください",
+  "Starting voice…": "音声を開始しています…",
+  "Part of Opensky’s voice is missing. Install Opensky again to use it. You can still type.":
+    "Openskyの音声機能の一部がありません。使用するにはOpenskyを再インストールしてください。テキスト入力は引き続き利用できます。",
+  "Voice couldn’t start. Try again, or reopen Opensky. You can still type.":
+    "音声を開始できませんでした。もう一度お試しいただくか、Openskyを開き直してください。テキスト入力は引き続き利用できます。",
+  "Voice stopped unexpectedly. Try again.":
+    "音声が予期せず停止しました。もう一度お試しください。",
+  "Choose TrustedRouter for this key.":
+    "このキーにはTrustedRouterを選択してください。",
+  "Try scroll, screenshot, open or label.":
+    "scroll、screenshot、open、labelなどをお試しください。",
+  "Paused · The target changed. Ask again.":
+    "一時停止中 · 対象が変わりました。もう一度依頼してください。",
+  "Focus a window before opening Opensky.":
+    "Openskyを開く前に、ウィンドウにフォーカスしてください。",
+  "Use one active display on niri or Sway.":
+    "niriまたはSwayでは、アクティブなディスプレイを1台だけ使用してください。",
+  "Check your niri or Sway session.":
+    "niriまたはSwayのセッションを確認してください。",
+  "Cannot read the Wayland session.": "Waylandセッションを読み取れません。",
+  "Display changed. Ask again.":
+    "ディスプレイが変わりました。もう一度依頼してください。",
+  Marked: "マーク済み",
+  "Say or type “click 1” or “hide numbers”.":
+    "「click 1」または「hide numbers」と言うか入力してください。",
+  "Numbers hidden.": "番号を非表示にしました。",
+  "No matching number. Try “show numbers”.":
+    "一致する番号がありません。「show numbers」をお試しください。",
+  "No supported controls found in the active window.":
+    "アクティブなウィンドウに対応するコントロールが見つかりませんでした。",
+  "Stop live sharing before showing numbers.":
+    "番号を表示する前に、ライブ共有を停止してください。",
+  Language: "言語",
+  "OpenAI-compatible API": "OpenAI互換API",
+  "These steps came back as text and didn’t run. Choose a model that supports native tool calls.":
+    "これらの手順はテキストとして返され、実行されませんでした。ネイティブのツール呼び出しに対応したモデルを選択してください。",
+  "Allow Accessibility to click and type.":
+    "クリックと入力ができるよう、アクセシビリティを許可してください。",
+  "Standard apps only. Windows protects elevated windows.":
+    "標準アプリのみ対応しています。Windowsは管理者権限のウィンドウを保護します。",
+  "Hyprland tools found. Use one display.":
+    "Hyprlandツールが見つかりました。ディスプレイを1台だけ使用してください。",
+  "X11 input via xdotool.": "xdotool経由のX11入力です。",
+  "Install grim to capture your display.":
+    "ディスプレイをキャプチャするにはgrimをインストールしてください。",
+  "Drag to move Opensky": "ドラッグしてOpenskyを移動",
+  "Ask Opensky…": "Openskyに依頼…",
+  Command: "コマンド",
+  Settings: "設定",
+  Close: "閉じる",
+  Stop: "停止",
+  Model: "モデル",
+  Microphone: "マイク",
+  Continue: "続行",
+  "Start listening": "聞き取りを開始",
+  Cancel: "キャンセル",
+  "whisper-server at {url} timed out. Wait for the model to load, then refresh.":
+    "{url}のwhisper-serverがタイムアウトしました。モデルが読み込まれるまで待ってから、更新してください。",
+  "Cannot reach whisper-server at {url}. Start it on this computer. You can still type.":
+    "{url}のwhisper-serverに接続できません。このコンピューターで起動してください。テキスト入力は引き続き利用できます。",
+  "The service at {url} did not report ready. Check the whisper-server port and model.":
+    "{url}のサービスから準備完了の応答がありませんでした。whisper-serverのポートとモデルを確認してください。",
+  "Choose a model first.": "先にモデルを選択してください。",
+  Listening: "聞き取り中",
+  Working: "作業中",
+  "Quit Opensky": "Openskyを終了",
+  "Opensky · Sharing screen and microphone": "Opensky · 画面とマイクを共有中",
+  "Opensky · Listening": "Opensky · 聞き取り中",
+  "Opensky · Working": "Opensky · 作業中",
+  "Listening…": "聞き取り中…",
+  "Whisper didn’t recognize a command. Try again or type it.":
+    "Whisperがコマンドを認識できませんでした。もう一度お試しいただくか、入力してください。",
+  Done: "完了",
+  "Screenshot copied": "スクリーンショットをコピーしました",
+  "Connecting to ChatGPT…": "ChatGPTに接続中…",
+  "The Gemini Live connection was refused. Check your network or proxy settings.":
+    "Gemini Liveへの接続が拒否されました。ネットワークまたはプロキシ設定を確認してください。",
+  "Could not reach Gemini Live. Check your network or proxy settings.":
+    "Gemini Liveに接続できませんでした。ネットワークまたはプロキシ設定を確認してください。",
+  "Could not verify the Gemini Live server certificate. Check your device clock or contact your network administrator.":
+    "Gemini Liveサーバーの証明書を確認できませんでした。デバイスの時刻を確認するか、ネットワーク管理者にお問い合わせください。",
+  "Gemini Live connection failed. Try again.":
+    "Gemini Liveへの接続に失敗しました。もう一度お試しください。",
+  "{provider} timed out. Try again.":
+    "{provider}がタイムアウトしました。もう一度お試しください。",
+  "The response from {provider} ended early. Check your connection.":
+    "{provider}からの応答が途中で終了しました。接続を確認してください。",
+  "Could not resolve {provider}. Check your network and DNS.":
+    "{provider}を解決できませんでした。ネットワークとDNSを確認してください。",
+  "The {provider} connection was refused. Check your network or proxy settings.":
+    "{provider}への接続が拒否されました。ネットワークまたはプロキシ設定を確認してください。",
+  "Could not reach {provider}. Check your network or proxy settings.":
+    "{provider}に接続できませんでした。ネットワークまたはプロキシ設定を確認してください。",
+  "Could not verify the {provider} server certificate. Check your device clock or contact your network administrator.":
+    "{provider}サーバーの証明書を確認できませんでした。デバイスの時刻を確認するか、ネットワーク管理者にお問い合わせください。",
+  "{provider} request failed. Check your network and API key.":
+    "{provider}へのリクエストに失敗しました。ネットワークとAPIキーを確認してください。",
+  "OpenAI Realtime connection timed out. Try again.":
+    "OpenAI Realtimeへの接続がタイムアウトしました。もう一度お試しください。",
+  "Could not resolve OpenAI Realtime. Check your network and DNS.":
+    "OpenAI Realtimeを解決できませんでした。ネットワークとDNSを確認してください。",
+  "Could not reach OpenAI Realtime. Check your network or proxy settings.":
+    "OpenAI Realtimeに接続できませんでした。ネットワークまたはプロキシ設定を確認してください。",
+  "Could not verify the OpenAI Realtime server certificate. Check your device clock or contact your network administrator.":
+    "OpenAI Realtimeサーバーの証明書を確認できませんでした。デバイスの時刻を確認するか、ネットワーク管理者にお問い合わせください。",
+  "OpenAI Realtime connection failed. Try again.":
+    "OpenAI Realtimeへの接続に失敗しました。もう一度お試しください。",
+  "OpenAI Realtime is temporarily unavailable. Try again shortly.":
+    "OpenAI Realtimeは一時的に利用できません。少し待ってからもう一度お試しください。",
+  "Check your OpenAI API key.": "OpenAI APIキーを確認してください。",
+  "Check your OpenAI API key and access to this Realtime model.":
+    "OpenAI APIキーと、このRealtimeモデルへのアクセス権を確認してください。",
+  "OpenAI rate limit or quota reached. Check your usage and try again.":
+    "OpenAIのレート制限または上限に達しました。使用量を確認してから、もう一度お試しください。",
+  "OpenAI Realtime refused the connection.":
+    "OpenAI Realtimeが接続を拒否しました。",
+  "Enter a base URL like https://gateway.example.com/v1 without credentials, a query or a fragment.":
+    "認証情報、クエリ、フラグメントを含まない、https://gateway.example.com/v1 のようなベースURLを入力してください。",
+  "Enter the base URL without repeated /chat/completions paths.":
+    "/chat/completionsパスを繰り返さずにベースURLを入力してください。",
+  "Install a local vision model in Ollama.":
+    "Ollamaにローカルのビジョンモデルをインストールしてください。",
+  "Start Ollama to list installed models.":
+    "インストール済みモデルを表示するにはOllamaを起動してください。",
+  "This Studio model can’t see the screen. For Qwen4, choose 10 GB Memory Saver or turn it off.":
+    "このStudioモデルは画面を見ることができません。Qwen4の場合は、10 GBのMemory Saverを選択するか、オフにしてください。",
+  "Looking…": "確認中…",
+  "Paused · You took control": "一時停止中 · 手動操作に切り替わりました",
+  Later: "後で",
+  OK: "OK",
+  "Checking for updates…": "アップデートを確認中…",
+  "Opensky is up to date": "Openskyは最新です",
+  "You’re running {version}. No newer compatible download is available.":
+    "現在のバージョンは{version}です。対応する新しいダウンロードはありません。",
+  "Opensky {version} is available": "Opensky {version}が利用可能です",
+  "Current version {version}. Download the update now? You’ll choose when to restart.":
+    "現在のバージョンは{version}です。アップデートを今すぐダウンロードしますか？再起動のタイミングは後で選択できます。",
+  "Current version {version}. Open the release page to update this installation manually.":
+    "現在のバージョンは{version}です。リリースページを開いて、このインストールを手動でアップデートしてください。",
+  "Download update": "アップデートをダウンロード",
+  "View release": "リリースを見る",
+  "Update downloaded": "アップデートをダウンロードしました",
+  "Opensky {version} is ready": "Opensky {version}の準備ができました",
+  "A session is active": "セッションが実行中です",
+  "Stop the session before restarting.":
+    "再起動する前にセッションを停止してください。",
+  "Couldn’t complete the update": "アップデートを完了できませんでした",
+  "Check your connection or download a release from GitHub.":
+    "接続を確認するか、GitHubからリリースをダウンロードしてください。",
+  "View releases": "リリース一覧を見る",
+  "Unknown connection.": "不明な接続です。",
+  "Use a locally installed model.":
+    "ローカルにインストールされたモデルを使用してください。",
+  "Select a supported Gemini Live model.":
+    "対応しているGemini Liveモデルを選択してください。",
+  "The environment key is active.": "環境変数のキーが有効です。",
+  "Choose Vercel AI Gateway for this key.":
+    "このキーにはVercel AI Gatewayを選択してください。",
+  "Use a Vercel AI Gateway API key.":
+    "Vercel AI GatewayのAPIキーを使用してください。",
+  "Choose OpenRouter for this key.":
+    "このキーにはOpenRouterを選択してください。",
+  "Use an OpenRouter key beginning with sk-or-.":
+    "sk-or-で始まるOpenRouterキーを使用してください。",
+  "Use a Gemini API key from Google AI Studio.":
+    "Google AI StudioのGemini APIキーを使用してください。",
+  "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY.":
+    "システムのキーストアのロックを解除するか、OPENSKY_CUSTOM_BASE_URLとOPENSKY_CUSTOM_API_KEYの両方を設定してください。",
+  "Unexpected sign-in location.": "予期しないサインイン場所です。",
+  "Sign-in timed out. Try again.":
+    "サインインがタイムアウトしました。もう一度お試しください。",
+  "Sign-in was cancelled.": "サインインがキャンセルされました。",
+  "Sign-in cancelled.": "サインインをキャンセルしました。",
+  "Microphone access is restricted by this Mac’s policy.":
+    "このMacのポリシーにより、マイクへのアクセスが制限されています。",
+  "Turn on Opensky in System Settings → Privacy & Security → Microphone. Then quit and reopen Opensky.":
+    "システム設定 → プライバシーとセキュリティ → マイクでOpenskyをオンにしてください。その後、Openskyを終了して開き直してください。",
+  "Choose a connection in Settings and save before sharing your screen.":
+    "画面を共有する前に、設定で接続を選択して保存してください。",
+  "Local Whisper took more than {seconds} seconds. Try a shorter command or a smaller Whisper model.":
+    "ローカルWhisperに{seconds}秒以上かかりました。短いコマンドか、より小さいWhisperモデルをお試しください。",
+  "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
+    "ローカルモデルの応答に{seconds}秒以上かかりました。より小さいモデルか、短い依頼をお試しください。",
+  "Use GNOME, Hyprland or an X11 session.":
+    "GNOME、Hyprland、またはX11セッションを使用してください。",
+  "Choose a display and turn on “Allow Remote Interaction”.":
+    "ディスプレイを選択し、「Allow Remote Interaction」をオンにしてください。",
+  "Uses the same GNOME permission as desktop control.":
+    "デスクトップ操作と同じGNOME権限を使用します。",
+};
+
 const translations = {
   __proto__: null,
+  ja: japanese,
   ko: korean,
   "zh-Hans": simplifiedChinese,
   "zh-Hant": traditionalChinese,
 };
 
 function language(locale) {
+  if (/^ja(?:[-_]|$)/i.test(locale)) return "ja";
   if (/^ko(?:[-_]|$)/i.test(locale)) return "ko";
   if (!/^zh(?:[-_]|$)/i.test(locale)) return "en";
   // A script subtag takes precedence over the region (e.g. zh-Hans-HK).
@@ -2427,6 +3224,7 @@ if (typeof module !== "undefined")
     translate,
     translateDocument,
     tables: {
+      ja: japanese,
       ko: korean,
       "zh-Hans": simplifiedChinese,
       "zh-Hant": traditionalChinese,
