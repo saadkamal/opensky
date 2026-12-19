@@ -344,7 +344,13 @@ async function startVoice(automatic, trialId) {
   voice = true;
   show("listening");
   const mic = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+    audio: {
+      channelCount: 1,
+      echoCancellation: true,
+      noiseSuppression: true,
+      // ponytail: let users pick the mic; default recording device otherwise.
+      ...(prefs?.micDevice ? { deviceId: prefs.micDevice } : {}),
+    },
   });
   if (v !== version) {
     mic.getTracks().forEach((t) => t.stop());

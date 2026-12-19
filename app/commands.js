@@ -14,6 +14,7 @@ const programs = {
   camera: ["Photo Booth", "microsoft.windows.camera:"],
   spotify: ["Spotify", "spotify:"],
   chrome: ["Google Chrome", "chrome.exe"],
+  firefox: ["Firefox", "firefox.exe"],
   slack: ["Slack", "slack:"],
   textedit: ["TextEdit", "notepad.exe"],
   notepad: ["TextEdit", "notepad.exe"],

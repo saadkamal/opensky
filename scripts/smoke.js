@@ -39,6 +39,7 @@ process.env.OPENSKY_CUSTOM_BASE_URL = "https://gateway.example.com/team/v1/";
 delete process.env.OPENROUTER_API_KEY;
 delete process.env.TRUSTEDROUTER_API_KEY;
 delete process.env.GEMINI_API_KEY;
+delete process.env.FREELLMAPI_API_KEY;
 delete process.env.HYPRLAND_INSTANCE_SIGNATURE;
 // Never open a page, a system prompt or System Settings during the test.
 shell.opened = [];

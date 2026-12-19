@@ -165,6 +165,7 @@ const pages = {
               })
             : tr("Turned into text on {computer}", { computer: here() }),
       ),
+      section("mic", tr("Microphone"), tr("Select which one")),
       section("ask", tr("Ask before"), tr(askNames[prefs.reviewMode])),
       section(
         "access",
@@ -337,6 +338,39 @@ const pages = {
       ),
       tip(tr("Your current AI stays connected until the new one works.")),
     ];
+  },
+  mic() {
+    const box = h("div", null, tip(tr("Looking for microphones…")));
+    // ponytail: enumerate without capturing; labels unlock after any mic check.
+    navigator.mediaDevices?.enumerateDevices?.().then(
+      (devices) => {
+        const audio = devices.filter((d) => d.kind === "audioinput");
+        const list = [
+          {
+            value: "",
+            title: tr("System default"),
+            detail: tr("Follows computer audio settings"),
+          },
+          ...audio.map((d, i) => ({
+            value: d.deviceId,
+            title: d.label || tr("Microphone {index}", { index: i + 1 }),
+            detail: d.deviceId ? d.deviceId.slice(0, 16) + "…" : "",
+          })),
+        ];
+        box.replaceChildren(
+          choices(
+            tr("Microphone"),
+            list,
+            prefs.micDevice || "",
+            attempt(async (id) => {
+              applyPrefs(await sky.invoke("micDevice", id));
+            }),
+          ),
+        );
+      },
+      (error) => box.replaceChildren(tip(tr(reason(error)), "warn")),
+    );
+    return [box];
   },
   voice() {
     return [
@@ -620,6 +654,7 @@ const titles = {
   ai: ["Your AI", "main"],
   models: ["More models", "ai"],
   switch: ["Switch AI", "ai"],
+  mic: ["Microphone", "main"],
   voice: ["Voice", "main"],
   language: ["Language", "voice"],
   ask: ["Ask before", "main"],

@@ -704,6 +704,12 @@ const korean = {
 
   Microphone: "마이크",
 
+  "Select which one": "어떤 것을 선택할지",
+  "Looking for microphones…": "마이크를 찾는 중…",
+  "System default": "시스템 기본값",
+  "Follows computer audio settings": "컴퓨터 오디오 설정을 따릅니다",
+  "Microphone {index}": "마이크 {index}",
+
   Continue: "계속",
 
   "Start listening": "듣기 시작",
@@ -1427,6 +1433,12 @@ const simplifiedChinese = {
   Model: "模型",
 
   Microphone: "麦克风",
+
+  "Select which one": "选择其中一个",
+  "Looking for microphones…": "正在查找麦克风…",
+  "System default": "系统默认",
+  "Follows computer audio settings": "跟随电脑音频设置",
+  "Microphone {index}": "麦克风 {index}",
 
   Continue: "继续",
 
@@ -2216,6 +2228,12 @@ const traditionalChinese = {
   Model: "模型",
 
   Microphone: "麥克風",
+
+  "Select which one": "選擇其中一個",
+  "Looking for microphones…": "正在尋找麥克風…",
+  "System default": "系統預設",
+  "Follows computer audio settings": "跟隨電腦音訊設定",
+  "Microphone {index}": "麥克風 {index}",
 
   Continue: "繼續",
 

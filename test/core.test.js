@@ -72,6 +72,10 @@ test("reject malformed actions before executing a batch", () => {
     { action: "record", seconds: 60 },
   ])
     assert.throws(() => validate([{ action: "click" }, step]));
+  assert.throws(
+    () => validate([{ action: "open", text: "https://example.com/page" }]),
+    /Unsupported app/,
+  );
   validate([local("screenshot"), local("record 3")]);
 });
 test("cold request queues behind configuration and batches feedback on same socket", async () => {

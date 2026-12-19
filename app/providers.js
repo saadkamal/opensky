@@ -29,6 +29,7 @@ const names = {
   trustedrouter: "TrustedRouter",
   routerlive: "OpenRouter",
   gemini: "Google",
+  freellmapi: "FreeLLMAPI",
 };
 // Two ways to use one service share its key.
 const slots = {
@@ -42,6 +43,7 @@ const slots = {
   trustedrouter: "trustedRouterSecret",
   routerlive: "routerSecret",
   gemini: "geminiSecret",
+  freellmapi: "freellmapiSecret",
 };
 const variables = {
   openai: "OPENAI_API_KEY",
@@ -54,6 +56,7 @@ const variables = {
   trustedrouter: "TRUSTEDROUTER_API_KEY",
   routerlive: "OPENROUTER_API_KEY",
   gemini: "GEMINI_API_KEY",
+  freellmapi: "FREELLMAPI_API_KEY",
 };
 // Read only the provider settings we use. Keep credentials out of the
 // environment inherited by helpers, browsers and other apps we start.
@@ -90,6 +93,7 @@ const defaults = {
   studio: "",
   minicpm: "MiniCPM-o 4.5",
   chatgpt: "",
+  freellmapi: "auto",
 };
 
 // Keep existing fallback priority so adding another key does not reroute requests.
@@ -101,6 +105,7 @@ function availableKey(config, env = process.env) {
     "vercel",
     "deepseek",
     "trustedrouter",
+    "freellmapi",
   ].find((id) => env[variables[id]] || config[slots[id]]);
 }
 function modelSettings(config, env = process.env) {
@@ -120,12 +125,20 @@ function customEnvRoot(env) {
     return "";
   }
 }
+// The FreeLLMAPI router runs locally by default; overrides are stored per launch.
+const freellmapiDefaultRoot = "http://localhost:3001/v1";
+function freellmapiRoot(config) {
+  return config.freellmapiBaseUrl || freellmapiDefaultRoot;
+}
 function activeVariable(id, config, env) {
   if (
     id === "custom" &&
     (!config.customBaseUrl || config.customBaseUrl !== customEnvRoot(env))
   )
     return null;
+  // The FREELLMAPI_API_KEY environment variable is bound to the built-in
+  // router root; a stored override destination must carry its own key.
+  if (id === "freellmapi" && config.freellmapiBaseUrl) return null;
   return env[variables[id]] ? variables[id] : null;
 }
 function credentials(config, env = process.env) {
@@ -148,6 +161,10 @@ function readKey(id, config, storage, env = process.env) {
   const value = config[slots[id]];
   if (!value) return "";
   const secret = storage.decryptString(Buffer.from(value, "base64"));
+  if (id === "freellmapi") {
+    const prefix = freellmapiRoot(config) + "\n";
+    return secret.startsWith(prefix) ? secret.slice(prefix.length) : "";
+  }
   if (id !== "custom") return secret;
   // Also check at use time in case the preferences file was edited directly.
   const prefix = config.customBaseUrl + "\n";
@@ -215,6 +232,17 @@ function saveConfig(config, prefs, storage, env = process.env) {
       if (config.customBaseUrl) next.autoListen = false;
     }
   }
+  if (id === "freellmapi") {
+    const root = prefs.baseUrl
+      ? normalizeBaseUrl(prefs.baseUrl)
+      : freellmapiDefaultRoot;
+    if (prefs.baseUrl) next.freellmapiBaseUrl = root;
+    else delete next.freellmapiBaseUrl;
+    if (freellmapiRoot(config) !== root) {
+      delete next[slots.freellmapi];
+      next.autoListen = false;
+    }
+  }
   if (slots[id]) {
     const slot = slots[id];
     if (remove) delete next[slot];
@@ -260,7 +288,12 @@ function saveConfig(config, prefs, storage, env = process.env) {
             ? "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY."
             : "Unlock the system key store or set " + variables[id] + ".",
         );
-      const secret = id === "custom" ? next.customBaseUrl + "\n" + key : key;
+      const secret =
+        id === "custom"
+          ? next.customBaseUrl + "\n" + key
+          : id === "freellmapi"
+            ? freellmapiRoot(next) + "\n" + key
+            : key;
       next[slot] = storage.encryptString(secret).toString("base64");
     }
     if (id !== "custom" && !env[variables[id]] && !next[slot] && !remove)

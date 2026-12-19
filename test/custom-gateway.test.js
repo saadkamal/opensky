@@ -126,6 +126,45 @@ test("a custom environment key only works with its matching API root", () => {
     assert.equal(key(config, { ...env, OPENSKY_CUSTOM_BASE_URL: base }), "");
 });
 
+test("the FreeLLMAPI environment key only works at the built-in router root", () => {
+  const env = { FREELLMAPI_API_KEY: "router-key" };
+  const fl = (config, env = {}) => readKey("freellmapi", config, storage, env);
+  const saveFl = (config, changes = {}, env = {}) =>
+    saveConfig(
+      config,
+      {
+        provider: "freellmapi",
+        model: "auto",
+        autoListen: true,
+        preferences: "",
+        ...changes,
+      },
+      storage,
+      env,
+    );
+  const base = saveFl({}, {}, env);
+  assert.equal(fl(base, env), "router-key");
+  assert.equal(credentials(base, env).freellmapi.env, "FREELLMAPI_API_KEY");
+  // A stored override destination must carry its own key; env key and saved
+  // key both stop applying when the host or path changes.
+  for (const baseUrl of [
+    "http://localhost:3002/v1",
+    "http://localhost:3001/other",
+  ]) {
+    const next = saveFl(base, { baseUrl }, env);
+    assert.equal(next.autoListen, false);
+    assert.equal(next.freellmapiSecret, undefined);
+    assert.equal(fl(next, env), "");
+    assert.equal(credentials(next, env).freellmapi.env, null);
+    assert.equal(
+      fl(saveFl(next, { baseUrl, key: "own-key" }, env), env),
+      "own-key",
+    );
+  }
+  // Returning to the built-in root with no override re-uses the env key.
+  assert.equal(fl(saveFl(base, {}, env), env), "router-key");
+});
+
 test("a local gateway gets the transcript, tools and updated image, and cannot redirect the request", async (t) => {
   const requests = [];
   const server = createServer(async (req, res) => {

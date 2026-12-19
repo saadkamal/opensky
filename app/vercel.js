@@ -60,4 +60,22 @@ class CustomGateway extends WhisperGateway {
   }
 }
 
-module.exports = { Vercel, CustomGateway, WhisperGateway, gatewayModels };
+class FreeLLMAPI extends CustomGateway {
+  static label = "FreeLLMAPI";
+
+  constructor(key, options, request) {
+    super(
+      key,
+      { ...options, baseUrl: options.baseUrl || "http://localhost:3001/v1" },
+      request,
+    );
+  }
+}
+
+module.exports = {
+  Vercel,
+  CustomGateway,
+  WhisperGateway,
+  FreeLLMAPI,
+  gatewayModels,
+};

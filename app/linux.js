@@ -91,6 +91,7 @@ const apps = {
   calendar: ["gnome-calendar"],
   notes: ["obsidian"],
   chrome: ["chromium"],
+  firefox: ["firefox"],
   music: ["spotify"],
   spotify: ["spotify"],
   slack: ["slack"],

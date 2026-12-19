@@ -36,6 +36,7 @@ Opensky can click and type in apps with your desktop permissions. A model can mi
 | OpenAI Realtime | OpenAI receives microphone audio while Opensky is listening, plus prompts and selected screen images. |
 | Google AI Studio without Live | Whisper transcribes speech on this computer. For model requests, Google receives your text, recent conversation, tool results and a current screenshot. On the free plan, Google may use what you send to improve its products. |
 | [OpenAI-compatible API](#custom-gateways) | The server you choose receives your prompt or transcript, custom instructions, recent conversation, tool results and current screenshots. Whisper processes microphone audio locally. Exact built-in commands bypass the server. |
+| FreeLLMAPI | The router you run receives your text and screenshots and forwards them to the upstream free-tier providers you enable. Your microphone audio is transcribed locally by Whisper; a provider that bills no fee may still train on or store what it receives. |
 | Vercel AI Gateway | The model list comes from Vercel’s public catalog without credentials. Whisper transcribes speech on this computer. For model requests, Vercel and the selected upstream provider receive your text, recent conversation, tool results and a current screenshot. Exact built-in commands bypass the gateway. |
 | DeepSeek API | Whisper transcribes speech on this computer. For model requests, DeepSeek receives your text, recent conversation, tool results and a current screenshot. Your key is used to list models. Exact built-in commands bypass DeepSeek. |
 | OpenRouter API | OpenRouter and the providers it routes to receive text and screenshots. On macOS and Windows, Whisper transcribes speech on this computer. On Linux, they also receive voice clips if the model accepts audio. Opensky uses OpenRouter’s public catalog to list models. |
@@ -52,6 +53,8 @@ Only connect to a server you trust to see your screen and suggest desktop action
  Opensky rejects redirects, credentials in the URL, query strings and fragments. The URL is stored in plain text, so keep secrets out of the path too.
 
 Enter a key when you connect your server, if it needs one, or set both `OPENSKY_CUSTOM_BASE_URL` and `OPENSKY_CUSTOM_API_KEY` before starting Opensky. The environment key takes precedence only at the matching API root. Opensky never borrows a key from another provider. Changing the host, port, scheme or path clears the previous saved key and turns off automatic listening. A trailing slash makes no difference.
+
+FreeLLMAPI uses the same rules with its own key. The built-in router root is `http://localhost:3001/v1`; HTTP works there only on `localhost`, `127.0.0.1` and `[::1]`. The `FREELLMAPI_API_KEY` environment variable applies only at that built-in root. Pointing Opensky at a different host or path clears the stored key and the `FREELLMAPI_API_KEY` environment variable stops applying, and you must save a key for the new destination.
 
 ### Local connections
 
