@@ -1120,15 +1120,38 @@ function cancel() {
   ui("cancel");
   if (!numbers.active) clearOverlay();
 }
-function stop(message = "") {
+function expireSession() {
+  clearTimeout(idleTimer);
+  const idle = live;
+  idleTimer = setTimeout(() => {
+    if (live !== idle || voice || busy) return;
+    idle?.close();
+    live = null;
+  }, 90000);
+}
+function stop(message = "", typing = false) {
   numbers.clear();
   shortcuts.reset();
   clearTimeout(idleTimer);
   clearTimeout(escapeTimer);
-  cancel();
+  // Only retain clients that can silence their microphone and frame producers.
+  // Stop, hide, permission changes and review cancellation always disconnect.
+  const keep =
+    typing &&
+    !reviewing() &&
+    live &&
+    !live.closed &&
+    (live.speech || live.pauseVoice);
+  if (keep) {
+    if (live.pauseVoice) live.pauseVoice();
+    else live.interrupt();
+    expireSession();
+  } else {
+    cancel();
+    live?.close();
+    live = null;
+  }
   sharing.end();
-  live?.close();
-  live = null;
   // Ends GNOME's screen sharing. Only a new command or voice session opens it.
   driver.close?.();
   // Release the OCR pool with the session; a new one is built on demand.
@@ -1164,11 +1187,7 @@ function finish(message, kind = "done") {
   if (!voice) {
     if (!numbers.active) globalShortcut.unregister("Escape");
     ui("release");
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
-      live?.close();
-      live = null;
-    }, 90000);
+    expireSession();
   }
 }
 // Only monitor physical input while a model is deciding what to do.
@@ -1895,10 +1914,11 @@ ipcMain.on("resize", (event, width, height) => {
   position({ width, height });
 });
 ipcMain.on("stop", (event, reason) => {
+  if (event.sender !== bar?.webContents) return;
   if (setup?.trial) return setup.failedTrial();
-  if (event.sender === bar?.webContents && reason === "microphone")
+  if (reason === "microphone")
     return stop("Voice stopped. Check your microphone and try again.");
-  stop();
+  stop("", reason === "typing");
 });
 ipcMain.on("quit", (event) => {
   if (event.sender === bar?.webContents) app.quit();

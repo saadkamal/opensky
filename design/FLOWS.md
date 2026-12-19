@@ -142,6 +142,8 @@ stateDiagram-v2
   [*] --> Listening: opened with the shortcut, tray or Dock
   Idle --> Listening: microphone
   Idle --> Working: type and press Return
+  Listening --> Idle: type in the bar to replace speech
+  Working --> Idle: type a correction in the focused bar
   Listening --> Working: you stop talking
   Listening --> Idle: nothing heard
   Working --> Asking: the next action could cost something
@@ -198,8 +200,8 @@ Stop works from every state and goes straight to Idle.
 | Mark | Used for | Screen |
 | --- | --- | --- |
 | Pointer with a label | One button or place | `mark-label` |
-| Box | An area, several rows | `mark-box` |
-| Underline | A word or number | `mark-line` |
+| Box | An area, several rows or a circle around a control | `mark-box` |
+| Underline | A word, number or directional arrow | `mark-line` |
 | Numbers | Choosing by voice: “Click 7” | `mark-numbers` |
 
 Marks disappear when the window under them moves, when the next request starts or on Stop. They never take clicks.

@@ -277,6 +277,12 @@ const tool = {
           required: ["action", "effect"],
           properties: {
             action: { type: "string", enum: actions },
+            shape: {
+              type: "string",
+              enum: ["circle", "arrow", "arrow-back", "arrow-up", "arrow-left"],
+              description:
+                "Optional. box with circle outlines a region. line draws an arrow toward the bottom right (arrow), top left (arrow-back), top right (arrow-up), or bottom left (arrow-left).",
+            },
             x: number,
             y: number,
             w: number,
@@ -318,6 +324,21 @@ function validate(steps) {
       (typeof s.text !== "string" || !s.text || s.text.length > 5000)
     )
       throw Error("Invalid text");
+    if (
+      s.shape !== undefined &&
+      !(a === "box" && s.shape === "circle") &&
+      !(
+        a === "line" &&
+        ["arrow", "arrow-back", "arrow-up", "arrow-left"].includes(s.shape)
+      )
+    )
+      throw Error("Invalid mark shape");
+    if (
+      ["box", "line"].includes(a) &&
+      s.text != null &&
+      (typeof s.text !== "string" || s.text.length > 5000)
+    )
+      throw Error("Invalid text");
     if (a === "open") {
       const name = appName(s.text);
       if (!appNames.includes(name)) throw Error("Unsupported app");
@@ -352,7 +373,22 @@ function validate(steps) {
   }
   return steps;
 }
+// For vision models that return only a point, keep a circle on screen.
+function circleAt({ x, y }, text) {
+  const left = Math.max(0, x - 32),
+    top = Math.max(0, y - 32);
+  return {
+    action: "box",
+    shape: "circle",
+    x: left,
+    y: top,
+    w: Math.min(1000, x + 32) - left,
+    h: Math.min(1000, y + 32) - top,
+    text,
+  };
+}
 module.exports = {
+  circleAt,
   chineseCommands,
   spoken,
   withoutCommandPrefix,

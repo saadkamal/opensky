@@ -725,3 +725,37 @@ test("open aliases resolve to listed programs and still run without review", () 
     assert.equal(needsReview(step), false, text);
   }
 });
+
+test("circle uses a unique verified region without pressing it", async () => {
+  const { guard, events } = setup();
+  assert.equal(await guard.point("Circle the Search button."), true);
+  assert.deepEqual(events, [
+    "matches",
+    {
+      action: "box",
+      shape: "circle",
+      text: "Search button",
+      x: (550 * 1000) / 1200,
+      y: 475,
+      w: (100 * 1000) / 1200,
+      h: 50,
+    },
+  ]);
+  const ambiguous = setup({ snapshot: () => view(button, button) });
+  assert.equal(await ambiguous.guard.point("Circle Search"), false);
+  assert.deepEqual(ambiguous.events, []);
+});
+test("mark styles cannot change input actions or escape the screen", () => {
+  const region = { x: 20, y: 20, w: 100, h: 100 };
+  for (const shape of ["arrow", "arrow-left", "arrow-up", "arrow-back"])
+    validate([{ action: "line", shape, ...region }]);
+  for (const action of ["click", "press", "scroll", "line"])
+    assert.throws(
+      () => validate([{ action, text: "enter", shape: "circle", ...region }]),
+      /Invalid mark/,
+    );
+  assert.throws(
+    () => validate([{ action: "box", shape: "circle", ...region, x: 980 }]),
+    /Invalid region/,
+  );
+});

@@ -1,5 +1,5 @@
-const { conversation } = require("./conversation");
-const { LocalCommands, validate, tool } = require("./commands");
+const { conversation, interrupted } = require("./conversation");
+const { LocalCommands, validate, tool, circleAt } = require("./commands");
 const { complete } = require("./complete");
 const { pointTarget } = require("./controls/map");
 const { instructions } = require("./realtime");
@@ -140,6 +140,32 @@ class LocalVision {
       this.partial && ((text) => this.partial(text)),
       (text) => complete(text, this.shortcuts, this.language),
     );
+    if (this.here)
+      this.speech.previewIntent = (text, signal) => {
+        if (
+          this.shortcuts.peek(text, this.language) ||
+          pointTarget(text, this.language, 160) ||
+          conversation(text, this.history, this.preferences)
+        )
+          return;
+        return this.classify(text, signal);
+      };
+  }
+  async classify(text, signal) {
+    const { kind } = JSON.parse(
+      await this.complete(
+        [
+          { role: "system", content: sortingRules },
+          { role: "user", content: text },
+        ],
+        false,
+        signal,
+        { schema: sorting },
+      ),
+    );
+    if (!["question", "task"].includes(kind))
+      throw Error("Invalid local model response.");
+    return kind;
   }
   voiceReady() {
     return ready("whisper", this.request);
@@ -156,6 +182,7 @@ class LocalVision {
       : studio
         ? endpoint("studio") + "/v1/chat/completions"
         : endpoint("ollama") + "/api/chat";
+    signal.throwIfAborted();
     const common = { model: this.model, stream: false, messages };
     const body = studio
       ? {
@@ -270,7 +297,9 @@ class LocalVision {
         return;
       }
       if (signal.aborted) return;
-      const target = pointTarget(text, this.language, 160)?.label;
+      const pointing = pointTarget(text, this.language, 160);
+      const target = pointing?.label;
+      this.inProgress = target ? null : text;
       const { studio } = this;
       const dialogue =
         !target && conversation(text, this.history, this.preferences);
@@ -297,18 +326,12 @@ class LocalVision {
       if (this.here && !target && !dialogue) {
         this.arm();
         this.status("Looking…");
-        await this.server();
-        const { kind } = JSON.parse(
-          await this.complete(
-            [
-              { role: "system", content: sortingRules },
-              { role: "user", content: text },
-            ],
-            false,
-            signal,
-            { schema: sorting },
-          ),
-        );
+        const prepared =
+          pending?.text === text && pending?.intent
+            ? await pending.intent
+            : null;
+        if (signal.aborted) return;
+        const kind = prepared || (await this.classify(text, signal));
         if (signal.aborted) return;
         if (kind === "question") return await this.look(text, signal);
       }
@@ -372,7 +395,10 @@ class LocalVision {
         const content = await this.complete(messages, !!target, signal);
         if (signal.aborted) return;
         if (target) {
-          await this.act(marker(content, target));
+          const marks = marker(content, target);
+          await this.act(
+            pointing.circle ? validate([circleAt(marks[0], target)]) : marks,
+          );
           if (!signal.aborted) this.done("Marked · " + target);
           return;
         }
@@ -465,6 +491,7 @@ class LocalVision {
     this.answer(text, answer.trim());
   }
   answer(text, answer) {
+    this.inProgress = null;
     this.history = [
       ...this.history,
       { role: "user", content: text },
@@ -473,11 +500,14 @@ class LocalVision {
     this.done(answer || "Done");
   }
   interrupt() {
+    this.history = interrupted(this.history, this.inProgress);
+    this.inProgress = null;
     this.round?.abort();
     this.speech.reset();
     this.cancel();
   }
   close() {
+    this.inProgress = null;
     this.closed = true;
     this.round?.abort();
     this.speech.reset();

@@ -68,13 +68,40 @@ class Speech {
       controller.signal,
     )
       .then((text) => {
-        if (this.partialRequest === request && text && text.trim())
-          this.onPartial(text.trim());
+        if (this.partialRequest !== request || !text?.trim()) return;
+        const words = text.trim();
+        this.onPartial(words);
+        if (!this.previewIntent || this.partialRequest !== request) return;
+        // One speculative classification per utterance, after two stable
+        // previews. A new word cancels it. No audio or frame goes to the model.
+        if (this.guess && words !== this.guess.text) this.dropGuess();
+        if (
+          words === this.previousWords &&
+          !this.triedGuess &&
+          words.length >= 8
+        ) {
+          this.triedGuess = true;
+          this.guess = { text: words, controller: new AbortController() };
+          this.classify(this.guess);
+        }
+        this.previousWords = words;
       })
       .catch(() => {})
       .finally(() => {
         if (this.partialRequest === request) this.partialRequest = null;
       });
+  }
+  dropGuess() {
+    this.guess?.controller.abort();
+    this.guess = null;
+  }
+  classify(pending) {
+    pending.intent = Promise.resolve()
+      .then(() => {
+        pending.controller.signal.throwIfAborted();
+        return this.previewIntent(pending.text, pending.controller.signal);
+      })
+      .catch(() => undefined);
   }
   async transcript(audio, signal, pending) {
     if (pending) {
@@ -116,7 +143,24 @@ class Speech {
     if (!pending.settled || pending.stale) return;
     const { text, error, last } = pending;
     if (text) {
-      if (this.complete(text)) this.end(true);
+      if (this.complete(text)) return this.end(true);
+      if (this.previewIntent && !pending.intent) {
+        // Only the bundled, local classifier can run during the thinking pause.
+        // The normal transcript still decides what, if anything, to submit.
+        if (this.guess?.text === text) {
+          const guess = this.guess;
+          this.guess = null;
+          pending.controller.signal.addEventListener(
+            "abort",
+            () => guess.controller.abort(),
+            { once: true },
+          );
+          pending.intent = guess.intent;
+        } else {
+          this.dropGuess();
+          this.classify(pending);
+        }
+      }
     } else if (last || error?.cause?.name === "TimeoutError") this.end();
     else this.hear(true);
   }
@@ -133,6 +177,9 @@ class Speech {
     this.submit(audio, pending);
   }
   reset() {
+    this.dropGuess();
+    this.previousWords = null;
+    this.triedGuess = false;
     this.discardTranscript();
     this.discardPartial();
     this.partialBlocks = 0;
@@ -173,7 +220,7 @@ class Speech {
         }
       }
       this.quiet = talking ? 0 : this.quiet + 1;
-      // Only Whisper can start early. Keep every action, screenshot and remote
+      // Only local inference can start early. Keep every action, screenshot and remote
       // request behind the end of speech. Limit repeat work on the local
       // server during longer dictation.
       if (

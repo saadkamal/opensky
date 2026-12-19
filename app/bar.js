@@ -428,15 +428,24 @@ async function listenOnOpen() {
 // Typing instead of speaking goes into the bar and stops listening.
 function typeInstead(e) {
   const paused = mode === "paused";
-  if (!waiting && !paused && !(mode === "listening" && !said)) return;
+  if (!$("settings").hidden) return;
+  if (!$("sheet").hidden && $("sheet").dataset.kind !== "reply") return;
+  if (
+    !paused &&
+    mode !== "listening" &&
+    mode !== "working" &&
+    !(waiting && mode === "idle")
+  )
+    return;
   if (e.metaKey || e.ctrlKey || e.altKey || [...e.key].length !== 1) return;
   if (e.key === " " && e.target.closest?.("button")) return;
   e.preventDefault();
+  if (!$("sheet").hidden) closeSheet();
   if (paused) show("idle");
   // After a pause the microphone can still be on.
   if (!paused || voice) {
     reset();
-    sky.send("stop");
+    sky.send("stop", "typing");
   }
   input.value += e.key;
   refresh();

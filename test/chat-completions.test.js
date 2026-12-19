@@ -335,3 +335,21 @@ test("a stream that outlasts the request deadline reports a timeout", async () =
   await client.ask("What is on screen?");
   assert.deepEqual(errors, ["Custom gateway 响应超时。请重试。"]);
 });
+
+test("a correction remembers interrupted text without replaying the cancelled request", async () => {
+  const errors = [],
+    old = Promise.withResolvers();
+  const client = makeClient(async () => old.promise, errors);
+  const pending = client.ask("Open the second report");
+  await new Promise(setImmediate);
+  client.interrupt();
+  client.interrupt();
+  assert.equal(client.history.length, 2);
+  assert.equal(client.history[0].content, "Open the second report");
+  assert.match(client.history[1].content, /cancelled/);
+  old.resolve(new Response("null"));
+  await pending;
+  assert.deepEqual(errors, []);
+  client.close();
+  assert.deepEqual(client.history, []);
+});

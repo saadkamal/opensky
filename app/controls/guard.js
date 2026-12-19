@@ -309,6 +309,18 @@ class Guard {
       signal.aborted
     )
       return false;
+    if (target.circle) {
+      this.showLabel({
+        action: "box",
+        shape: "circle",
+        text: target.label,
+        x: item.left,
+        y: item.top,
+        w: item.w,
+        h: item.h,
+      });
+      return true;
+    }
     this.showLabel({
       action: "label",
       text: target.label,

@@ -411,5 +411,37 @@ test("the bar takes a new request after someone took over", async () => {
   heard.sent.length = 0;
   heard.key({ key: "h", target: {}, preventDefault() {} });
   assert.equal(heard.get("prompt").value, "h");
-  assert.deepEqual(heard.sent, [["stop"]]);
+  assert.deepEqual(heard.sent, [["stop", "typing"]]);
+});
+
+test("typing redirects speech and active work without sending the preview", async () => {
+  for (const state of ["partial", "status", "answering"]) {
+    const { get, sent, processors, ui, submit, key } = loadBar();
+    await submit();
+    await ui(state, "open calculator");
+    key({ key: "r", target: {}, preventDefault() {} });
+    assert.equal(get("sheet").hidden, true);
+    assert.equal(get("prompt").hidden, false);
+    assert.equal(get("prompt").value, "r");
+    processors[0].port.onmessage({ data: new ArrayBuffer(960) });
+    await ui("partial", "old words");
+    await ui("reset");
+    assert.deepEqual(sent, [["stop", "typing"]]);
+    await submit();
+    assert.deepEqual(sent.at(-1), ["command", "r"]);
+  }
+});
+
+test("typing ignores shortcuts, composition, and pending review", async () => {
+  const { get, sent, ui, submit, key } = loadBar();
+  await submit();
+  await ui("partial", "draft");
+  const event = { key: "a", target: {}, preventDefault: assert.fail };
+  key({ ...event, ctrlKey: true });
+  key({ ...event, isComposing: true });
+  await ui("status", "Working");
+  await ui("review", true);
+  key(event);
+  assert.equal(get("prompt").value, "");
+  assert.deepEqual(sent, []);
 });

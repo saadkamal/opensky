@@ -382,3 +382,25 @@ test("stopping the private model while it sorts prevents everything after it", a
   assert.deepEqual(setupResult.done, []);
   assert.deepEqual(setupResult.errors, []);
 });
+
+test("private voice sorts during the pause without a frame and reuses only matching words", async () => {
+  const { client, requests, actions, done } = onDevice([
+    { kind: "question" },
+    "Blue",
+  ]);
+  const speech = client.speech;
+  speech.recognize = async () => "What color is this?";
+  const loud = Buffer.alloc(640, 20),
+    quiet = Buffer.alloc(640);
+  for (let i = 0; i < 10; i++) speech.push(loud);
+  for (let i = 0; i < 14; i++) speech.push(quiet);
+  await new Promise(setImmediate);
+  assert.equal(requests.length, 1);
+  assert(!JSON.stringify(requests).includes("image_url"));
+  assert.deepEqual(actions, []);
+  for (let i = 0; i < 32; i++) speech.push(quiet);
+  await new Promise(setImmediate);
+  assert.deepEqual(done, ["Blue"]);
+  assert.equal(requests.length, 2);
+  client.close();
+});

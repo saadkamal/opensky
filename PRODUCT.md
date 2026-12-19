@@ -354,12 +354,16 @@ Press <kbd>Ctrl</kbd> + <kbd>Space</kbd> (<kbd>⌃</kbd> <kbd>Space</kbd> on a M
 | --- | --- | --- |
 | Idle | It’s open with nothing to do | You speak, type or hide it |
 | Listening | It opens, or you press the microphone | You stop talking or start typing |
-| Working | It’s doing what you asked | It’s done, has a question or is stopped |
+| Working | It’s doing what you asked | It’s done, has a question, is stopped or you type a new request in the bar |
 | Asking | The next step could cost you something | You answer, or 24 seconds pass |
 | Paused | You typed, or opened the bar, while it worked | **Carry on** or Stop. To ask for something else, type it or open the bar again |
 | Recording | You asked it to record the screen | Time’s up or Stop |
 | Done | It worked and there’s nothing to add | 2 seconds later |
 | Reply | There’s an answer to read | You ask something else or hide it |
+
+When the bar has keyboard focus, start typing to replace a spoken request, even while its words are appearing or work is underway. This stops the current task and microphone. Only your typed draft is sent when you press Enter. A separate approval question still needs its own answer.
+
+Switching to typing ends microphone and screen capture. Compatible clients keep the conversation for the next request, with a 90-second idle timeout. Chat gateways and local vision clients can include up to 2,000 characters of the interrupted request in recent text history, marked cancelled. Gemini Live disconnects its video stream and can lose unfinished context. MiniCPM Live remains voice-only. Press Stop or hide the bar to close the session.
 
 ### Rules
 
@@ -406,6 +410,8 @@ On a Mac and on Windows, voice works as soon as you install Opensky. A speech pr
 | The AI | In a live conversation. Also with ChatGPT if you turn off **Turn speech into text on this computer**, and on Linux with ChatGPT or OpenRouter if the model understands speech |
 
 **Why it feels quick.** Opensky starts turning your words into text during the short pause at the end of your sentence. If you keep talking, it throws that away and waits. A built-in command such as “Scroll down” can run in [about a quarter of a second](docs/fast-voice.md).
+
+**While you speak.** With the bundled private model, two matching local speech previews can start a text-only check of whether you’re asking a question or requesting an action. Changing the words cancels that check. Opensky can also start this check during a pause. It only reuses the result for an exact transcript match. A preview never authorizes desktop input or sends anything to a cloud service.
 
 **When it thinks you’re done.** If your words are already a whole built-in command, Opensky runs it right away. Otherwise it gives you 0.9 seconds to go on, because you may be looking for the right word. If the AI gets a voice clip instead, Opensky can’t tell, so it waits a fixed 0.36 seconds, or 0.26 with **Fast**.
 
@@ -479,6 +485,8 @@ Opensky understands many short requests by itself. They run at once, don’t nee
 **Code and tests.** [commands.js](app/commands.js), [shortcuts.js](app/shortcuts.js) for the phrases, [phrases.json](app/phrases.json) for other languages, and [windows-apps.js](app/windows-apps.js) for apps on Windows. Tests: [shortcuts](test/shortcuts.test.js), [core](test/core.test.js), [Windows apps](test/windows-apps.test.js).
 
 ## Seeing the screen
+
+OpenAI Realtime samples locally during speech. A changed frame shortens the next sampling delay from 350 to 160 milliseconds. The opening and latest views are enough for a spoken request. After an action, Opensky still checks a new view and refreshes control hints. For up to two consecutive identical results it sends a short unchanged-screen note instead of the same picture. Each new turn starts with a fresh image.
 
 Your AI needs to see the screen to help with it. Opensky takes a picture of your main screen when you ask for something, and another one after each batch of steps, so the AI can check what happened. Pictures are made smaller first: 1,440 pixels on the longest side.
 
@@ -641,6 +649,10 @@ Sometimes you want to be shown, not helped. Ask “Where do I turn on captions?�
 | Pointer with a label | One button or place |
 | Box | An area, such as a few rows |
 | Underline | A word or a number |
+| Circle | Say “Circle the Search button” to mark a unique control. Near a screen edge it can use a box. |
+| Arrow | Ask a compatible model to draw a connection between two areas. |
+
+Circles and arrows can include short captions. They use the existing click-through overlay, follow the system’s reduced-motion setting and clear with the other marks.
 
 If you name a button exactly, Opensky looks for it on your computer first. An AI only gets involved if there isn’t exactly one match.
 

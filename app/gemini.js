@@ -1,7 +1,7 @@
 const WebSocket = require("ws");
 const { isDeepStrictEqual } = require("node:util");
 const { setTimeout: delay } = require("node:timers/promises");
-const { validate, local } = require("./commands");
+const { circleAt, validate, local } = require("./commands");
 const { matchLabel, readWords } = require("./pointing");
 const { isLoud } = require("./speech");
 const { google, router } = require("./gemini-wire");
@@ -347,9 +347,11 @@ class Gemini {
     const step = local(text, this.language);
     turn.builtin =
       step?.action === "scroll" || /^press space$/i.test(text) ? step : null;
-    turn.target = /^(?:point (?:at|to)|highlight) (?:the )?(.{1,120})$/i.exec(
-      text,
-    )?.[1];
+    turn.circle = /^circle /i.test(text);
+    turn.target =
+      /^(?:point (?:at|to)|highlight|circle) (?:the )?(.{1,120})$/i.exec(
+        text,
+      )?.[1];
     if (turn.target && this.screen?.previous) {
       turn.reading = this.findLabel(
         this.screen.previous,
@@ -498,7 +500,9 @@ class Gemini {
           if (this.turn !== turn) return;
           if (point)
             input = validate([
-              { action: "label", text: turn.target, ...point },
+              turn.circle
+                ? circleAt(point, turn.target)
+                : { action: "label", text: turn.target, ...point },
             ]);
         }
         const output = skip
@@ -544,6 +548,12 @@ class Gemini {
     clearTimeout(this.timer);
     this.cancel();
     this.done("Listening…");
+  }
+  pauseVoice() {
+    this.streaming = false;
+    this.interrupt();
+    // Never resume a stream or its previous frame from a typed draft.
+    this.disconnect();
   }
   interrupt() {
     this.turn?.controller.abort();
