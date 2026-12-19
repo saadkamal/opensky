@@ -103,6 +103,7 @@ function fixture(answers, overrides = {}) {
       return answers.shift();
     },
     engine: () => engine,
+    installs: () => true,
     busy: () => false,
     beforeRestart: () => events.push("stop"),
     ...overrides,
@@ -171,11 +172,27 @@ test("a source build only opens the official release page", async () => {
   );
   assert.deepEqual(events, ["View release"]);
 });
+test("Check now offers the release page when this copy can’t replace itself", async () => {
+  let target;
+  const { client, events } = fixture([false, true], {
+    installs: () => false,
+    shell: { openExternal: async (url) => void (target = url) },
+  });
+  await client.check();
+  assert.deepEqual(events, ["View release"]);
+  assert.equal(target, undefined);
+  await client.check();
+  assert.deepEqual(events, ["View release", "View release"]);
+  assert.equal(
+    target,
+    "https://github.com/saadkamal/opensky/releases/tag/v0.10.1",
+  );
+  assert.equal(client.ready, undefined);
+});
 async function daily(answers = [], overrides = {}) {
   const offers = [];
   const all = fixture(answers, {
     offered: () => offers.push(all.client.offer?.version),
-    installs: () => true,
     ...overrides,
   });
   all.client.schedule(true);

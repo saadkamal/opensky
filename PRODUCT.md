@@ -905,7 +905,7 @@ Opensky keeps itself up to date. Once a day it asks GitHub whether there’s a n
 | **UPD-2** | It never restarts by itself. |
 | **UPD-3** | An update is checked before it’s installed. On a Mac and on Windows, it must also be signed by the same publisher. |
 | **UPD-4** | The check contains nothing about you, your settings or what you do. GitHub sees your IP address, as any website does. |
-| **UPD-5** | A copy that can’t replace itself, such as the Windows ZIP, shows a link instead. |
+| **UPD-5** | A copy that can’t replace itself, such as the Windows ZIP, offers a release link both during the daily check and when you choose **Check now**. |
 | **UPD-6** | If the daily check fails, Opensky doesn’t bother you. It tries again later. |
 | **UPD-7** | Leaving an update notice for Settings or another request dismisses it. It never starts a download or restart, and the next manual or daily check can run. |
 
