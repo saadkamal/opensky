@@ -104,6 +104,26 @@ test("Return runs commands in a terminal and sends in a chat", () => {
   );
 });
 
+test("dangerous shortcuts still ask when modifiers are reordered or repeated", () => {
+  const mailApp = { id: "com.apple.mail", name: "Mail" };
+  for (const chord of ["primary+shift+d", "shift+primary+d"])
+    assert.equal(cost(press(chord, "none"), { app: mailApp }), "send", chord);
+  for (const chord of ["primary+alt+v", "alt+primary+v"])
+    assert.equal(cost(press(chord, "none"), { app: browser }), "move", chord);
+  for (const chord of [
+    "shift+primary+v",
+    "shift+ctrl+v",
+    "ctrl+ctrl+v",
+    "primary+primary+v",
+    "primary+ctrl+v",
+    "ctrl+primary+v",
+  ]) {
+    assert.equal(cost(press(chord, "none"), { app: terminal }), "run", chord);
+    assert.equal(cost(press(chord, "none"), { app: null }), "unknown", chord);
+  }
+  assert.equal(cost(press("shift+v", "none"), { app: terminal }), null);
+});
+
 test("keys that delete files ask on each system", () => {
   const explorer = { id: "explorer.exe", name: "explorer" };
   assert.equal(cost(press("primary+backspace"), { app: browser }), "delete");

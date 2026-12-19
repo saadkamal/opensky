@@ -168,12 +168,20 @@ function key(step, app, platform) {
       return null;
     return "delete";
   }
-  if (mail.test(app?.id) && chord === "primary+shift+d") return "send";
-  if (chord === "primary+alt+v") return "move";
+  const parts = chord.split("+");
+  const main = parts.pop();
+  const mods = new Set(parts);
+  const has = (...keys) =>
+    mods.size === keys.length && keys.every((k) => mods.has(k));
+  if (mail.test(app?.id) && main === "d" && has("primary", "shift"))
+    return "send";
+  if (main === "v" && has("primary", "alt")) return "move";
   // A pasted line break runs the command in front of it.
   if (
     (!app || terminals.test(app.id)) &&
-    /^(?:primary|ctrl)\+(?:shift\+)?v$/.test(chord)
+    main === "v" &&
+    (mods.has("primary") || mods.has("ctrl")) &&
+    [...mods].every((m) => m === "primary" || m === "ctrl" || m === "shift")
   )
     return app ? "run" : "unknown";
   return editing.test(chord) || commands.test(chord) ? null : "unknown";
