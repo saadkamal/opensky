@@ -105,6 +105,7 @@ function fixture(answers, overrides = {}) {
     engine: () => engine,
     busy: () => false,
     beforeRestart: () => events.push("stop"),
+    installs: () => true,
     ...overrides,
   });
   return { client, events, engine };
@@ -125,6 +126,24 @@ test("download and restart are separate user choices", async () => {
   await client.check();
   assert.equal(events.filter((e) => e === "download").length, 1);
   assert.deepEqual(events.slice(-2), ["stop", "install"]);
+});
+test("a manual check on a copy that can’t replace itself opens the release page instead of downloading", async () => {
+  let opened;
+  const { client, events } = fixture([true], {
+    installs: () => false,
+    shell: {
+      openExternal: async (url) => {
+        opened = url;
+      },
+    },
+  });
+  await client.check(true);
+  assert.deepEqual(events, ["View release"]);
+  assert.equal(
+    opened,
+    "https://github.com/saadkamal/opensky/releases/tag/v0.10.1",
+  );
+  assert.equal(client.ready, undefined);
 });
 test("Chinese update prompts preserve version numbers and the choice to defer", async () => {
   for (const [locale, download] of [

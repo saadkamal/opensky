@@ -242,9 +242,7 @@ class Updates {
       }
       if (!this.ready) {
         const canInstall =
-          this.app.isPackaged &&
-          update.automatic &&
-          (this.platform !== "linux" || !!process.env.APPIMAGE);
+          this.app.isPackaged && update.automatic && this.installs();
         const accept = await this.confirm(
           this.tr("Opensky {version} is available", {
             version: update.version,
