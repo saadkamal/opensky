@@ -203,7 +203,9 @@ function saveConfig(config, prefs, storage, env = process.env) {
     autoListen:
       typeof prefs.autoListen === "boolean"
         ? prefs.autoListen
-        : config.autoListen,
+        : "autoListen" in prefs
+          ? false
+          : config.autoListen,
   };
   if (connectionChanged && next.reviewMode === "never")
     next.reviewMode = "matters";
