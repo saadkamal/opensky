@@ -102,9 +102,9 @@ Permissions and OS facilities:
 - Native folder picker (`dialog.showOpenDialog`) for file roots; existing screen capture/microphone/accessibility permissions from Opensky unchanged.
 - Start with Windows uses Electron login item settings; global shortcut uses Electron globalShortcut with fallback to tray only.
 
-Dependencies: no new npm packages were added. Windows Credential Manager uses the existing `koffi` dependency and `advapi32.dll`; NSIS/zip packaging uses the existing `electron-builder` setup. The `build.toolsets.nsis` pin was removed because its `makensis.cmd` wrapper broke command-line defines when `productName` contains a space (“Opensky X”); the build uses electron-builder’s default NSIS 3.0.4.1 bundle.
+Dependencies: no new npm packages were added. Windows Credential Manager uses the existing `koffi` dependency and `advapi32.dll`; NSIS/zip packaging uses the existing `electron-builder` setup, including the upstream `build.toolsets.nsis` pin (`1.2.1`).
 
-Packaging changes: `productName` is `Opensky X`, `appId` is `app.opensky.x.desktop`, artifacts are `Opensky-X-0.8.0-win-x64.zip` and `Opensky-X-0.8.0-win-x64-Setup.exe`, and `assets/icon.svg`/`icon.png`/`tray.png` include the X badge. `scripts/verify-package.js` now also requires the new modules and Studio assets in `app.asar`.
+Packaging identity stays upstream-compatible: `productName` is `Opensky`, `appId` is `app.opensky.desktop`, artifact names use the `Opensky-<version>-...` prefix, and the original description is unchanged so the Mac verifier, updater and download workflow continue to match releases. The fork keeps its separate user-facing branding in Studio (`Opensky X`), these docs, and the X badge in `assets/icon.svg`/`icon.png`/`tray.png`. `scripts/verify-package.js` now also requires the new modules and Studio assets in `app.asar`.
 
 ## Verification and known gaps
 

@@ -6,7 +6,7 @@ const {
   nvidiaModels,
 } = require("./nvidia");
 const { defaults, validModel } = require("./providers");
-const { hasUsableCompletion } = require("./completion-response");
+const { hasUsableCompletion } = require("./chat-stream");
 
 const nvidia = {
   id: "nvidia",
@@ -71,8 +71,7 @@ async function probeOpenAI(key, model, url, label = "Provider") {
   }
   try {
     const body = await response.json();
-    if (!hasUsableCompletion(body))
-      throw Error("empty");
+    if (!hasUsableCompletion(body)) throw Error("empty");
   } catch {
     throw Error(label + " returned no completion for this model.");
   }

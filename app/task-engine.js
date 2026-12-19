@@ -185,6 +185,15 @@ class TaskEngine {
     active.controller.abort();
     return true;
   }
+  cancelAll() {
+    let cancelled = false;
+    for (const active of this.running.values()) {
+      active.cancelled = true;
+      active.controller.abort();
+      cancelled = true;
+    }
+    return cancelled;
+  }
   async run(id, { signal } = {}) {
     const task = this.tasks.find((t) => t.id === id);
     if (!task) throw Error("Task not found.");

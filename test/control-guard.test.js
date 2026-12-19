@@ -262,6 +262,38 @@ test("action approval level is saved and defaults to every action", () => {
       "clicks",
     );
 });
+test("explicit sharing and automatic listening survive saves, and a new custom URL revokes them", () => {
+  const storage = {
+    isEncryptionAvailable: () => true,
+    encryptString: (text) => Buffer.from(text),
+    decryptString: (secret) => secret.toString(),
+  };
+  const custom = {
+    provider: "custom",
+    model: "vision",
+    baseUrl: "https://one.example/v1",
+    key: "",
+    preferences: "",
+    reviewMode: "never",
+    shareControls: true,
+    autoListen: true,
+  };
+  let saved = saveConfig({}, custom, storage, {});
+  assert.equal(saved.shareControls, true);
+  assert.equal(saved.autoListen, true);
+  saved = saveConfig(saved, { ...custom, slow: true }, storage, {});
+  assert.equal(saved.shareControls, true);
+  assert.equal(saved.autoListen, true);
+  saved = saveConfig(
+    saved,
+    { ...custom, baseUrl: "https://two.example/v1" },
+    storage,
+    {},
+  );
+  assert.equal(saved.reviewMode, "all");
+  assert.equal(saved.shareControls, false);
+  assert.equal(saved.autoListen, false);
+});
 test("a new connection or custom API root resets action approval", () => {
   const storage = {
     isEncryptionAvailable: () => true,
@@ -516,6 +548,27 @@ test("cancellation discards pending approval and verification", async () => {
   };
   await assert.rejects(guard.after(click, false), { name: "AbortError" });
   assert.equal(guard.takeFrame(), null);
+});
+test("a task signal stops guard checks without cancelling the session", async () => {
+  const { guard, events } = setup();
+  const task = new AbortController();
+  await guard.observe("before");
+  const approved = await guard.before(click, noop, { signal: task.signal });
+  task.abort();
+  await assert.rejects(guard.recheck(approved, click, task.signal), {
+    name: "AbortError",
+  });
+  await assert.rejects(guard.after(click, false, task.signal), {
+    name: "AbortError",
+  });
+  assert.equal(guard.signal.aborted, false);
+  const next = new AbortController();
+  next.abort();
+  await assert.rejects(
+    guard.before({ action: "scroll", dy: 1 }, noop, { signal: next.signal }),
+    { name: "AbortError" },
+  );
+  assert.ok(events.includes("ask"));
 });
 test("timeouts cancel a slow native request and discard its late result", async () => {
   const access = new Access(

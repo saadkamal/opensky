@@ -52,15 +52,39 @@ test("provider capabilities are explicit about verified versus estimated values"
 
 test("provider connection tests reject unusable HTTP 200 completions", async () => {
   const originalFetch = global.fetch;
-  const probe = () => registry.testFor("deepseek", {
-    key: "synthetic-key", model: "deepseek-chat",
-  });
+  const probe = () =>
+    registry.testFor("deepseek", {
+      key: "synthetic-key",
+      model: "deepseek-chat",
+    });
   const invalidBodies = [
     { error: { message: "model unavailable" } },
+    {
+      type: "error",
+      choices: [{ message: { content: "OK" } }],
+      finish_reason: "stop",
+    },
     { choices: [] },
     { choices: [{ message: { content: "   " } }] },
+    { choices: [{ message: null }] },
+    { choices: [{ message: { content: "OK", role: "user" } }] },
+    {
+      choices: [{ message: { error: { message: "model unavailable" } } }],
+    },
+    { choices: [{ message: { content: "OK", refusal: "No" } }] },
+    { choices: [{ message: { content: "OK" }, finish_reason: "length" }] },
+    {
+      choices: [{ message: { content: "OK" }, finish_reason: "tool_calls" }],
+    },
+    { choices: [{ message: { content: "OK", tool_calls: [] } }] },
+    { choices: [{ message: { content: 42 } }] },
     { choices: [{ error: { message: "model unavailable" } }] },
-    { choices: [{ message: { content: "OK" } }, { error: { message: "model unavailable" } }] },
+    {
+      choices: [
+        { message: { content: "OK" } },
+        { error: { message: "model unavailable" } },
+      ],
+    },
     { choices: [null] },
   ];
   try {
@@ -69,7 +93,13 @@ test("provider connection tests reject unusable HTTP 200 completions", async () 
       await assert.rejects(probe(), /returned no completion/);
     }
     // finish_reason is optional on valid OpenAI-compatible responses.
-    global.fetch = async () => Response.json({ choices: [{ message: { content: "OK" } }] });
+    global.fetch = async () =>
+      Response.json({ choices: [{ message: { content: "OK" } }] });
+    assert.equal((await probe()).ok, true);
+    global.fetch = async () =>
+      Response.json({
+        choices: [{ message: { content: "OK" }, finish_reason: "stop" }],
+      });
     assert.equal((await probe()).ok, true);
   } finally {
     global.fetch = originalFetch;

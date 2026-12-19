@@ -54,7 +54,7 @@ The Electron smoke startup metric is noisy in both trees (original 961–2056 ms
 - `npm run smoke` — exit 0, all existing bar/voice/settings/workflow checks passed.
 - `npm run smoke:studio` — exit 0, all Studio sections, IPC, provider, memory, files, tasks, workflows, settings and reopen checks passed with synthetic network/screen data.
 - `node scripts/check-lockfile.js` — passed.
-- `npm run dist -- --win --x64 --publish never` - exit 0; produced `dist/Opensky-X-0.8.0-win-x64.zip` (159,340,175 bytes) and `dist/Opensky-X-0.8.0-win-x64-Setup.exe` (126,632,054 bytes). SHA-256:
+- `npm run dist -- --win --x64 --publish never` — exit 0 during an earlier packaging run with fork-branded names, producing `dist/Opensky-X-0.8.0-win-x64.zip` (159,340,175 bytes) and `dist/Opensky-X-0.8.0-win-x64-Setup.exe` (126,632,054 bytes). Package identity has since been restored to upstream `Opensky`, so current builds produce `Opensky-0.8.0-win-x64.zip` and `Opensky-0.8.0-win-x64-Setup.exe`; those binaries were not rebuilt for this report. Earlier SHA-256 values:
   - ZIP: `3ba7cf0146b5dd761200f005813f71a948fa4628f9057591748c3e5378d23a63`
   - Setup: `652484b05daa92aafc623f80e1fe10f7fdced64224d463bd31b4013ebddd365a`
 - The installer and executable are unsigned; no code-signing certificate was configured. No API keys, test scripts, or user data are packaged in `app.asar`; `scripts/verify-package.js` ran during packaging and the archive was additionally inspected for required Studio/module files and the Windows Koffi native module.

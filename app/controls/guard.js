@@ -148,8 +148,12 @@ class Guard {
     this.cached = null;
     return cached && performance.now() - cached.at < 180 ? cached.frame : null;
   }
-  async before(step, check, { requireReview = false } = {}) {
-    const { signal, observation } = this;
+  async before(
+    step,
+    check,
+    { requireReview = false, signal = this.signal } = {},
+  ) {
+    const { observation } = this;
     this.cached = null;
     signal.throwIfAborted();
     if (this.unverified && !observation?.map && mutates(step))
@@ -223,17 +227,16 @@ class Guard {
     }
     return { frame, target: item.target };
   }
-  async recheck({ target, frame }, step) {
-    const { signal } = this;
+  async recheck({ target, frame }, step, signal = this.signal) {
     if (target && !(await this.access.run("matches", target))) stale();
     signal.throwIfAborted();
     const now = await this.read();
     signal.throwIfAborted();
     if (!this.patchMatches(frame, now, step)) stale();
   }
-  async after(step, more) {
+  async after(step, more, signal = this.signal) {
     if (!mutates(step)) return "";
-    const { signal, observation } = this;
+    const { observation } = this;
     if (!observation) return "";
     const next = async () => {
       signal.throwIfAborted();

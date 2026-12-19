@@ -144,6 +144,57 @@ test("fallback storage seals with safeStorage and reads legacy saved values", ()
   assert.equal(store.unseal("wcred:Opensky/credential/../../escape"), "");
 });
 
+test("readKey handles tagged references and legacy non-UTF-8 ciphertext through store.storage", () => {
+  const safe = {
+    isEncryptionAvailable: () => true,
+    getSelectedStorageBackend: () => "dpapi",
+    encryptString: (secret) =>
+      Buffer.concat([
+        Buffer.from([0xff, 0xfe, 0x80]),
+        Buffer.from(secret, "utf8"),
+        Buffer.from([0xc3, 0x28]),
+      ]),
+    decryptString: (bytes) => {
+      const buffer = Buffer.from(bytes);
+      assert.deepEqual([...buffer.subarray(0, 3)], [0xff, 0xfe, 0x80]);
+      assert.deepEqual([...buffer.subarray(-2)], [0xc3, 0x28]);
+      return buffer.subarray(3, -2).toString("utf8");
+    },
+  };
+  const store = new CredentialStore({
+    safeStorage: safe,
+    winCred: null,
+    platform: "linux",
+  });
+  // Legacy preferences hold the raw safeStorage ciphertext as base64.
+  const legacy = safe.encryptString("sk-legacy-bytes").toString("base64");
+  assert.equal(
+    readKey("api", { secret: legacy }, store.storage, {}),
+    "sk-legacy-bytes",
+  );
+  // New preferences hold a base64-encoded tagged reference.
+  const tagged = Buffer.from(store.seal("sk-tagged"), "utf8").toString(
+    "base64",
+  );
+  assert.equal(
+    readKey("api", { secret: tagged }, store.storage, {}),
+    "sk-tagged",
+  );
+  const winCred = fakeWinCred();
+  const windows = new CredentialStore({
+    safeStorage: safe,
+    winCred,
+    platform: "win32",
+  });
+  const reference = Buffer.from(windows.seal("sk-wincred"), "utf8").toString(
+    "base64",
+  );
+  assert.equal(
+    readKey("api", { secret: reference }, windows.storage, {}),
+    "sk-wincred",
+  );
+});
+
 test("an unavailable key store refuses to seal", () => {
   const store = new CredentialStore({
     safeStorage: {

@@ -116,6 +116,41 @@ function sanitizeUsage(value) {
   return Object.keys(usage).length ? usage : null;
 }
 
+// Shared envelope/message check for a single assistant choice. Streaming has
+// its own delta validation; non-streaming chat and connection probes use this.
+function validChoice(result, choice, message) {
+  return (
+    object(result) &&
+    Array.isArray(result.choices) &&
+    result.choices.length === 1 &&
+    result.error == null &&
+    result.type !== "error" &&
+    object(choice) &&
+    choice.error == null &&
+    (choice.index === undefined || choice.index === 0) &&
+    object(message) &&
+    message.error == null &&
+    !message.refusal &&
+    (message.role == null || message.role === "assistant")
+  );
+}
+
+// A connection probe needs a real text reply, not an error envelope, refusal,
+// tool call, blank answer or truncated completion. Omitted finish_reason is
+// allowed because some compatible gateways do not send it.
+function hasUsableCompletion(body) {
+  const choice = body?.choices?.[0];
+  const message = choice?.message;
+  return (
+    validChoice(body, choice, message) &&
+    (choice.finish_reason === undefined || choice.finish_reason === "stop") &&
+    message.function_call == null &&
+    message.tool_calls == null &&
+    typeof message.content === "string" &&
+    message.content.trim().length > 0
+  );
+}
+
 async function readMessage(
   response,
   signal,
@@ -143,17 +178,9 @@ async function readMessage(
     // reply before we save an answer in history or dispatch a tool.
     const expected = message.tool_calls?.length ? "tool_calls" : "stop";
     if (
-      !Array.isArray(result.choices) ||
-      result.choices.length !== 1 ||
-      result.error != null ||
-      result.type === "error" ||
-      choice.error != null ||
-      (choice.index !== undefined && choice.index !== 0) ||
+      !validChoice(result, choice, message) ||
       (choice.finish_reason !== undefined &&
         choice.finish_reason !== expected) ||
-      message.error != null ||
-      message.refusal ||
-      (message.role != null && message.role !== "assistant") ||
       message.function_call != null ||
       (message.tool_calls != null && !Array.isArray(message.tool_calls))
     )
@@ -238,4 +265,8 @@ async function readMessage(
   throw new IncompleteResponseError("The model response ended early.");
 }
 
-module.exports = { readMessage, IncompleteResponseError };
+module.exports = {
+  readMessage,
+  hasUsableCompletion,
+  IncompleteResponseError,
+};

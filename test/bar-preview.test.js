@@ -73,13 +73,31 @@ function loadBar(options = {}) {
       }),
     );
   }
+  const video = element("video", {
+    muted: false,
+    videoWidth: 1280,
+    videoHeight: 720,
+    play: async () => {},
+  });
   const document = {
     getElementById(id) {
       if (!elements.has(id)) elements.set(id, element(id));
       return elements.get(id);
     },
     querySelector: () => element("main"),
-    createElement: (tag) => element(tag, { muted: false }),
+    createElement: (tag) => {
+      if (tag === "video") return video;
+      if (tag === "canvas")
+        return element(tag, {
+          muted: false,
+          width: 0,
+          height: 0,
+          getContext: () => ({ drawImage() {} }),
+          toDataURL: (type) =>
+            `data:${type || "image/png"};base64,preview-frame`,
+        });
+      return element(tag, { muted: false });
+    },
     onkeydown: null,
   };
   const stream = {
@@ -114,13 +132,13 @@ function loadBar(options = {}) {
     navigator: {
       mediaDevices: {
         getUserMedia: options.getUserMedia || (async () => stream),
-        getDisplayMedia: async () => stream,
+        getDisplayMedia: options.getDisplayMedia || (async () => stream),
       },
     },
     AudioContext,
     AudioWorkletNode,
     sky: {
-      send: (name, data) => sent.push([name, data]),
+      send: (name, data, ...rest) => sent.push([name, data, ...rest]),
       invoke:
         options.invoke ||
         (async (name) =>
@@ -143,6 +161,7 @@ function loadBar(options = {}) {
     elements,
     sent,
     processors,
+    video,
     ui: (name, data) => emit(name, data),
     showApprovalReset: sandbox.showApprovalReset,
     submit: () => elements.get("command").onsubmit({ preventDefault() {} }),
@@ -410,4 +429,130 @@ test("a second press while voice connects opens no extra microphone", async () =
   assert.deepEqual(sent, []);
   await ui("reset");
   assert.equal(stopped, 1);
+});
+
+function mockDisplay() {
+  const opened = [];
+  return {
+    opened,
+    stream() {
+      let stops = 0;
+      const track = { stop: () => stops++ };
+      const stream = {
+        getTracks: () => [track],
+        getVideoTracks: () => [track],
+        get stops() {
+          return stops;
+        },
+      };
+      opened.push(stream);
+      return stream;
+    },
+  };
+}
+
+test("a one-off preview stops its display tracks on success and failure", async () => {
+  for (const outcome of ["success", "failure"]) {
+    const display = mockDisplay();
+    const { sent, ui, video } = loadBar({
+      getDisplayMedia: async () => display.stream(),
+    });
+    if (outcome === "failure")
+      video.play = async () => {
+        throw Error("Preview failed");
+      };
+    await ui("media", { id: 1, kind: "frame", preview: true });
+    assert.equal(display.opened.length, 1);
+    assert.equal(display.opened[0].stops, 1);
+    const result = sent.find(([name]) => name === "result");
+    assert.equal(result[1], 1);
+    if (outcome === "success") assert.match(result[2], /^data:image\/jpeg/);
+    else {
+      assert.equal(result[2], null);
+      assert.match(result[3], /Preview failed/);
+    }
+    await ui("reset");
+    assert.equal(display.opened[0].stops, 1);
+  }
+});
+
+test("cancelling a pending preview stops its stream and sends no result", async () => {
+  for (const how of ["mediaCancel", "cancel"]) {
+    const display = mockDisplay();
+    const opened = Promise.withResolvers();
+    const play = Promise.withResolvers();
+    const { sent, ui, video } = loadBar({
+      getDisplayMedia: async () => {
+        opened.resolve();
+        return display.stream();
+      },
+    });
+    video.play = () => play.promise;
+    const pending = ui("media", { id: 2, kind: "frame", preview: true });
+    await opened.promise;
+    while (!video.srcObject) await Promise.resolve();
+    await ui(how, how === "mediaCancel" ? 2 : undefined);
+    play.resolve();
+    await pending;
+    assert.equal(display.opened[0].stops >= 1, true);
+    assert.deepEqual(sent, []);
+  }
+  for (const how of ["mediaCancel", "cancel"]) {
+    const display = mockDisplay();
+    const capture = Promise.withResolvers();
+    const { sent, ui } = loadBar({
+      getDisplayMedia: () => capture.promise,
+    });
+    const pending = ui("media", { id: 3, kind: "frame", preview: true });
+    await ui(how, how === "mediaCancel" ? 3 : undefined);
+    capture.resolve(display.stream());
+    await pending;
+    assert.equal(display.opened[0].stops >= 1, true);
+    assert.deepEqual(sent, []);
+  }
+});
+
+test("a preview cleanup keeps an active voice session and a newer capture", async () => {
+  const display = mockDisplay();
+  let micStops = 0;
+  const mic = {
+    getTracks: () => [{ stop: () => micStops++ }],
+    getAudioTracks: () => [{ onended: null, stop: () => micStops++ }],
+  };
+  const { sent, ui, submit } = loadBar({
+    getUserMedia: async () => mic,
+    getDisplayMedia: async () => display.stream(),
+  });
+  await submit();
+  await ui("media", { id: 4, kind: "frame", preview: true });
+  assert.equal(display.opened[0].stops, 1);
+  assert.equal(micStops, 0);
+  assert.equal(
+    sent.some(([name]) => name === "stop"),
+    false,
+  );
+  await ui("reset");
+  assert.equal(micStops, 1);
+
+  const capture = Promise.withResolvers();
+  const newerDisplay = mockDisplay();
+  const bar = loadBar({
+    getDisplayMedia: () => capture.promise,
+  });
+  const older = bar.ui("media", { id: 5, kind: "frame", preview: true });
+  const newer = bar.ui("media", { id: 6, kind: "frame" });
+  await bar.ui("mediaCancel", 5);
+  capture.resolve(newerDisplay.stream());
+  await Promise.all([older, newer]);
+  assert.equal(newerDisplay.opened[0].stops, 0);
+  assert.equal(
+    bar.sent.some(([name, ...rest]) => name === "result" && rest[0] === 6),
+    true,
+  );
+  assert.equal(
+    bar.sent.some(([name, ...rest]) => name === "result" && rest[0] === 5),
+    false,
+  );
+  await bar.ui("reset");
+  assert.equal(newerDisplay.opened[0].stops, 1);
 });

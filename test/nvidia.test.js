@@ -227,54 +227,70 @@ test("connection test performs a minimal completion and classifies failures", as
   );
   for (const invalidBody of [
     { error: { message: "model unavailable" } },
+    { type: "error", choices: [{ message: { content: "OK" } }] },
     { choices: [] },
     { choices: [{ message: { content: " " } }] },
+    { choices: [{ message: null }] },
+    { choices: [{ message: { content: "OK", role: "user" } }] },
+    { choices: [{ message: { error: { message: "model unavailable" } } }] },
+    { choices: [{ message: { content: "OK", refusal: "No" } }] },
+    { choices: [{ message: { content: "OK" }, finish_reason: "length" }] },
+    { choices: [{ message: { content: "OK" }, finish_reason: "tool_calls" }] },
+    { choices: [{ message: { content: "OK", tool_calls: [] } }] },
+    { choices: [{ message: { content: 42 } }] },
     { choices: [{ error: { message: "model unavailable" } }] },
-    { choices: [{ message: { content: "OK" } }, { error: { message: "model unavailable" } }] },
+    {
+      choices: [
+        { message: { content: "OK" } },
+        { error: { message: "model unavailable" } },
+      ],
+    },
     { choices: [null] },
   ]) {
     await assert.rejects(
-      testNvidiaConnection("nvapi-synthetic", "m", async () => Response.json(invalidBody)),
+      testNvidiaConnection("nvapi-synthetic", "m", async () =>
+        Response.json(invalidBody),
+      ),
       /no completion/,
     );
   }
   // A valid answer remains valid when the gateway omits finish_reason.
   const noFinishReason = await testNvidiaConnection(
-    "nvapi-synthetic", "m", async () => Response.json({ choices: [{ message: { content: "OK" } }] }),
+    "nvapi-synthetic",
+    "m",
+    async () => Response.json({ choices: [{ message: { content: "OK" } }] }),
   );
   assert.equal(noFinishReason.ok, true);
+  const stopped = await testNvidiaConnection("nvapi-synthetic", "m", async () =>
+    Response.json({
+      choices: [{ message: { content: "OK" }, finish_reason: "stop" }],
+    }),
+  );
+  assert.equal(stopped.ok, true);
   await assert.rejects(
     testNvidiaConnection("nvapi-synthetic", "m", async () => Response.json({})),
     /no completion/,
   );
   await assert.rejects(
-    testNvidiaConnection(
-      "nvapi-synthetic",
-      "m",
-      async () => Response.json({ error: { message: "model unavailable" } }),
+    testNvidiaConnection("nvapi-synthetic", "m", async () =>
+      Response.json({ error: { message: "model unavailable" } }),
     ),
     /no completion/,
   );
   await assert.rejects(
-    testNvidiaConnection(
-      "nvapi-synthetic",
-      "m",
-      async () =>
-        Response.json({ choices: [{ message: { content: " " } }] }),
+    testNvidiaConnection("nvapi-synthetic", "m", async () =>
+      Response.json({ choices: [{ message: { content: " " } }] }),
     ),
     /no completion/,
   );
   await assert.rejects(
-    testNvidiaConnection(
-      "nvapi-synthetic",
-      "m",
-      async () =>
-        Response.json({
-          choices: [
-            { message: { content: "OK" } },
-            { error: { message: "model unavailable" } },
-          ],
-        }),
+    testNvidiaConnection("nvapi-synthetic", "m", async () =>
+      Response.json({
+        choices: [
+          { message: { content: "OK" } },
+          { error: { message: "model unavailable" } },
+        ],
+      }),
     ),
     /no completion/,
   );

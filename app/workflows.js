@@ -117,8 +117,16 @@ async function pause(ms, signal, check) {
 
 // The desktop executor owns the input lock and the cursor baseline. It calls
 // this resolver immediately before each step. Only concrete actions leave it.
-async function replay(steps, { guard, run }) {
-  const { signal } = guard;
+async function replay(steps, { guard, run, signal: taskSignal }) {
+  // A Studio or task run starts a new verification; a prior failed run must
+  // not become the result or retry baseline of this one.
+  guard.unverified = false;
+  guard.unverifiedClick = false;
+  guard.retry = null;
+  guard.attempt = null;
+  const signal = taskSignal
+    ? AbortSignal.any([guard.signal, taskSignal])
+    : guard.signal;
   let expectedWindow;
   function sameWindow(items) {
     if (
@@ -127,59 +135,63 @@ async function replay(steps, { guard, run }) {
     )
       throw Error("The active window changed.");
   }
-  await run(steps, async (step, check) => {
-    signal.throwIfAborted();
-    if (step.action === "wait") {
-      await pause(400, signal, check);
-      return;
-    }
-    const waiting = step.action === "wait for";
-    const named = step.action === "click" && step.text;
-    if (waiting || step.action === "expect") {
-      const until = performance.now() + 4000;
-      for (;;) {
-        const items = await guard.map();
+  await run(
+    steps,
+    async (step, check) => {
+      signal.throwIfAborted();
+      if (step.action === "wait") {
+        await pause(400, signal, check);
+        return;
+      }
+      const waiting = step.action === "wait for";
+      const named = step.action === "click" && step.text;
+      if (waiting || step.action === "expect") {
+        const until = performance.now() + 4000;
+        for (;;) {
+          const items = await guard.map();
+          signal.throwIfAborted();
+          await check();
+          sameWindow(items);
+          const item = findLabel(items, { label: step.text });
+          if (item) {
+            if (!(await guard.access.run("matches", item.target)))
+              throw Error("The workflow target changed.");
+            signal.throwIfAborted();
+            expectedWindow ??= item.target.window;
+            return;
+          }
+          if (!waiting || performance.now() >= until)
+            throw Error("Expected one matching control in the active window.");
+          await pause(150, signal, check);
+        }
+      }
+      if (step.action === "label") return step;
+      const frame = await guard.read();
+      signal.throwIfAborted();
+      if (!frame) throw Error("No current screen. Paused.");
+      await guard.observe(frame);
+      signal.throwIfAborted();
+      if (named || expectedWindow) {
+        const items = await guard.observation.map;
         signal.throwIfAborted();
-        await check();
         sameWindow(items);
-        const item = findLabel(items, { label: step.text });
-        if (item) {
+        if (expectedWindow && !items.length)
+          throw Error("The active window changed.");
+        expectedWindow = undefined;
+        if (named) {
+          const item = findLabel(items, { label: step.text });
+          if (!item || hit(items, item.x, item.y) !== item)
+            throw Error("Expected one matching control in the active window.");
           if (!(await guard.access.run("matches", item.target)))
             throw Error("The workflow target changed.");
           signal.throwIfAborted();
-          expectedWindow ??= item.target.window;
-          return;
+          return { action: "click", x: item.x, y: item.y };
         }
-        if (!waiting || performance.now() >= until)
-          throw Error("Expected one matching control in the active window.");
-        await pause(150, signal, check);
       }
-    }
-    if (step.action === "label") return step;
-    const frame = await guard.read();
-    signal.throwIfAborted();
-    if (!frame) throw Error("No current screen. Paused.");
-    await guard.observe(frame);
-    signal.throwIfAborted();
-    if (named || expectedWindow) {
-      const items = await guard.observation.map;
-      signal.throwIfAborted();
-      sameWindow(items);
-      if (expectedWindow && !items.length)
-        throw Error("The active window changed.");
-      expectedWindow = undefined;
-      if (named) {
-        const item = findLabel(items, { label: step.text });
-        if (!item || hit(items, item.x, item.y) !== item)
-          throw Error("Expected one matching control in the active window.");
-        if (!(await guard.access.run("matches", item.target)))
-          throw Error("The workflow target changed.");
-        signal.throwIfAborted();
-        return { action: "click", x: item.x, y: item.y };
-      }
-    }
-    return step;
-  });
+      return step;
+    },
+    signal,
+  );
   signal.throwIfAborted();
   return guard.unverified
     ? "No visible change. Workflow paused."

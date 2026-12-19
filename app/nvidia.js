@@ -3,7 +3,7 @@
 // detection is reported as verified/unknown instead of being assumed for every ID.
 const { WhisperGateway } = require("./vercel");
 const { validModel } = require("./providers");
-const { hasUsableCompletion } = require("./completion-response");
+const { hasUsableCompletion } = require("./chat-stream");
 
 const base = "https://integrate.api.nvidia.com/v1";
 const nonChat =

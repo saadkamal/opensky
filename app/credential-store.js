@@ -142,10 +142,15 @@ class CredentialStore {
   // Accepts the tokens we write and legacy base64 safeStorage values.
   unseal(token) {
     if (typeof token !== "string" || !token) return "";
-    if (!token.startsWith(winPrefix) && !token.startsWith(safePrefix)) {
-      // Saved preferences carry the sealed token base64-encoded.
-      const decoded = Buffer.from(token, "base64").toString("utf8");
-      if (decoded.startsWith(winPrefix + "Opensky/")) token = decoded;
+    const isTagged = (text) =>
+      text.startsWith(winPrefix) || text.startsWith(safePrefix);
+    if (!isTagged(token)) {
+      // Saved preferences carry a sealed token base64-encoded. Legacy values
+      // are base64 ciphertext bytes, which need not be valid UTF-8.
+      const decoded = Buffer.from(token, "base64");
+      const text = decoded.toString("utf8");
+      if (Buffer.from(text, "utf8").equals(decoded) && isTagged(text))
+        token = text;
     }
     if (token.startsWith(winPrefix)) {
       const target = token.slice(winPrefix.length);
@@ -176,8 +181,22 @@ class CredentialStore {
           ? "wincred"
           : (self.safeStorage?.getSelectedStorageBackend?.() ?? "unknown"),
       encryptString: (secret) => Buffer.from(self.seal(secret), "utf8"),
-      decryptString: (buffer) =>
-        self.unseal(Buffer.from(buffer).toString("utf8")),
+      decryptString: (buffer) => {
+        const bytes = Buffer.from(buffer);
+        const text = bytes.toString("utf8");
+        // readKey() decodes the saved base64 into raw bytes. New values are
+        // tagged token bytes; legacy values are raw safeStorage ciphertext.
+        if (
+          Buffer.from(text, "utf8").equals(bytes) &&
+          (text.startsWith(winPrefix) || text.startsWith(safePrefix))
+        )
+          return self.unseal(text);
+        try {
+          return self.safeStorage?.decryptString(bytes) ?? "";
+        } catch {
+          return "";
+        }
+      },
       remove: (saved) => {
         try {
           self.remove(Buffer.from(saved, "base64").toString("utf8"));

@@ -28,6 +28,37 @@ for (const key of Object.keys(process.env)) {
 process.argv.push("--studio");
 require("../app/main");
 
+// Never let this smoke move the real pointer or send real input. All desktop
+// steps use synthetic driver records; screen reads stay on the mock canvas.
+const syntheticInput = { scroll: [], click: [], press: [], type: [], move: [] };
+const cursorPoint = { x: 120, y: 120 };
+if (process.platform !== "linux") {
+  const driver = require("../app/native");
+  driver.scroll = (dy) => syntheticInput.scroll.push(dy);
+  driver.click = (point, button, count) =>
+    syntheticInput.click.push({ point, button, count });
+  driver.press = async (text, signal) => {
+    signal?.throwIfAborted();
+    syntheticInput.press.push(text);
+  };
+  driver.type = async (text, signal) => {
+    signal?.throwIfAborted();
+    syntheticInput.type.push(text);
+  };
+  driver.move = (point) => {
+    syntheticInput.move.push(point);
+    cursorPoint.x = point.x;
+    cursorPoint.y = point.y;
+  };
+  driver.focus = () => {};
+  driver.active = () => "smoke-window";
+  driver.typing = () => false;
+  driver.enterHeld = () => false;
+  driver.waitForApprovalRelease = async () => {};
+  driver.waitForEnterRelease = async () => {};
+}
+require("../app/controls/guard").Guard.prototype.map = async () => [];
+
 const requests = [];
 const encoder = new TextEncoder();
 function sse(chunks) {
@@ -60,6 +91,27 @@ global.fetch = async (url, options = {}) => {
     });
   if (target === "https://integrate.api.nvidia.com/v1/chat/completions") {
     if (body?.stream) {
+      const messages = body.messages || [];
+      const lastUser = messages.findLastIndex((m) => m.role === "user");
+      const prompt = JSON.stringify(messages.slice(lastUser));
+      const beforeReplyTool = messages
+        .slice(lastUser + 1)
+        .some((m) => m.role === "tool");
+      if (prompt.includes("smoke-cancel-probe")) {
+        return new Promise((resolve, reject) => {
+          const abort = () =>
+            reject(Object.assign(Error("Aborted"), { name: "AbortError" }));
+          if (options.signal?.aborted) return abort();
+          options.signal?.addEventListener("abort", abort, { once: true });
+        });
+      }
+      if (prompt.includes("smoke-failure-probe")) {
+        await wait(500);
+        return new Response(
+          JSON.stringify({ error: { message: "Synthetic failure" } }),
+          { status: 500, headers: { "content-type": "application/json" } },
+        );
+      }
       const id = "chatcmpl-smoke";
       const part = (delta, finish_reason, usage) =>
         "data: " +
@@ -69,16 +121,64 @@ global.fetch = async (url, options = {}) => {
           ...(usage ? { usage } : {}),
         }) +
         "\n\n";
-      return sse([
-        part({ role: "assistant", content: "Hello " }, null),
-        part({ content: "from Opensky X" }, null),
-        part({}, "stop", {
-          prompt_tokens: 12,
-          completion_tokens: 4,
-          total_tokens: 16,
-        }),
-        "data: [DONE]\n\n",
-      ]);
+      if (prompt.includes("smoke-tool-call-probe") && !beforeReplyTool) {
+        const toolArgs = JSON.stringify({
+          steps: [{ action: "click", x: 500, y: 500 }],
+        });
+        return sse([
+          "data: " +
+            JSON.stringify({
+              id,
+              choices: [
+                {
+                  index: 0,
+                  delta: {
+                    role: "assistant",
+                    tool_calls: [
+                      {
+                        index: 0,
+                        id: "call_smoke",
+                        type: "function",
+                        function: { name: "desktop", arguments: toolArgs },
+                      },
+                    ],
+                  },
+                  finish_reason: "tool_calls",
+                },
+              ],
+            }) +
+            "\n\n",
+          "data: [DONE]\n\n",
+        ]);
+      }
+      const usage = {
+        prompt_tokens: 12,
+        completion_tokens: 4,
+        total_tokens: 16,
+      };
+      let text = "Hello from Opensky X";
+      if (prompt.includes("privacy-reply-disabled"))
+        text = "synthetic-privacy-reply-disabled";
+      else if (prompt.includes("privacy-reply-enabled"))
+        text = "synthetic-privacy-reply-enabled";
+      else if (prompt.includes("smoke-normal-parity"))
+        text = "Synthetic normal reply 2468";
+      else if (prompt.includes("smoke-tool-call-probe"))
+        text = "Synthetic tool answer";
+      return sse(
+        text === "Hello from Opensky X"
+          ? [
+              part({ role: "assistant", content: "Hello " }, null),
+              part({ content: "from Opensky X" }, null),
+              part({}, "stop", usage),
+              "data: [DONE]\n\n",
+            ]
+          : [
+              part({ role: "assistant", content: text }, null),
+              part({}, "stop", usage),
+              "data: [DONE]\n\n",
+            ],
+      );
     }
     return Response.json({
       id: "chatcmpl-test",
@@ -138,8 +238,30 @@ app
       if (!bar) await wait(40);
     }
     assert(bar, "Command bar did not appear");
+    bar.isFocused = () => false;
+    require("electron").screen.getCursorScreenPoint = () => ({
+      x: cursorPoint.x,
+      y: cursorPoint.y,
+    });
+    require("electron").screen.dipToScreenPoint = (point) => point;
+    require("electron").screen.screenToDipPoint = (point) => point;
     // Simulate the desktop screen in the bar renderer only.
     await bar.webContents.executeJavaScript(`(() => {
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = async function () {
+        await play.call(this);
+        if (this instanceof HTMLVideoElement) {
+          if (!this.videoWidth)
+            await new Promise((resolve) =>
+              this.addEventListener("loadeddata", resolve, { once: true }),
+            );
+          await new Promise((resolve) =>
+            this.requestVideoFrameCallback
+              ? this.requestVideoFrameCallback(() => resolve())
+              : requestAnimationFrame(() => resolve()),
+          );
+        }
+      };
       navigator.mediaDevices.getDisplayMedia = async () => {
         const canvas = document.createElement("canvas");
         canvas.width = 1280; canvas.height = 720;
@@ -225,6 +347,11 @@ app
     assert.equal(prefs.models.nvidia, "meta/llama-3.3-70b-instruct");
     assert.ok(prefs.nvidiaSecret);
     assert.ok(!JSON.stringify(prefs).includes("nvapi-synthetic"));
+    const savedConnection = {
+      provider: prefs.provider,
+      model: prefs.models.nvidia,
+      secret: prefs.nvidiaSecret,
+    };
     await run('document.getElementById("testProvider").click()');
     await check(
       'document.getElementById("providerResult").textContent.includes("Connection succeeded")',
@@ -243,6 +370,82 @@ app
     );
     assert.match(validation, /Enter your API key first/);
     console.log("Studio provider discovery, secure save and test passed");
+
+    // Local routing in Studio must not reach the configured provider.
+    await run(
+      'document.querySelector("#nav button[data-section=assistant]").click()',
+    );
+    await check(
+      'document.getElementById("view-assistant").classList.contains("active")',
+    );
+    const routeBefore = requests.length;
+    const scrollBefore = syntheticInput.scroll.length;
+    const askLocal = (text) =>
+      run(
+        `window.studio.invoke("assistantAsk", ${JSON.stringify(text)}).then((value) => "ok:" + JSON.stringify(value), (error) => "error:" + String(error.message || error))`,
+      );
+    assert.match(await askLocal("scroll down"), /^ok:/);
+    assert.equal(syntheticInput.scroll.length, scrollBefore + 1);
+    assert.match(await askLocal("click 1"), /^ok:/);
+    assert.match(await askLocal("list workflows"), /^ok:/);
+    assert.match(await askLocal("run workflow missing-flow"), /^ok:/);
+    assert.match(await askLocal("save workflow broken {not json}"), /^ok:/);
+    assert.match(await askLocal("label Local route"), /^ok:/);
+    assert.equal(
+      requests.length,
+      routeBefore,
+      "local Studio commands must make zero provider requests",
+    );
+    assert.equal(
+      syntheticInput.click.length,
+      0,
+      "numbered command without active badges must not click",
+    );
+    console.log("Studio local routing provider spy passed");
+
+    // Failed and cancelled requests reset Send and clear the approval banner
+    // through the main-process ui channel.
+    await run(
+      'document.getElementById("chatInput").value = "smoke-failure-probe"; document.getElementById("chatForm").requestSubmit()',
+    );
+    await check(
+      'document.getElementById("send").disabled',
+      "failed request started",
+    );
+    await wait(100);
+    studio.webContents.send("ui", "review", true);
+    await check(
+      '!document.getElementById("approvalBanner").hidden',
+      "approval banner shown before failure",
+    );
+    await check(
+      'document.getElementById("view-assistant").textContent.includes("returned 500") && !document.getElementById("send").disabled && document.getElementById("approvalBanner").hidden',
+      "failed request resets Studio UI",
+    );
+    await run(
+      'document.getElementById("chatInput").value = "smoke-cancel-probe"; document.getElementById("chatForm").requestSubmit()',
+    );
+    await check(
+      'document.getElementById("send").disabled',
+      "cancelled request busy state",
+    );
+    await wait(100);
+    studio.webContents.send("ui", "review", true);
+    await check(
+      '!document.getElementById("approvalBanner").hidden',
+      "approval banner shown before cancel",
+    );
+    const stopResult = await run(
+      'window.studio.invoke("studioStop").then(() => "stopped", (error) => String(error.message || error))',
+    );
+    assert.equal(stopResult, "stopped");
+    await check(
+      '!document.getElementById("send").disabled && document.getElementById("approvalBanner").hidden && document.getElementById("brandStatus").textContent === "Studio" && document.getElementById("assistantState").textContent === "Stopped."',
+      "cancelled request resets Studio UI",
+    );
+    console.log(
+      "Studio ui error and cancel events re-enable Send and clear approval",
+    );
 
     // Memory: opt-in, editable facts, history search/delete/clear.
     await run(
@@ -282,6 +485,9 @@ app
     prefs = prefsFile();
     assert.equal(prefs.memoryEnabled, true);
     assert.equal(prefs.historyEnabled, true);
+    assert.equal(prefs.provider, savedConnection.provider);
+    assert.equal(prefs.models.nvidia, savedConnection.model);
+    assert.equal(prefs.nvidiaSecret, savedConnection.secret);
     assert.ok(fs.existsSync(path.join(dir, "memory.json")));
     console.log("Studio memory opt-in, add and edit passed");
 
@@ -420,6 +626,133 @@ app
     assert.equal(memoryState.memory.facts, 1);
     console.log("Studio history search, delete and clear passed");
 
+    // Assistant reply text must never enter persistent Activity storage, with
+    // history enabled/cleared or disabled.
+    await run(
+      'document.querySelector("#nav button[data-section=assistant]").click()',
+    );
+    await check(
+      'document.getElementById("view-assistant").classList.contains("active")',
+    );
+    const activityStorage = () =>
+      run('localStorage.getItem("opensky-x-activity") || ""');
+    const askDirect = async (text, reply) => {
+      await run(
+        `window.studio.invoke("assistantAsk", ${JSON.stringify(text)})`,
+      );
+      await check(
+        `document.getElementById("chatLog").textContent.includes(${JSON.stringify(reply)})`,
+        "assistant reply rendered",
+      );
+    };
+    await askDirect("privacy-reply-enabled", "synthetic-privacy-reply-enabled");
+    const enabledHistory = await run(
+      'window.studio.invoke("memoryGet").then((m) => m.history.some((x) => x.content === "synthetic-privacy-reply-enabled"))',
+    );
+    assert.equal(enabledHistory, true);
+    assert.ok(
+      !(await activityStorage()).includes("synthetic-privacy-reply-enabled"),
+    );
+    await run('window.studio.invoke("memoryClearHistory")');
+    assert.equal(
+      await run(
+        'window.studio.invoke("memoryGet").then((m) => m.history.length)',
+      ),
+      0,
+    );
+    assert.ok(
+      !(await activityStorage()).includes("synthetic-privacy-reply-enabled"),
+    );
+    await run(
+      'window.studio.invoke("memoryConfigure", { historyEnabled: false })',
+    );
+    assert.equal(prefsFile().historyEnabled, false);
+    await askDirect(
+      "privacy-reply-disabled",
+      "synthetic-privacy-reply-disabled",
+    );
+    assert.equal(
+      await run(
+        'window.studio.invoke("memoryGet").then((m) => m.history.length)',
+      ),
+      0,
+    );
+    assert.ok(
+      !(await activityStorage()).includes("synthetic-privacy-reply-disabled"),
+    );
+    assert.ok(
+      !fs
+        .readFileSync(path.join(dir, "memory.json"), "utf8")
+        .includes("synthetic-privacy-reply-disabled"),
+    );
+    await run(
+      'window.studio.invoke("memoryConfigure", { historyEnabled: true })',
+    );
+    console.log(
+      "Studio Activity reply privacy with history cleared/disabled passed",
+    );
+
+    // finish() resolves the same warning for bar, Studio and opt-in history
+    // even before the guard resets the unverified click flag.
+    const warning =
+      "No visible change near the click. Check the result before continuing.";
+    await run('window.studio.invoke("memoryClearHistory")');
+    await run(
+      'window.studio.invoke("settingsUpdate", { reviewMode: "never" })',
+    );
+    const clicksBefore = syntheticInput.click.length;
+    await run('window.studio.invoke("assistantAsk", "smoke-tool-call-probe")');
+    await check(
+      `document.getElementById("chatLog").textContent.includes(${JSON.stringify(warning)})`,
+      "tool call warning in Studio",
+    );
+    assert.equal(syntheticInput.click.length, clicksBefore + 1);
+    await wait(80);
+    assert.equal(
+      await bar.webContents.executeJavaScript(
+        'document.getElementById("answer").textContent',
+      ),
+      warning,
+    );
+    const warningHistory = await run(
+      'window.studio.invoke("memoryGet").then((m) => m.history)',
+    );
+    assert.ok(
+      warningHistory.some(
+        (m) => m.role === "assistant" && m.content === warning,
+      ),
+    );
+    assert.ok(
+      !warningHistory.some((m) => m.content === "Synthetic tool answer"),
+    );
+    const normalReply = "Synthetic normal reply 2468";
+    await run('window.studio.invoke("memoryClearHistory")');
+    await run('window.studio.invoke("settingsUpdate", { reviewMode: "all" })');
+    const normalAskResult = await run(
+      'window.studio.invoke("assistantAsk", "smoke-normal-parity-probe")',
+    );
+    assert.deepEqual(normalAskResult, { ok: true });
+    await check(
+      `document.getElementById("chatLog").textContent.includes(${JSON.stringify(normalReply)})`,
+      "normal reply in Studio",
+    );
+    await wait(80);
+    assert.equal(
+      await bar.webContents.executeJavaScript(
+        'document.getElementById("answer").textContent',
+      ),
+      normalReply,
+    );
+    const normalHistory = await run(
+      'window.studio.invoke("memoryGet").then((m) => m.history)',
+    );
+    assert.ok(
+      normalHistory.some(
+        (m) => m.role === "assistant" && m.content === normalReply,
+      ),
+    );
+    console.log("Studio finish parity for bar, Studio and history passed");
+
     // Task builder: create, run, verify, complete and delete.
     await run(
       'document.querySelector("#nav button[data-section=tasks]").click()',
@@ -500,6 +833,107 @@ app
     );
     console.log("Studio workflow create, run, edit, delete and history passed");
 
+    // An unchanged synthetic screen must fail the workflow and history, never
+    // show success, and retain successful and failed runs across reopen.
+    await run(
+      'document.getElementById("workflowName").value = "unchanged-flow"; document.getElementById("workflowLines").value = "scroll down"; document.getElementById("workflowForm").requestSubmit()',
+    );
+    await check(
+      'document.getElementById("workflowList").textContent.includes("unchanged-flow")',
+      "unchanged workflow saved",
+    );
+    const scrollBeforeRun = syntheticInput.scroll.length;
+    await run(
+      '[...document.querySelectorAll("#workflowList .item")].find((item) => item.querySelector("strong")?.textContent === "unchanged-flow").querySelector(".actions button").click()',
+    );
+    await check(
+      '(() => { const item = [...document.querySelectorAll("#workflowList .item")].find((row) => row.querySelector("strong")?.textContent === "unchanged-flow"); return !!item?.querySelector(".result.error") && item.querySelector(".result.error").textContent.includes("No visible change. Workflow paused.") && !item.querySelector(".result.ok"); })()',
+      "unchanged workflow failure shown",
+    );
+    assert.equal(syntheticInput.scroll.length, scrollBeforeRun + 1);
+    await check(
+      '[...document.querySelectorAll("#workflowHistory .item")].some((item) => item.textContent.includes("unchanged-flow") && !!item.querySelector(".badge.failed") && !item.querySelector(".badge.completed"))',
+      "unchanged workflow recorded as failed",
+    );
+    await run(
+      'document.getElementById("workflowName").value = "resume-flow"; document.getElementById("workflowLines").value = "label Resume ready"; document.getElementById("workflowForm").requestSubmit()',
+    );
+    await check(
+      'document.getElementById("workflowList").textContent.includes("resume-flow")',
+      "successful workflow saved",
+    );
+    await run(
+      '[...document.querySelectorAll("#workflowList .item")].find((item) => item.querySelector("strong")?.textContent === "resume-flow").querySelector(".actions button").click()',
+    );
+    await check(
+      '(() => { const item = [...document.querySelectorAll("#workflowList .item")].find((row) => row.querySelector("strong")?.textContent === "resume-flow"); return !!item?.querySelector(".result.ok") && item.querySelector(".result.ok").textContent.includes("Workflow complete"); })()',
+      "successful workflow result shown",
+    );
+    await check(
+      '[...document.querySelectorAll("#workflowHistory .item")].some((item) => item.textContent.includes("resume-flow") && !!item.querySelector(".badge.completed"))',
+      "successful workflow recorded as completed",
+    );
+
+    // Stop and task cancellation during waits must send zero further input.
+    await run(
+      'window.studio.invoke("workflowsSave", { name: "cancel-flow", lines: ["wait", "wait", "wait", "wait", "press tab"] })',
+    );
+    const pressBeforeCancel = syntheticInput.press.length;
+    await run(
+      'window.__cancelledWorkflow = window.studio.invoke("workflowsRun", { name: "cancel-flow" }).then(() => "resolved", (error) => "rejected:" + String(error.message || error)); true',
+    );
+    await wait(80);
+    assert.equal(
+      await run(
+        'window.studio.invoke("studioStop").then(() => "stopped", (error) => String(error.message || error))',
+      ),
+      "stopped",
+    );
+    assert.match(await run("window.__cancelledWorkflow"), /^rejected:/);
+    assert.equal(syntheticInput.press.length, pressBeforeCancel);
+    const waitTaskId = await run(`window.studio.invoke("tasksCreate", {
+      title: "Cancel dependent wait task",
+      steps: [
+        { id: "wait1", title: "Wait before input", type: "wait", payload: { ms: 1200 } },
+        { id: "wf1", title: "Dependent workflow", type: "workflow", payload: { name: "cancel-flow" }, dependsOn: ["wait1"] }
+      ]
+    }).then((task) => task.id)`);
+    await run(
+      `window.studio.invoke("tasksRun", ${JSON.stringify(waitTaskId)})`,
+    );
+    await check(
+      `window.studio.invoke("tasksList").then((list) => { const task = list.find((t) => t.id === ${JSON.stringify(waitTaskId)}); return task?.status === "running" && task.steps.find((s) => s.id === "wait1")?.status === "running"; })`,
+      "task wait running",
+    );
+    await run('window.studio.invoke("studioStop")');
+    await check(
+      `window.studio.invoke("tasksList").then((list) => { const task = list.find((t) => t.id === ${JSON.stringify(waitTaskId)}); return task?.status === "cancelled" && task.steps.find((s) => s.id === "wait1")?.status === "cancelled" && task.steps.find((s) => s.id === "wf1")?.status === "skipped"; })`,
+      "task cancelled before dependent workflow",
+    );
+    assert.equal(syntheticInput.press.length, pressBeforeCancel);
+    const workflowTaskId = await run(`window.studio.invoke("tasksCreate", {
+      title: "Cancel workflow wait task",
+      steps: [
+        { id: "wf2", title: "Workflow wait", type: "workflow", payload: { name: "cancel-flow" } }
+      ]
+    }).then((task) => task.id)`);
+    await run(
+      `window.studio.invoke("tasksRun", ${JSON.stringify(workflowTaskId)})`,
+    );
+    await wait(80);
+    assert.equal(
+      await run(
+        `window.studio.invoke("tasksCancel", ${JSON.stringify(workflowTaskId)})`,
+      ),
+      true,
+    );
+    await check(
+      `window.studio.invoke("tasksList").then((list) => { const task = list.find((t) => t.id === ${JSON.stringify(workflowTaskId)}); return task?.status === "cancelled" && task.steps.find((s) => s.id === "wf2")?.status === "cancelled"; })`,
+      "task cancellation aborts workflow wait",
+    );
+    assert.equal(syntheticInput.press.length, pressBeforeCancel);
+    console.log("Studio workflow failure and cancellation safety passed");
+
     // Activity log records session events and can be cleared.
     await run(
       'document.querySelector("#nav button[data-section=activity]").click()',
@@ -575,6 +1009,28 @@ app
     assert.equal(restored.memory.facts, 1);
     assert.equal(restored.files.length, 0);
     assert.equal(JSON.stringify(restored).includes("nvapi-synthetic"), false);
+    assert.ok(
+      restored.workflowHistory.some(
+        (run) => run.name === "unchanged-flow" && run.status === "failed",
+      ),
+      "failed workflow outcome persisted across reopen",
+    );
+    assert.ok(
+      restored.workflowHistory.some(
+        (run) => run.name === "resume-flow" && run.status === "completed",
+      ),
+      "completed workflow outcome persisted across reopen",
+    );
+    assert.ok(
+      !restored.workflowHistory.some(
+        (run) => run.name === "unchanged-flow" && run.status === "completed",
+      ),
+    );
+    const restoredActivity = await run(
+      'localStorage.getItem("opensky-x-activity") || ""',
+    );
+    assert.ok(!restoredActivity.includes("synthetic-privacy-reply-enabled"));
+    assert.ok(!restoredActivity.includes("synthetic-privacy-reply-disabled"));
     const errors = await run("window.__errors || []");
     assert.deepEqual(errors, []);
     finished = true;

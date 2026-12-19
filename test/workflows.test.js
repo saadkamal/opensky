@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
+const { setTimeout: delay } = require("node:timers/promises");
 const { isWorkflow, workflow } = require("../app/workflows");
 const { maxSteps } = require("../app/commands");
 const ChatCompletions = require("../app/chat-completions");
@@ -199,6 +200,31 @@ test("a stopped workflow cannot resume when its pending observation resolves", a
   assert.equal(actions.length, 0);
 });
 
+test("a task cancellation aborts a workflow wait before later steps", async (t) => {
+  const { run, actions, options } = setup(t);
+  const task = new AbortController();
+  options.signal = task.signal;
+  await run('save workflow paused ["wait","scroll down"]');
+  const result = run("run workflow paused");
+  await delay(30);
+  task.abort();
+  await assert.rejects(result, { name: "AbortError" });
+  assert.deepEqual(actions, []);
+});
+
+test("a task cancellation during a control lookup stops before dispatch", async (t) => {
+  const { run, actions, guard, options } = setup(t);
+  const task = new AbortController();
+  options.signal = task.signal;
+  await run('save workflow inspect ["scroll down"]');
+  guard.read = async () => {
+    task.abort();
+    return "same frame";
+  };
+  await assert.rejects(run("run workflow inspect"), { name: "AbortError" });
+  assert.deepEqual(actions, []);
+});
+
 test("takeover during a pause or control lookup prevents later steps", async (t) => {
   for (const step of ["wait", "wait for Reports", "expect Reports"]) {
     const { run, actions, guard } = setup(t, async () => {
@@ -227,6 +253,23 @@ test("a failed check or unverified action skips remaining inputs", async (t) => 
   };
   assert.match(await run("run workflow inspect"), /paused/);
   assert.deepEqual(actions, [{ action: "press", text: "ctrl+tab" }]);
+});
+
+test("a new replay does not inherit a prior failed run's verification", async (t) => {
+  const { run, guard, actions } = setup(t);
+  guard.unverified = true;
+  guard.unverifiedClick = true;
+  guard.attempt = { action: "scroll", dy: 100 };
+  guard.retry = { ...guard.attempt };
+  await run('save workflow label-it ["label Ready"]');
+  assert.equal(await run("run workflow label-it"), "Workflow complete");
+  assert.equal(guard.unverified, false);
+  assert.equal(guard.unverifiedClick, false);
+  assert.equal(guard.attempt, null);
+  assert.equal(guard.retry, null);
+  assert.deepEqual(actions, [
+    { action: "label", text: "Ready", x: 500, y: 400 },
+  ]);
 });
 
 test("locally transcribed workflows stay out of provider requests and history", async (t) => {

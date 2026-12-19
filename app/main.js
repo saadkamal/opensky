@@ -434,8 +434,10 @@ function saveProviderFromStudio(input) {
       typeof config.preferences === "string" ? config.preferences : "",
     slow: config.slow,
     reviewMode: config.reviewMode || "all",
-    shareControls: config.shareControls,
-    autoListen: config.autoListen,
+    // Studio switches connections without the settings checkbox reset, so
+    // never carry old sharing/listening consent to a different provider.
+    shareControls: id === config.provider ? config.shareControls : false,
+    autoListen: id === config.provider ? config.autoListen : false,
   };
   const next = saveConfig(config, full, credentialStore.storage, providerEnv);
   storeConfig(next);
@@ -543,7 +545,7 @@ function removeFileRoot(root) {
   storeConfig({ ...config, fileRoots: roots });
   return roots;
 }
-async function performWorkflowInput(input, voice = false) {
+async function performWorkflowInput(input, voice = false, taskSignal) {
   const startedAt = Date.now();
   const directory = app.getPath("userData");
   const match =
@@ -571,11 +573,17 @@ async function performWorkflowInput(input, voice = false) {
       directory,
       voice,
       guard,
-      run: (steps, resolveStep) => {
-        if (steps.every((step) => step.action === "label")) return act(steps);
-        return runBatch(steps, false, resolveStep);
+      signal: taskSignal,
+      run: (steps, resolveStep, signal) => {
+        if (steps.every((step) => step.action === "label"))
+          return runBatch(steps, false, undefined, signal);
+        return runBatch(steps, false, resolveStep, signal);
       },
     });
+    // An unverified frame leaves the workflow paused; that is not a successful
+    // run in task scheduling, Studio or workflow history.
+    if (typeof result === "string" && /workflow paused/i.test(result))
+      throw Error(result);
     record("completed", result);
     return result;
   } catch (error) {
@@ -660,15 +668,9 @@ async function runTaskStep(step, { signal }) {
     const result = await performWorkflowInput(
       workflowRunText(payload.name, payload.inputs),
       false,
+      signal,
     );
     aborted();
-    if (typeof result === "string" && /workflow paused/i.test(result))
-      return {
-        ok: false,
-        verified: false,
-        output: result,
-        error: result,
-      };
     return { ok: true, output: result };
   }
   throw Error("Unsupported task step type: " + String(step.type).slice(0, 40));
@@ -706,12 +708,14 @@ function showStudio(section) {
       if (section) studioSend("studio:section", section);
     });
     studio.on("close", (event) => {
+      cancelPreviews();
       if (!quitting && config.minimizeToTray !== false) {
         event.preventDefault();
         studio.hide();
       }
     });
     studio.on("closed", () => {
+      cancelPreviews();
       studio = null;
     });
     studio.loadFile(path.join(__dirname, "studio.html"));
@@ -726,7 +730,9 @@ setupHandler("studioOpen", (_, section) => {
   return true;
 });
 setupHandler("studioState", () => studioState());
-setupHandler("studioPreview", async () => media("frame"));
+setupHandler("studioPreview", async () =>
+  media("frame", undefined, { oneOff: true }),
+);
 setupHandler("studioStop", () => {
   stop("Stopped.");
   return true;
@@ -735,14 +741,66 @@ setupHandler("studioShowBar", () => {
   show();
   return true;
 });
+// Bar and Studio share command routing so local controls, numbered picks and
+// reserved workflow text never reach a model when no provider is configured.
+function localRoute(input) {
+  const command = numberCommand(input, numbers.active, config.language);
+  if (command === undefined) numbers.clear();
+  const step =
+    command === undefined
+      ? shortcuts.match(input, config.language)
+      : { action: "numbers", command };
+  return {
+    command,
+    step,
+    saved: isWorkflow(input),
+    target: !step && pointTarget(input, config.language),
+  };
+}
 setupHandler("assistantAsk", async (_, text) => {
   if (waylandOnly) throw Error(tr(localOnlyMessage));
   if (typeof text !== "string" || !text.trim()) throw Error("Enter a message.");
   if (text.length > 8000)
     throw Error("Keep the message under 8000 characters.");
+  const input = text.trim();
+  const route = localRoute(input);
+  if (route.saved || route.step) {
+    if (live) live.interrupt();
+    else cancel();
+    watchEscape();
+    clearTimeout(idleTimer);
+    busy = true;
+    ui("busy", true);
+    const token = epoch;
+    try {
+      let result;
+      if (route.saved) {
+        await delay(35);
+        if (token !== epoch) return { ok: false };
+        result = await runWorkflow(input, false);
+        if (token !== epoch) return { ok: false };
+        result = finish(result);
+      } else {
+        if (!["label", "open", "record"].includes(route.step.action))
+          await delay(35);
+        if (token !== epoch) return { ok: false };
+        result =
+          route.step.action === "numbers"
+            ? await navigate(route.step.command)
+            : await act([route.step], true);
+        if (token !== epoch) return { ok: false };
+        shortcuts.completed(route.step);
+        result = finish(result || tr("Done"));
+      }
+      studioSend("assistant:answer", { role: "assistant", content: result });
+      return { ok: token === epoch };
+    } catch (error) {
+      if (token === epoch) stop(error.message);
+      throw error;
+    }
+  }
   if (!configured())
     throw Error("Choose a provider and save a connection before asking.");
-  const input = text.trim();
   if (live) live.interrupt();
   else cancel();
   watchEscape();
@@ -1107,6 +1165,8 @@ function cancel() {
 function stop(message = "") {
   numbers.clear();
   shortcuts.reset();
+  tasks?.cancelAll();
+  cancelPreviews();
   clearTimeout(idleTimer);
   clearTimeout(escapeTimer);
   cancel();
@@ -1128,19 +1188,25 @@ function listeningTip() {
     ? tr("Opensky · Sharing screen and microphone")
     : tr("Opensky · Listening");
 }
-function finish(message) {
+// Resolve the final user-visible message while the guard still knows whether
+// the last action was verified, so the bar, Studio and history all agree.
+function settle(message) {
   if (guard.unverifiedClick)
-    message = tr(
+    return tr(
       "No visible change near the click. Check the result before continuing.",
     );
-  else if (guard.unverified)
-    message = tr("No visible change. Check the result before continuing.");
+  if (guard.unverified)
+    return tr("No visible change. Check the result before continuing.");
+  return message;
+}
+function finish(message) {
+  const final = settle(message);
   guard.reset(numbers.active);
   visibility?.restore();
   tray?.setToolTip(voice ? listeningTip() : "Opensky");
   disarm();
   busy = false;
-  status(message);
+  status(final);
   ui("busy", false);
   if (!voice) {
     if (!numbers.active) globalShortcut.unregister("Escape");
@@ -1151,6 +1217,7 @@ function finish(message) {
       live = null;
     }, 90000);
   }
+  return final;
 }
 // Only monitor physical input while a model is deciding what to do.
 const cursor = () =>
@@ -1189,7 +1256,19 @@ function arm() {
 }
 let requestId = 0;
 const requests = new Map();
+const previewRequests = new Set();
 ipcMain.on("result", (_, id, value, error) => requests.get(id)?.(value, error));
+function cancelPreviews() {
+  for (const id of [...previewRequests]) {
+    const pending = requests.get(id);
+    if (!pending) {
+      previewRequests.delete(id);
+      continue;
+    }
+    ui("mediaCancel", id);
+    pending(null, "Preview cancelled.");
+  }
+}
 async function capture() {
   const output = await driver.monitor();
   const shot = await driver.screenshot(output.name);
@@ -1202,7 +1281,7 @@ async function capture() {
   if (img.isEmpty()) throw Error("No screen image from the desktop.");
   return img;
 }
-async function media(kind, arg) {
+async function media(kind, arg, { oneOff = false } = {}) {
   if (driver.gnome && kind === "record") shared();
   if (compositor && kind !== "record") {
     let img = await capture();
@@ -1225,6 +1304,7 @@ async function media(kind, arg) {
   }
   return new Promise((resolve, reject) => {
     const id = ++requestId;
+    if (oneOff) previewRequests.add(id);
     const timer = setTimeout(
       () => requests.get(id)?.(null, "Screen capture timed out."),
       25000,
@@ -1232,10 +1312,17 @@ async function media(kind, arg) {
     requests.set(id, (value, error) => {
       clearTimeout(timer);
       requests.delete(id);
+      previewRequests.delete(id);
       if (error) reject(Error(error));
       else resolve(value);
     });
-    ui("media", { id, kind, arg, fresh: driver.gnome && kind === "record" });
+    ui("media", {
+      id,
+      kind,
+      arg,
+      fresh: driver.gnome && kind === "record",
+      preview: oneOff,
+    });
   });
 }
 function mark(s) {
@@ -1278,12 +1365,12 @@ async function act(steps, localOnly = false) {
 }
 // A workflow resolves names as the desktop changes. Keep ownership of the
 // desktop and the expected pointer for the entire sequence, including waits.
-async function runBatch(steps, localOnly, resolveStep) {
+async function runBatch(steps, localOnly, resolveStep, signal) {
   if (executing === epoch || reviewing())
     throw Error("Paused · Another action is pending.");
   const token = (executing = epoch);
   try {
-    return await execute(steps, localOnly, resolveStep);
+    return await execute(steps, localOnly, resolveStep, signal);
   } finally {
     if (executing === token) executing = undefined;
   }
@@ -1298,20 +1385,21 @@ async function keyboardTarget(signal) {
   if (!target) throw Error(tr("Paused · The target changed. Ask again."));
   return target;
 }
-async function execute(steps, localOnly, resolveStep) {
+async function execute(steps, localOnly, resolveStep, signal = guard.signal) {
   disarm();
   if (!localOnly) shortcuts.reset();
   const token = epoch;
-  const { signal } = guard;
   const bounds = compositor ? await driver.monitor() : primary().bounds;
   const mode = pointerMode(config.pointerMode);
   let last = await cursor(),
     result = "";
   const check = async (reviewed = false) => {
     if (token !== epoch) throw Error("Cancelled");
+    signal.throwIfAborted();
     const current = await cursor();
     if (reviewed) last = current;
     if (token !== epoch) throw Error("Cancelled");
+    signal.throwIfAborted();
     if (
       movedDuringAction(mode, last, current) ||
       bar.isFocused() ||
@@ -1321,6 +1409,7 @@ async function execute(steps, localOnly, resolveStep) {
     return current;
   };
   for (const [index, step] of steps.entries()) {
+    signal.throwIfAborted();
     let s = step;
     if (resolveStep) {
       await check();
@@ -1351,6 +1440,7 @@ async function execute(steps, localOnly, resolveStep) {
     const target =
       a === "type" || a === "press" ? await keyboardTarget(signal) : null;
     const checkKeys = async () => {
+      signal.throwIfAborted();
       if (
         target &&
         process.platform !== "win32" &&
@@ -1359,17 +1449,18 @@ async function execute(steps, localOnly, resolveStep) {
         throw Error(tr("Paused · The target changed. Ask again."));
       // A focus lookup can itself await a helper. Check takeover again.
       await check();
+      signal.throwIfAborted();
       if (process.platform === "win32" && driver.active() !== target)
         throw Error(tr("Paused · The target changed. Ask again."));
     };
     const before = localOnly
       ? {}
-      : await guard.before(s, check, { requireReview: !!resolveStep });
+      : await guard.before(s, check, { requireReview: !!resolveStep, signal });
     if (token !== epoch) throw Error("Cancelled");
     const verify = async () => {
       if (localOnly) return;
       if (token !== epoch) throw Error("Cancelled");
-      const feedback = await guard.after(s, index < steps.length - 1);
+      const feedback = await guard.after(s, index < steps.length - 1, signal);
       if (feedback) result = [result, feedback].filter(Boolean).join(" ");
     };
     if (before.pressed) {
@@ -1418,7 +1509,7 @@ async function execute(steps, localOnly, resolveStep) {
       continue;
     }
     if (a === "wait") {
-      await delay(400);
+      await delay(400, undefined, { signal });
       continue;
     }
     if (mac && !systemPreferences.isTrustedAccessibilityClient(false))
@@ -1462,11 +1553,13 @@ async function execute(steps, localOnly, resolveStep) {
     }
     if (a.includes("click")) {
       if (!localOnly) {
-        await guard.recheck(before, s);
+        await guard.recheck(before, s, signal);
         const current = await check();
         if (process.platform === "win32")
           alignWindowsPointer(last, current, screen, driver.move, mode);
       }
+      signal.throwIfAborted();
+      if (token !== epoch) throw Error("Cancelled");
       await driver.click(
         last,
         a === "right_click" ? "right" : "left",
@@ -1475,10 +1568,12 @@ async function execute(steps, localOnly, resolveStep) {
     }
     if (a === "scroll") {
       await check();
+      signal.throwIfAborted();
       await driver.scroll(s.dy);
     }
     if (a === "press") {
       await checkKeys();
+      signal.throwIfAborted();
       // Otherwise our global stop shortcut intercepts Escape before it
       // reaches the active app (e.g. leaving a text box in Excalidraw).
       const sendEscape =
@@ -1502,6 +1597,7 @@ async function execute(steps, localOnly, resolveStep) {
           await checkKeys();
         },
         send: async () => {
+          signal.throwIfAborted();
           await driver.paste();
           await delay(250);
         },
@@ -1522,6 +1618,7 @@ async function execute(steps, localOnly, resolveStep) {
         ? [s.text]
         : s.text.match(/.{1,60}/gsu)) {
         await checkKeys();
+        signal.throwIfAborted();
         await driver.type(chunk, signal);
         await delay(12);
       }
@@ -1619,9 +1716,10 @@ function connect() {
     usage: (value) =>
       studioSend("assistant:usage", { provider: mode, ...value }),
     done: (message) => {
-      recordMessage("assistant", message, mode);
-      finish(message);
-      studioSend("assistant:answer", { role: "assistant", content: message });
+      const final = settle(message);
+      recordMessage("assistant", final, mode);
+      finish(final);
+      studioSend("assistant:answer", { role: "assistant", content: final });
     },
     preview: () => visibility?.restore(),
     error: (message) => {
@@ -1915,14 +2013,7 @@ async function waitInputRelease(token) {
 ipcMain.on("command", async (event, input) => {
   if (!input.trim()) return;
   if (waylandOnly) return waylandCommand(event, input);
-  const command = numberCommand(input, numbers.active, config.language);
-  if (command === undefined) numbers.clear();
-  const step =
-    command === undefined
-      ? shortcuts.match(input, config.language)
-      : { action: "numbers", command };
-  const target = !step && pointTarget(input, config.language);
-  const saved = isWorkflow(input);
+  const { command, step, target, saved } = localRoute(input);
   // File operations stay local on GNOME. Replay still requests sharing.
   const localWorkflow = driver.gnome && saved && managesWorkflows(input);
   if (!saved && !step && !configured() && !target) {
@@ -2021,6 +2112,8 @@ function windowFor(file, options) {
 }
 function cleanup() {
   numbers.clear();
+  tasks?.cancelAll();
+  cancelPreviews();
   guard.reset();
   guard.access?.close?.();
   epoch++;

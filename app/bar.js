@@ -158,6 +158,8 @@ function release() {
   version++;
   releaseDisplay();
 }
+const displayClaims = new Set();
+const previews = new Map();
 function releaseDisplay() {
   displayVersion++;
   if (recorder?.state === "recording") recorder.stop();
@@ -166,8 +168,22 @@ function releaseDisplay() {
   video.srcObject = null;
   frameCanvas.width = 0;
   opening = null;
+  displayClaims.clear();
+}
+function cancelPreview(id) {
+  const entry = previews.get(id);
+  if (!entry) return false;
+  previews.delete(id);
+  entry.cancelled = true;
+  displayClaims.delete(entry.claim);
+  if (!displayClaims.size) releaseDisplay();
+  return true;
+}
+function cancelPreviews() {
+  for (const id of [...previews.keys()]) cancelPreview(id);
 }
 function reset() {
+  cancelPreviews();
   release();
   clearTimeout(audioTimer);
   context?.close();
@@ -282,7 +298,7 @@ document.onkeydown = (e) => {
 function capture() {
   if (opening) return opening;
   const v = displayVersion;
-  opening = (async () => {
+  const current = (async () => {
     const s = await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: 24 },
       audio: false,
@@ -297,8 +313,16 @@ function capture() {
     };
     video.srcObject = s;
     await video.play();
+    if (v !== displayVersion) {
+      s.getTracks().forEach((t) => t.stop());
+      throw Error("Cancelled");
+    }
   })();
-  return opening;
+  opening = current;
+  current.catch(() => {
+    if (opening === current) opening = null;
+  });
+  return current;
 }
 const frameCanvas = document.createElement("canvas");
 async function media(kind, arg, fresh = false) {
@@ -396,18 +420,34 @@ sky.on("ui", async (name, data) => {
       release();
       break;
     case "cancel":
+      cancelPreviews();
       if (recorder?.state === "recording") recorder.stop();
       break;
-    case "media":
-      try {
-        sky.send(
-          "result",
-          data.id,
-          await media(data.kind, data.arg, data.fresh),
-        );
-      } catch (e) {
-        sky.send("result", data.id, null, e.message);
+    case "mediaCancel":
+      cancelPreview(data);
+      break;
+    case "media": {
+      let preview;
+      if (!data.preview) displayClaims.add("session");
+      else {
+        preview = { claim: "preview:" + data.id, cancelled: false };
+        previews.set(data.id, preview);
+        displayClaims.add(preview.claim);
       }
+      try {
+        const value = await media(data.kind, data.arg, data.fresh);
+        if (!preview?.cancelled) sky.send("result", data.id, value);
+      } catch (e) {
+        if (!preview?.cancelled) sky.send("result", data.id, null, e.message);
+      } finally {
+        if (preview && previews.get(data.id) === preview) {
+          previews.delete(data.id);
+          displayClaims.delete(preview.claim);
+          if (!displayClaims.size) releaseDisplay();
+        }
+      }
+      break;
+    }
   }
 });
 input.focus();

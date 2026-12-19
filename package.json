@@ -1,9 +1,9 @@
 {
   "name": "opensky",
-  "productName": "Opensky X",
+  "productName": "Opensky",
   "version": "0.8.0",
   "private": true,
-  "description": "Opensky X - a faster, modular AI desktop assistant for Windows",
+  "description": "Control your desktop by voice or text",
   "author": "Saad Kamal and Opensky contributors",
   "main": "app/main.js",
   "scripts": {
@@ -32,7 +32,7 @@
     "costs": "node scripts/costs.js"
   },
   "build": {
-    "appId": "app.opensky.x.desktop",
+    "appId": "app.opensky.desktop",
     "files": [
       "app/**",
       "assets/**",
@@ -113,16 +113,19 @@
         "assets/icon.png"
       ]
     },
-    "artifactName": "Opensky-X-${version}-${os}-${arch}.${ext}",
+    "artifactName": "Opensky-${version}-${os}-${arch}.${ext}",
     "extraResources": [
       "LICENSE"
     ],
     "compression": "normal",
+    "toolsets": {
+      "nsis": "1.2.1"
+    },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
       "packElevateHelper": false,
-      "artifactName": "Opensky-X-${version}-win-${arch}-Setup.exe"
+      "artifactName": "Opensky-${version}-win-${arch}-Setup.exe"
     }
   },
   "devDependencies": {

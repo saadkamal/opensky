@@ -306,3 +306,34 @@ test("interrupted tasks are recovered on load and superseded history stays bound
   assert.equal(reopened.list().length, 0);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test("cancelAll aborts every active task", async () => {
+  const dir = tempDir();
+  const bothStarted = Promise.withResolvers();
+  let started = 0;
+  const engine = new TaskEngine({
+    directory: dir,
+    executor: async (s, { signal }) => {
+      if (++started === 2) bothStarted.resolve();
+      await new Promise((resolve, reject) => {
+        const abort = () =>
+          reject(Object.assign(Error("aborted"), { name: "AbortError" }));
+        if (signal.aborted) return abort();
+        signal.addEventListener("abort", abort, { once: true });
+      });
+      return "done";
+    },
+  });
+  const first = engine.create({ title: "First active", steps: [step("a")] });
+  const second = engine.create({ title: "Second active", steps: [step("b")] });
+  const runs = [engine.run(first.id), engine.run(second.id)];
+  await bothStarted.promise;
+  assert.equal(engine.cancelAll(), true);
+  const results = await Promise.all(runs);
+  for (const result of results) {
+    assert.equal(result.status, "cancelled");
+    assert.equal(result.steps[0].status, "cancelled");
+  }
+  assert.equal(engine.cancelAll(), false);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
