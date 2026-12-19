@@ -316,6 +316,40 @@ test("Windows retries a pointer that landed off target, then gives up", async ()
   assert.deepEqual(input(stuck.log), []);
 });
 
+test("positioned scroll aligns an off-target move on every platform and stops when stuck", async () => {
+  for (const platform of ["linux", "darwin", "win32"]) {
+    const early = desk();
+    const move = early.driver.move;
+    early.driver.move = async (p) => {
+      await move(p);
+      if (early.log.length === 1) early.state.pointer = { x: 743, y: 450 };
+    };
+    await runner(early, { platform }).act([
+      { action: "scroll", x: 500, y: 500, dy: 300 },
+    ]);
+    assert.deepEqual(
+      early.log,
+      [
+        ["move", 740, 450],
+        ["move", 740, 450],
+        ["scroll", 300],
+      ],
+      platform,
+    );
+
+    const stuck = desk();
+    stuck.state.drift = (p) => (p.x === 740 ? { x: 743, y: 450 } : p);
+    await assert.rejects(
+      runner(stuck, { platform }).act([
+        { action: "scroll", x: 500, y: 500, dy: 300 },
+      ]),
+      /moved off target/,
+      platform,
+    );
+    assert.deepEqual(input(stuck.log), [], platform);
+  }
+});
+
 test("aborting while Windows rereads the pointer sends no click", async () => {
   const d = desk();
   let moves = 0,
