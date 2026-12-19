@@ -8,6 +8,11 @@ const office = (exe) => [
   "Microsoft Office/Office16/" + exe,
 ];
 const apps = {
+  chrome: {
+    label: "Google Chrome",
+    paths: ["Google/Chrome/Application/chrome.exe"],
+    user: "Google/Chrome/Application/chrome.exe",
+  },
   edge: {
     label: "Microsoft Edge",
     paths: ["Microsoft/Edge/Application/msedge.exe"],
@@ -60,6 +65,8 @@ async function openWindowsApp(
     exists = isFile,
     installed = registered,
     run = spawn,
+    activate,
+    signal,
   } = {},
 ) {
   if (!windowsApps.includes(name)) throw Error("Unsupported app");
@@ -86,11 +93,20 @@ async function openWindowsApp(
       for (const relative of app.paths) add(root, relative);
     if (app.user) add(env.LOCALAPPDATA, app.user);
   }
-  const file = candidates.find(exists);
+  const files = candidates.filter(exists);
+  const file = files[0];
   if (!file)
     throw Error(
       app.label + " was not found in a standard Windows installation.",
     );
+  signal?.throwIfAborted();
+  if (name === "chrome" && activate) {
+    const status = await activate(files, { signal });
+    signal?.throwIfAborted();
+    if (status === "active" || status === "focused") return status;
+    if (status !== "absent")
+      throw Error("Windows could not bring Google Chrome to the front.");
+  }
   try {
     const child = run(file, args, {
       detached: true,

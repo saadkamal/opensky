@@ -73,6 +73,67 @@ function launch(file, args = []) {
     return child;
   };
 }
+const chrome = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+const browser = { env, exists: (file) => file === chrome, run: assert.fail };
+
+test("Chrome launches by absolute path only when no matching window exists", async () => {
+  await openWindowsApp("chrome", {
+    ...browser,
+    activate: async (files) => {
+      assert.deepEqual(files, [chrome]);
+      return "absent";
+    },
+    run: launch(chrome),
+  });
+  const controller = new AbortController();
+  await assert.rejects(
+    openWindowsApp("chrome", {
+      ...browser,
+      signal: controller.signal,
+      activate: async () => {
+        controller.abort();
+        return "absent";
+      },
+    }),
+    { name: "AbortError" },
+  );
+});
+
+test("restore a matching Chrome window once and never relaunch on denied focus", async () => {
+  const { switchWindow } = require("../app/window-switch");
+  const actions = [];
+  let front = 1,
+    minimized = true,
+    deny = false;
+  const win = {
+    windows: () => [1, 2, 3],
+    program: (h) => (h === 1 ? "c:\\other\\chrome.exe" : chrome.toLowerCase()),
+    active: () => front,
+    minimized: () => minimized,
+    restore(h) {
+      actions.push(["restore", h]);
+      minimized = false;
+    },
+    focus(h) {
+      actions.push(["focus", h]);
+      if (!deny) front = h;
+    },
+  };
+  const activate = (files) =>
+    switchWindow(files, { win, delay: async () => {} });
+  const open = () => openWindowsApp("chrome", { ...browser, activate });
+  assert.equal(await open(), "focused");
+  assert.equal(await open(), "active");
+  assert.deepEqual(actions, [
+    ["restore", 2],
+    ["focus", 2],
+  ]);
+  front = 1;
+  deny = true;
+  await assert.rejects(open(), /Windows/);
+  assert.equal(actions.length, 3);
+});
+
 test("Edge, Office and VS Code use fixed executable paths with no arguments", async () => {
   for (const [name, file] of [
     [
