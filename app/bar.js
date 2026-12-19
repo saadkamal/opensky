@@ -2,7 +2,33 @@ const $ = (id) => document.getElementById(id);
 const input = $("prompt");
 const panel = $("bar");
 const wave = new Wave($("wave"));
-const spoken = replied(window.speechSynthesis, window.SpeechSynthesisUtterance);
+const spoken = replied(
+  window.speechSynthesis,
+  window.SpeechSynthesisUtterance,
+  Date.now,
+  {
+    synthesize: (text) => sky.invoke("offlineSpeak", text),
+    play(bytes, finish) {
+      const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+      const audio = new Audio(url);
+      let cleaned = false;
+      function dispose() {
+        if (cleaned) return;
+        cleaned = true;
+        audio.pause();
+        audio.removeAttribute("src");
+        URL.revokeObjectURL(url);
+      }
+      const settle = () => {
+        dispose();
+        finish();
+      };
+      audio.onended = audio.onerror = settle;
+      audio.play().catch(settle);
+      return dispose;
+    },
+  },
+);
 $("go").append(draw("mic"));
 $("stop").append(draw("stop"));
 

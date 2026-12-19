@@ -653,6 +653,16 @@ function handle(name, fn) {
     return fn(...args);
   });
 }
+const offlineSpeak = require("./local-spoken-voice").localVoice(
+  app.isPackaged
+    ? path.join(process.resourcesPath, "spoken-voice")
+    : path.join(__dirname, "../vendor/spoken-voice"),
+);
+handle("offlineSpeak", (text) =>
+  process.platform === "win32" && config.spokenReplies === true
+    ? offlineSpeak(text)
+    : null,
+);
 handle("set", change);
 handle("account", (login) => account(login === true));
 handle("checkUpdates", checkForUpdates);

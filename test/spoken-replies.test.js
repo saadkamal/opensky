@@ -58,3 +58,26 @@ test("cancellation silences playback and stale events cannot resume microphone",
   speaker.stop();
   assert.equal(cancelled(), 2);
 });
+
+test("offline synthesis plays local audio and ignores a reply stopped while loading", async () => {
+  let deliver;
+  const played = [];
+  const speaker = replied(undefined, undefined, Date.now, {
+    synthesize: () => new Promise((resolve) => (deliver = resolve)),
+    play: (bytes, done) => {
+      played.push(bytes[0]);
+      done();
+    },
+  });
+  speaker.speak("First");
+  await Promise.resolve();
+  speaker.stop();
+  deliver(Uint8Array.of(1));
+  await new Promise(setImmediate);
+  assert.deepEqual(played, []);
+  speaker.speak("Second");
+  await Promise.resolve();
+  deliver(Uint8Array.of(2));
+  await new Promise(setImmediate);
+  assert.deepEqual(played, [2]);
+});
