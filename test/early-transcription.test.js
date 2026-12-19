@@ -405,3 +405,55 @@ test("a remote audio provider gets no speculative request", async () => {
   assert.equal(signals.length, 0);
   assert.deepEqual(actions, []);
 });
+
+test("Speech.transcript forwards caller abort to a speculative local request", async () => {
+  const { Speech } = require("../app/speech");
+  let earlySignal;
+  let calls = 0;
+  let submitted;
+  const speech = new Speech(
+    () => {},
+    (audio, pending) => {
+      submitted = { audio, pending };
+    },
+    undefined,
+    16000,
+  );
+  speech.useLocalTranscription((_clip, sig) => {
+    calls++;
+    earlySignal = sig;
+    return new Promise((_resolve, reject) => {
+      sig.addEventListener("abort", () =>
+        reject(new DOMException("aborted", "AbortError")),
+      );
+    });
+  });
+
+  const loud = Buffer.alloc(16000 / 25, 20);
+  const quiet = Buffer.alloc(16000 / 25, 0);
+  for (let i = 0; i < 6; i++) speech.push(loud);
+  for (let i = 0; i < 45; i++) speech.push(quiet);
+  assert.ok(submitted?.pending);
+  assert.equal(calls, 1);
+
+  const caller = new AbortController();
+  const promise = speech.transcript(
+    submitted.audio,
+    caller.signal,
+    submitted.pending,
+  );
+  caller.abort();
+
+  await assert.rejects(promise, { name: "AbortError" });
+  assert.equal(earlySignal.aborted, true);
+  assert.equal(calls, 1);
+
+  // An already-aborted signal with no pending request does not invoke recognize.
+  const preAborted = new AbortController();
+  preAborted.abort();
+  await assert.rejects(
+    speech.transcript(submitted.audio, preAborted.signal, null),
+    { name: "AbortError" },
+  );
+  assert.equal(calls, 1);
+});

@@ -78,14 +78,26 @@ class Speech {
   }
   async transcript(audio, signal, pending) {
     if (pending) {
-      const text = await pending.result;
-      signal.throwIfAborted();
+      const cancel = () => pending.controller.abort();
+      if (signal?.aborted) {
+        cancel();
+        signal.throwIfAborted();
+      }
+      signal?.addEventListener("abort", cancel, { once: true });
+      let text;
+      try {
+        text = await pending.result;
+      } finally {
+        signal?.removeEventListener("abort", cancel);
+      }
+      signal?.throwIfAborted();
       const { error, last } = pending;
       // A timed-out clip already used the full Whisper budget. Other failures
       // get one more try.
       if (error && (last || error.cause?.name === "TimeoutError")) throw error;
       if (text || last) return text;
     }
+    signal?.throwIfAborted();
     return this.recognize(audio, signal);
   }
   // Turn what was said so far into text, on this computer only.
