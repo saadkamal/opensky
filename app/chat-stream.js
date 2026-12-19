@@ -103,19 +103,31 @@ function appendTool(call, part) {
 
 // The message in a reply that arrived in one piece, if the model finished it.
 function wholeMessage(result) {
-  const choice = result?.choices?.[0];
-  const message = choice?.message;
-  if (!message) return message;
+  if (result == null) return undefined;
+  if (!object(result) || result.error != null || result.type === "error")
+    invalid();
+  if (result.choices === undefined) return undefined;
+  if (!Array.isArray(result.choices)) invalid();
+  if (!result.choices.length) return undefined;
+  const [choice] = result.choices;
+  if (
+    result.choices.length !== 1 ||
+    !object(choice) ||
+    choice.error != null ||
+    (choice.index !== undefined && choice.index !== 0)
+  )
+    invalid();
+  const { message } = choice;
+  if (message == null) {
+    if (choice.finish_reason !== undefined && choice.finish_reason !== "stop")
+      invalid();
+    return message;
+  }
+  if (!object(message)) invalid();
   // Some gateways omit finish_reason. When present, it must match the
   // reply before we save an answer in history or dispatch a tool.
   const expected = message.tool_calls?.length ? "tool_calls" : "stop";
   if (
-    !Array.isArray(result.choices) ||
-    result.choices.length !== 1 ||
-    result.error != null ||
-    result.type === "error" ||
-    choice.error != null ||
-    (choice.index !== undefined && choice.index !== 0) ||
     (choice.finish_reason !== undefined && choice.finish_reason !== expected) ||
     message.error != null ||
     message.refusal ||

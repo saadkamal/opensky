@@ -97,6 +97,35 @@ test("JSON tool replies respect the finish reason and preserve gateway metadata"
     });
 });
 
+test("JSON errors, bad finish reasons, and non-object shapes fail even without a message", async () => {
+  for (const empty of [null, {}, { choices: [] }, { choices: [{}] }])
+    assert.equal(await readMessage(Response.json(empty)), undefined);
+  for (const result of [
+    { error: { message: "private" } },
+    { type: "error" },
+    "not an object",
+    42,
+    [],
+    { choices: "bad" },
+    { choices: {} },
+    { choices: null },
+    { choices: [{}, {}] },
+    { choices: [null] },
+    { choices: ["bad"] },
+    { choices: [{ error: "private" }] },
+    { choices: [{ index: 1 }] },
+    { choices: [{ finish_reason: "content_filter", message: null }] },
+    { choices: [{ finish_reason: "length" }] },
+    { choices: [{ finish_reason: "error", message: null }] },
+    { choices: [{ message: "hello" }] },
+    { choices: [{ message: [] }] },
+    { choices: [{ message: 42 }] },
+  ])
+    await assert.rejects(readMessage(Response.json(result)), {
+      message: "The model sent an invalid response.",
+    });
+});
+
 test("only the terminal choice releases a tool, without waiting for usage or EOF", async () => {
   const stream = streaming();
   const previews = [];
