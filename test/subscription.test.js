@@ -462,14 +462,19 @@ test("ChatGPT drops paused, corrected and stopped Whisper requests", async () =>
       push(9, true);
       push(10);
       await tick();
+      // The first HTTP request completed; its transcript must still be dropped.
+      const first = bot.speech.pending.controller.signal;
+      assert.equal(first.aborted, false);
       push(6, true);
+      assert(first.aborted);
       push(quiet);
       await tick();
+      assert.equal(signals.length, 2);
+      assert.equal(signals[1].aborted, false);
       bot[action]();
       late.resolve("New tab.");
       await tick();
-      assert.equal(signals.length, 2);
-      assert(signals.every((s) => s.aborted));
+      assert(signals[1].aborted);
       assert.deepEqual(events, []);
       assert(!bot.server.messages.some((m) => m.method === "turn/start"));
     }

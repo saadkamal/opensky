@@ -251,10 +251,24 @@ async function transcribe(wav, request, signal, language, tr) {
   form.append("translate", "false");
   const hint = vocabulary[token];
   if (hint) form.append("prompt", hint);
-  const requestSignal = AbortSignal.any([
-    signal,
-    AbortSignal.timeout(whisperTimeout),
-  ]);
+  // Combine caller cancellation and timeout with an explicit controller so
+  // abort propagation never depends on AbortSignal.any's internal WeakRefs.
+  const controller = new AbortController();
+  const requestSignal = controller.signal;
+  const onAbort = () => controller.abort(signal.reason);
+  if (signal.aborted) onAbort();
+  else signal.addEventListener("abort", onAbort, { once: true });
+  const timer = setTimeout(
+    () =>
+      controller.abort(
+        new DOMException(
+          "The operation was aborted due to timeout",
+          "TimeoutError",
+        ),
+      ),
+    whisperTimeout,
+  );
+  timer.unref?.();
   const timeout = (error) =>
     timeoutError(
       error,
@@ -263,39 +277,44 @@ async function transcribe(wav, request, signal, language, tr) {
       "Local Whisper took more than {seconds} seconds. Try a shorter command or a smaller Whisper model.",
       tr,
     );
-  const res = await request(url + "/inference", {
-    method: "POST",
-    body: form,
-    redirect: "error",
-    signal: requestSignal,
-  }).catch((error) => {
-    if (error.message === "fetch failed")
-      throw Error(
-        server
-          ? "Voice stopped unexpectedly. Try again."
-          : "Local Whisper disconnected. Restart whisper-server and try again.",
-      );
-    throw timeout(error);
-  });
-  if (!res.ok)
-    throw Error("Local speech recognition failed. Check whisper-server.");
-  const data = await res.json().catch((error) => {
-    if (requestSignal.aborted || error?.name === "TimeoutError")
-      throw timeout(requestSignal.reason ?? error);
-    throw Error("Local speech recognition failed. Check whisper-server.");
-  });
-  const text = data?.text;
-  if (typeof text !== "string") throw Error("Missing local transcript.");
-  const trimmed = text
-    .trim()
-    .replace(/[.!?。]+$/u, "")
-    .trim();
-  if (hint && hint.replace(/[.。]+$/u, "") === trimmed) return "";
-  return /^(?:\[.*\]|\(.*\)|♪.*|you|thank you|thanks for watching)$/i.test(
-    trimmed,
-  )
-    ? ""
-    : trimmed;
+  try {
+    const res = await request(url + "/inference", {
+      method: "POST",
+      body: form,
+      redirect: "error",
+      signal: requestSignal,
+    }).catch((error) => {
+      if (error.message === "fetch failed")
+        throw Error(
+          server
+            ? "Voice stopped unexpectedly. Try again."
+            : "Local Whisper disconnected. Restart whisper-server and try again.",
+        );
+      throw timeout(error);
+    });
+    if (!res.ok)
+      throw Error("Local speech recognition failed. Check whisper-server.");
+    const data = await res.json().catch((error) => {
+      if (requestSignal.aborted || error?.name === "TimeoutError")
+        throw timeout(requestSignal.reason ?? error);
+      throw Error("Local speech recognition failed. Check whisper-server.");
+    });
+    const text = data?.text;
+    if (typeof text !== "string") throw Error("Missing local transcript.");
+    const trimmed = text
+      .trim()
+      .replace(/[.!?。]+$/u, "")
+      .trim();
+    if (hint && hint.replace(/[.。]+$/u, "") === trimmed) return "";
+    return /^(?:\[.*\]|\(.*\)|♪.*|you|thank you|thanks for watching)$/i.test(
+      trimmed,
+    )
+      ? ""
+      : trimmed;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", onAbort);
+  }
 }
 module.exports = {
   WhisperUnavailable,

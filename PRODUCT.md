@@ -406,7 +406,7 @@ On a Mac and on Windows, voice works as soon as you install Opensky. A speech pr
 | Only your computer | The normal way on a Mac and on Windows, with ChatGPT, any key or your own server |
 | The AI | In a live conversation. Also with ChatGPT if you turn off **Turn speech into text on this computer**, and on Linux with ChatGPT or OpenRouter if the model understands speech |
 
-**Why it feels quick.** Opensky starts turning your words into text during the short pause at the end of your sentence. If you keep talking, it throws that away and waits. A built-in command such as “Scroll down” can run in [about a quarter of a second](docs/fast-voice.md).
+**Why it feels quick.** Opensky starts turning your words into text during the short pause at the end of your sentence. If you keep talking, it cancels unfinished transcription, discards any provisional text and waits. A built-in command such as “Scroll down” can run in [about a quarter of a second](docs/fast-voice.md).
 
 **When it thinks you’re done.** If your words are already a whole built-in command, Opensky runs it right away. Otherwise it gives you 0.9 seconds to go on, because you may be looking for the right word. If the AI gets a voice clip instead, Opensky can’t tell, so it waits a fixed 0.36 seconds, or 0.26 with **Fast**.
 

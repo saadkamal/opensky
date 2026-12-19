@@ -127,13 +127,18 @@ for (const Client of [LocalVision, Vercel, CustomGateway]) {
   test(
     Client.name + " drops the first transcript when speech resumes",
     async () => {
-      const { input, signals, actions, errors } = setup(Client, (n) =>
+      const { client, input, signals, actions, errors } = setup(Client, (n) =>
         n === 1 ? "Click." : "Scroll up.",
       );
       input(12);
       await tick();
+      // The HTTP request has finished, but its provisional transcript has not
+      // been accepted. Resuming speech must cancel that transcript.
+      const first = client.speech.pending.controller.signal;
+      assert.equal(first.aborted, false);
       input(5, true);
-      assert(signals[0].aborted);
+      assert(first.aborted);
+      assert.deepEqual(actions, []);
       input(13);
       await tick();
       assert.deepEqual(actions, [{ action: "scroll", dy: -600 }]);
@@ -185,8 +190,11 @@ for (const Client of [LocalVision, Vercel, CustomGateway]) {
       assert.equal(signals.length, 1);
       assert.deepEqual(log, []);
       assert.deepEqual(heard, []);
+      const first = client.speech.pending.controller.signal;
+      assert.equal(first.aborted, false);
       input(20, true);
-      assert(signals[0].aborted);
+      assert(first.aborted);
+      assert.deepEqual(heard, []);
       input(44);
       await tick();
       assert.deepEqual(log, []);

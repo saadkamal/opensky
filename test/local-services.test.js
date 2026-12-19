@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { getEventListeners } = require("node:events");
 const {
   studioModel,
   verifyOllama,
@@ -120,4 +121,87 @@ test("transcribe keeps the original error when the caller cancelled", async () =
     ),
     (error) => error === timedOut,
   );
+});
+
+test("transcribe removes its caller abort listener after success and failure", async () => {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const unrelated = () => {};
+  signal.addEventListener("abort", unrelated);
+  for (let i = 0; i < 12; i++)
+    assert.equal(
+      await transcribe(
+        wav,
+        async () => ok({ text: "Scroll down." }),
+        signal,
+        "en",
+      ),
+      "Scroll down",
+    );
+  assert.deepEqual(getEventListeners(signal, "abort"), [unrelated]);
+
+  await assert.rejects(
+    transcribe(wav, async () => ok(null), signal, "en"),
+    /Missing local transcript/,
+  );
+  assert.deepEqual(getEventListeners(signal, "abort"), [unrelated]);
+  await assert.rejects(
+    transcribe(
+      wav,
+      async () => {
+        throw Error("fetch failed");
+      },
+      signal,
+      "en",
+    ),
+    /Local Whisper disconnected/,
+  );
+  assert.deepEqual(getEventListeners(signal, "abort"), [unrelated]);
+});
+
+test("transcribe still aborts a pending response body with the caller's reason", async () => {
+  const controller = new AbortController();
+  const reading = Promise.withResolvers();
+  const result = transcribe(
+    wav,
+    async (_url, { signal }) => ({
+      ok: true,
+      json: () =>
+        new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason), {
+            once: true,
+          });
+          reading.resolve(signal);
+        }),
+    }),
+    controller.signal,
+    "en",
+  );
+  const requestSignal = await reading.promise;
+  assert.equal(requestSignal.aborted, false);
+  const reason = new Error("Stop");
+  controller.abort(reason);
+  await assert.rejects(result, (error) => error === reason);
+  assert.equal(requestSignal.reason, reason);
+  assert.equal(getEventListeners(controller.signal, "abort").length, 0);
+});
+
+test("a Whisper deadline releases the caller abort listener", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const controller = new AbortController();
+  const result = transcribe(
+    wav,
+    (_url, { signal }) =>
+      new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), {
+          once: true,
+        });
+      }),
+    controller.signal,
+    "en",
+  );
+  t.mock.timers.tick(30000);
+  await assert.rejects(result, /Local Whisper took more than 30 seconds/);
+  assert.equal(controller.signal.aborted, false);
+  assert.equal(getEventListeners(controller.signal, "abort").length, 0);
 });
