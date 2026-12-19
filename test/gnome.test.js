@@ -2,6 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
 const path = require("node:path");
 const {
   gnome,
@@ -450,11 +451,106 @@ assert portal.layout_keys("us")["A"] == (65, 30)
 assert "A" not in portal.layout_keys("ir") and "س" in portal.layout_keys("ir")
 `;
   const file = path.join(__dirname, "../app/gnome-portal.py");
-  const ready = spawnSync("/usr/bin/python3", [
+  const python = fs.existsSync("/usr/bin/python3")
+    ? "/usr/bin/python3"
+    : "python3";
+  const ready = spawnSync(python, [
     "-c",
     'import gi; gi.require_version("Gst", "1.0"); gi.require_version("GstVideo", "1.0"); from gi.repository import GstVideo; import ctypes; ctypes.CDLL("libxkbcommon.so.0")',
   ]);
   if (ready.status !== 0) return t.skip("needs PyGObject and GStreamer");
-  const result = spawnSync("/usr/bin/python3", ["-c", code, file]);
+  const result = spawnSync(python, ["-c", code, file]);
   assert.equal(result.status, 0, String(result.stderr));
+});
+
+test("the GNOME helper confines PATH fallback and library paths to non-FHS source setups", async (t) => {
+  const vars = {
+    GI_TYPELIB_PATH: "/nix/store/demo/lib/girepository-1.0",
+    GST_PLUGIN_SYSTEM_PATH_1_0: "/nix/store/demo/lib/gstreamer-1.0",
+    LD_LIBRARY_PATH: "/nix/store/demo/lib",
+    LD_PRELOAD: "/tmp/evil.so",
+    APPIMAGE: undefined,
+  };
+  const prev = {};
+  for (const k of Object.keys(vars)) {
+    prev[k] = process.env[k];
+    if (vars[k] === undefined) delete process.env[k];
+    else process.env[k] = vars[k];
+  }
+  t.after(() => {
+    for (const k of Object.keys(vars)) {
+      if (prev[k] === undefined) delete process.env[k];
+      else process.env[k] = prev[k];
+    }
+  });
+
+  // 1. Non-FHS source setup (no /usr/bin/python3, not AppImage): uses PATH + Nix lib vars.
+  const nonFhs = helper({});
+  const driverNonFhs = gnome({ spawn: nonFhs.spawn, has: () => false });
+  t.after(() => driverNonFhs.close());
+  await driverNonFhs.open();
+  assert.equal(nonFhs.started[0].file, "python3");
+  const env1 = nonFhs.started[0].options.env;
+  assert.equal(env1.PATH, process.env.PATH || "/usr/bin:/bin");
+  assert.equal(env1.GI_TYPELIB_PATH, vars.GI_TYPELIB_PATH);
+  assert.equal(
+    env1.GST_PLUGIN_SYSTEM_PATH_1_0,
+    vars.GST_PLUGIN_SYSTEM_PATH_1_0,
+  );
+  assert.equal(env1.LD_LIBRARY_PATH, vars.LD_LIBRARY_PATH);
+  assert.equal(env1.LD_PRELOAD, undefined);
+
+  // 2. Standard FHS install from source (/usr/bin/python3 present, not AppImage): stays restricted.
+  const standard = helper({});
+  const driverStandard = gnome({ spawn: standard.spawn, has: () => true });
+  t.after(() => driverStandard.close());
+  await driverStandard.open();
+  assert.equal(standard.started[0].file, "/usr/bin/python3");
+  const env2 = standard.started[0].options.env;
+  assert.equal(env2.PATH, "/usr/bin:/bin");
+  assert.equal(env2.LD_LIBRARY_PATH, undefined);
+  assert.equal(env2.GI_TYPELIB_PATH, undefined);
+  assert.equal(env2.GST_PLUGIN_SYSTEM_PATH_1_0, undefined);
+  assert.equal(env2.LD_PRELOAD, undefined);
+
+  // 3. Packaged AppImage with /usr/bin/python3: stays restricted.
+  process.env.APPIMAGE = "/tmp/Opensky.AppImage";
+  const appimage = helper({});
+  const driverAppImage = gnome({ spawn: appimage.spawn, has: () => true });
+  t.after(() => driverAppImage.close());
+  await driverAppImage.open();
+  assert.equal(appimage.started[0].file, "/usr/bin/python3");
+  const env3 = appimage.started[0].options.env;
+  assert.equal(env3.PATH, "/usr/bin:/bin");
+  assert.equal(env3.LD_LIBRARY_PATH, undefined);
+  assert.equal(env3.GI_TYPELIB_PATH, undefined);
+  assert.equal(env3.GST_PLUGIN_SYSTEM_PATH_1_0, undefined);
+  assert.equal(env3.LD_PRELOAD, undefined);
+
+  // 4. Packaged AppImage without /usr/bin/python3: does not fall back to PATH and fails clearly.
+  const missing = helper({
+    boot(child) {
+      setImmediate(() =>
+        child.emit(
+          "error",
+          Object.assign(Error("spawn /usr/bin/python3 ENOENT"), {
+            code: "ENOENT",
+          }),
+        ),
+      );
+    },
+  });
+  const driverMissing = gnome({ spawn: missing.spawn, has: () => false });
+  t.after(() => driverMissing.close());
+  await assert.rejects(
+    driverMissing.open(),
+    /Install python3 to control GNOME on Wayland\./,
+  );
+  assert.equal(missing.started[0].file, "/usr/bin/python3");
+  const env4 = missing.started[0].options.env;
+  assert.equal(env4.PATH, "/usr/bin:/bin");
+  assert.equal(env4.LD_LIBRARY_PATH, undefined);
+  assert.equal(env4.GI_TYPELIB_PATH, undefined);
+  assert.equal(env4.GST_PLUGIN_SYSTEM_PATH_1_0, undefined);
+  assert.equal(env4.LD_PRELOAD, undefined);
 });
