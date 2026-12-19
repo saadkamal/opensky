@@ -22,15 +22,17 @@ function kind(message, connection) {
   }
   if (/rate limit|quota|more credits|usage limit/i.test(message))
     return "limit";
+  if (connection === "here" && /download/i.test(message)) return "missing";
   if (
     /network|DNS|could not (?:reach|resolve)|timed out|refused|disconnected|lost the connection|fetch failed|connection failed/i.test(
       message,
     )
   )
-    return ["custom", "ollama", "studio", "minicpm"].includes(connection)
-      ? "server"
-      : "offline";
-  if (connection === "here" && /download/i.test(message)) return "missing";
+    return connection === "here"
+      ? "onDevice"
+      : ["custom", "ollama", "studio", "minicpm"].includes(connection)
+        ? "server"
+        : "offline";
   if (connection === "here")
     return /couldn’t start|server/.test(message) ? "onDevice" : "other";
   if (/Start Ollama|local (?:API|server|model)|Ollama/i.test(message))
