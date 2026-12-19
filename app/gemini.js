@@ -216,13 +216,24 @@ class Gemini {
             "Gemini Live refused the connection (" + res.statusCode + ").",
         );
       });
-      ws.on("close", (code) =>
+      ws.on("close", (code, reason) => {
+        // Match only Google's known location rejection; never show raw close text.
+        if (
+          this.direct &&
+          code === 1007 &&
+          /^User location is not supported for the API use\.?$/i.test(
+            reason?.toString().trim() ?? "",
+          )
+        ) {
+          const message = "Gemini Live is not available in your location.";
+          return fail(this.tr?.(message) ?? message);
+        }
         fail(
           code === 1008 || code === 1007
             ? "Check your API key and access to " + this.model + "."
             : "Gemini Live disconnected. Start again to reconnect.",
-        ),
-      );
+        );
+      });
       ws.on("message", (data) => {
         if (!current()) return;
         let event;

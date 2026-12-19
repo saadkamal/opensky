@@ -653,6 +653,25 @@ test("an error on an established socket is not an opening failure", async (t) =>
     "Gemini Live connection failed. Check your network and API key.",
   ]);
 });
+test("Gemini Live identifies a location rejection without exposing the close reason", async (t) => {
+  const location = "Gemini Live is not available in your location.";
+  const reason = Buffer.from("User location is not supported for the API use.");
+  for (const [provider, raw, blocked] of [
+    ["gemini", reason, true],
+    ["gemini", Buffer.from("Invalid key: google-test"), false],
+    ["routerlive", reason, false],
+  ]) {
+    const { bot } = setup(t, provider);
+    const pending = bot.voiceReady();
+    bot.ws.open();
+    bot.ws.emit("close", 1007, raw);
+    await assert.rejects(pending, {
+      message: blocked
+        ? location
+        : "Check your API key and access to " + bot.model + ".",
+    });
+  }
+});
 test("Gemini Live keeps key guidance for authentication failures", async (t) => {
   for (const provider of ["gemini", "routerlive"]) {
     for (const statusCode of [401, 403]) {
