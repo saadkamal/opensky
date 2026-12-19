@@ -67,7 +67,22 @@ function loadBar(options = {}) {
     document: {
       getElementById: get,
       querySelector: () => null,
-      createElement: (tag) => element(tag),
+      createElement: (tag) =>
+        tag === "video"
+          ? Object.assign(element("video"), {
+              videoWidth: 100,
+              videoHeight: 100,
+              play: options.play || (async () => {}),
+            })
+          : tag === "canvas"
+            ? Object.assign(element("canvas"), {
+                getContext: () => ({
+                  measureText: (t) => ({ width: t.length * 7 }),
+                  drawImage() {},
+                }),
+                toDataURL: () => "data:image/jpeg;base64,ok",
+              })
+            : element(tag),
     },
     screen: { availHeight: 900 },
     getComputedStyle: () => ({ font: "14px sans-serif" }),
@@ -82,7 +97,7 @@ function loadBar(options = {}) {
     navigator: {
       mediaDevices: {
         getUserMedia: options.getUserMedia || (async () => stream),
-        getDisplayMedia: async () => stream,
+        getDisplayMedia: options.getDisplayMedia || (async () => stream),
       },
     },
     AudioContext: class {
@@ -450,4 +465,52 @@ test("the bar takes a new request after someone took over", async () => {
   heard.key({ key: "h", target: {}, preventDefault() {} });
   assert.equal(heard.get("prompt").value, "h");
   assert.deepEqual(heard.sent, [["stop"]]);
+});
+
+test("failed capture releases its stream, fresh request recovers, and Stop ends an opening capture", async () => {
+  let attempt = 0;
+  let playFails = true;
+  const stopped = [];
+  const pending = Promise.withResolvers();
+  const makeStream = (name) => {
+    const track = { onended: null, stop: () => stopped.push(name) };
+    return { getVideoTracks: () => [track], getTracks: () => [track] };
+  };
+  const { ui, sent } = loadBar({
+    getDisplayMedia: async () => {
+      attempt++;
+      if (attempt === 1) return makeStream("failed");
+      if (attempt === 2) return makeStream("recovered");
+      if (attempt === 3) return pending.promise;
+      return makeStream("after-stop");
+    },
+    play: async () => {
+      if (playFails) throw Error("play failed");
+    },
+  });
+
+  await ui("media", { id: 1, kind: "frame" });
+  assert.deepEqual(stopped, ["failed"]);
+  assert.deepEqual(sent.splice(0), [["result", 1, null, "play failed"]]);
+
+  playFails = false;
+  await ui("media", { id: 2, kind: "frame" });
+  assert.deepEqual(sent.splice(0), [
+    ["result", 2, "data:image/jpeg;base64,ok"],
+  ]);
+
+  await ui("reset");
+  assert.deepEqual(stopped, ["failed", "recovered"]);
+
+  const opening = ui("media", { id: 3, kind: "frame" });
+  await ui("reset");
+  pending.resolve(makeStream("opening-at-stop"));
+  await opening;
+  assert.deepEqual(stopped, ["failed", "recovered", "opening-at-stop"]);
+  assert.deepEqual(sent.splice(0), [["result", 3, null, "Cancelled"]]);
+
+  await ui("media", { id: 4, kind: "frame" });
+  assert.deepEqual(sent.splice(0), [
+    ["result", 4, "data:image/jpeg;base64,ok"],
+  ]);
 });
