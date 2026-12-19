@@ -498,6 +498,36 @@ test("local speech segmentation rejects short noises and sends a WAV after pause
   assert.equal(clips[0].readUInt32LE(24), 24000);
   assert.equal(clips[0].readUInt32LE(40), clips[0].length - 44);
 });
+test("ChatGPT can start with a usable model next to a malformed entry", async () => {
+  class Mixed extends Mock {
+    async request(method, p) {
+      const result = await super.request(method, p);
+      if (method === "model/list") {
+        result.data[0].serviceTiers = [null, { id: "priority", name: "Fast" }];
+        result.data.unshift(null);
+      }
+      return result;
+    }
+  }
+  const { bot } = client(Mixed, { model: "mock", speed: "priority" });
+  await bot.ready;
+  assert.equal(bot.threadId, "test");
+  assert.equal(bot.tier, "priority");
+});
+
+test("ChatGPT still refuses a catalog without usable vision models", async () => {
+  const { bot } = client(
+    class extends Mock {
+      async request(method, p) {
+        if (method === "model/list") return { data: [null, { model: "mock" }] };
+        return super.request(method, p);
+      }
+    },
+  );
+  await assert.rejects(bot.ready, /Select an available ChatGPT vision model/);
+  assert(!bot.server.messages.some((m) => m.method === "thread/start"));
+});
+
 test("Fast requires an advertised tier and explicit selection", async () => {
   class Fast extends Mock {
     async request(method, p) {

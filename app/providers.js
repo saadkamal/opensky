@@ -271,13 +271,18 @@ function saveConfig(config, prefs, storage, env = process.env) {
 }
 function codexModels(data) {
   return data
-    .filter((m) => m.inputModalities?.includes("image") && !m.hidden)
+    .filter(
+      (m) =>
+        validModel("chatgpt", m?.model) &&
+        hasCapability(m.inputModalities, "image") &&
+        !m.hidden,
+    )
     .map((m) => ({
       id: m.model,
       audio: m.inputModalities.includes("audio"),
       preferred: !!m.isDefault,
-      tiers: (m.serviceTiers || [])
-        .filter((t) => ["priority", "ultrafast"].includes(t.id))
+      tiers: (Array.isArray(m.serviceTiers) ? m.serviceTiers : [])
+        .filter((t) => ["priority", "ultrafast"].includes(t?.id))
         .map((t) => ({ id: t.id, name: t.name })),
     }))
     .sort(

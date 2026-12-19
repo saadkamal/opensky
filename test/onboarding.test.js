@@ -165,10 +165,21 @@ test("catalogs prefer voice, require vision, and exclude batch-only or tool-less
     [{ id: "abc", audio: true }],
   );
   const list = codexModels([
-    { model: "a", inputModalities: ["image"], isDefault: true },
+    null,
+    { inputModalities: ["image"] },
+    { model: "bad id", inputModalities: ["image"] },
+    { model: "broken", inputModalities: "not-image" },
+    { model: "hidden", inputModalities: ["image"], hidden: true },
+    {
+      model: "a",
+      inputModalities: ["image"],
+      isDefault: true,
+      serviceTiers: {},
+    },
     { model: "b", inputModalities: ["audio", "image"] },
     { model: "c", inputModalities: ["text"] },
   ]);
+  assert.deepEqual(list.find((m) => m.id === "a").tiers, []);
   assert.deepEqual(
     list.map((m) => m.id),
     ["b", "a"],
