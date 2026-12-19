@@ -32,6 +32,22 @@ test("Windows gamepad state cannot masquerade as typing or mask real keys", () =
   );
 });
 
+test("Windows IME mode keys cannot masquerade as typing or mask real keys", () => {
+  const held = new Set();
+  const state = (vk) => (held.has(vk) ? -32768 : 0);
+  // VK_HANGUL through IME-off and VK_CONVERT through VK_MODECHANGE can stay
+  // reported as held by an IME with no key pressed. Escape (0x1b) is between
+  // the ranges and must still count.
+  for (let vk = 0x15; vk <= 0x1a; vk++) held.add(vk);
+  for (let vk = 0x1c; vk <= 0x1f; vk++) held.add(vk);
+  assert.equal(windowsTyping(state), false);
+  for (const key of [0x14, 0x1b, 0x20, 65]) {
+    held.add(key);
+    assert.equal(windowsTyping(state), true);
+    held.delete(key);
+  }
+});
+
 test("a Windows click carries its own position, on any display", () => {
   // Two displays side by side, the first one left of the main one.
   const area = [-1920, 0, 4480, 1440];
