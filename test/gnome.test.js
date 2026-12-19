@@ -94,12 +94,22 @@ test("recording on the secondary display never guesses a source", () => {
 });
 
 test("the portal confirms movement before allowing a click", (t) => {
+  const python = process.platform === "win32" ? "python" : "python3";
+  const version = spawnSync(python, ["--version"], {
+    encoding: "utf8",
+    timeout: 10000,
+  });
+  if (
+    version.error?.code === "ENOENT" ||
+    version.status !== 0 ||
+    !/^Python 3\./m.test((version.stdout || "") + (version.stderr || ""))
+  )
+    return t.skip("Python 3 is unavailable");
   const result = spawnSync(
-    process.platform === "win32" ? "python" : "python3",
+    python,
     ["-I", "-B", path.join(__dirname, "gnome-pointer.py")],
     { timeout: 10000 },
   );
-  if (result.error?.code === "ENOENT") return t.skip("Python 3 is unavailable");
   assert.equal(result.status, 0, String(result.stderr));
 });
 

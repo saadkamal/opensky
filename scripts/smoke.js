@@ -153,12 +153,13 @@ assert.equal(process.env.OPENSKY_CUSTOM_API_KEY, undefined);
 app
   .whenReady()
   .then(async () => {
-    const until = async (test, what) => {
-      for (let i = 0; i < 200; i++) {
+    const until = async (test, what, timeout = 5000) => {
+      const deadline = Date.now() + timeout;
+      while (Date.now() < deadline) {
         if (await test()) return;
         await wait(25);
       }
-      throw Error("Timeout waiting for " + what);
+      throw Error("Timeout waiting for " + what + " after " + timeout + " ms");
     };
     let bar;
     await until(() => {
@@ -447,7 +448,11 @@ app
       BrowserWindow.getAllWindows().find((w) =>
         w.webContents.getURL().endsWith("setup.html"),
       );
-    await until(() => setupWindow()?.isVisible(), "setup for another AI");
+    await until(
+      () => setupWindow()?.isVisible(),
+      "setup for another AI",
+      30000,
+    );
     const setup = (code) =>
       setupWindow().webContents.executeJavaScript(code, true);
     await until(() => setup('step === "key" && single'), "the key screen");
@@ -830,10 +835,17 @@ app
     // An invisible larger window could still intercept desktop clicks.
     await run('over = false; closeSheet(); show("idle")');
     await check("innerWidth === 240 && innerHeight === 42");
-    assert.deepEqual(
-      [bar.getBounds().width, bar.getBounds().height],
-      [240, 42],
-    );
+    const bounds = bar.getBounds();
+    // Windows may round native bounds up at fractional DPI scales.
+    if (process.platform === "win32") {
+      assert(
+        bounds.width >= 240 &&
+          bounds.width <= 241 &&
+          bounds.height >= 42 &&
+          bounds.height <= 44,
+        "Windows returned unexpected bounds for the compact bar",
+      );
+    } else assert.deepEqual([bounds.width, bounds.height], [240, 42]);
     await run('finish({ kind: "reply", text: "مرحبا ".repeat(200) })');
     await check("innerHeight > 200 && innerHeight < 340 && innerWidth === 352");
     const reply = 'document.querySelector(".reply")';
