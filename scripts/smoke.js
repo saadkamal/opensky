@@ -747,6 +747,21 @@ app
         return inside && visible;
       })`),
     );
+    // The pointer first comes up from just below its place, not from the
+    // corner of the screen.
+    const rise = await overlay.webContents.executeJavaScript(`(() => {
+      document.body.replaceChildren();
+      movePointer({ x: 500, y: 400 });
+      const el = document.querySelector(".pointer");
+      for (const motion of el.getAnimations()) {
+        motion.pause();
+        motion.currentTime = 0;
+      }
+      const { e, f } = new DOMMatrix(getComputedStyle(el).transform);
+      document.body.replaceChildren();
+      return [e - innerWidth / 2, f - innerHeight * 0.4];
+    })()`);
+    assert(Math.hypot(...rise) < 100, "The pointer starts off by " + rise);
     // Opensky's own pointer: one at a time, with its tip on the exact place.
     overlay.webContents.send("mark", { action: "pointer", x: 100, y: 100 });
     overlay.webContents.send("mark", { action: "pointer", x: 500, y: 400 });

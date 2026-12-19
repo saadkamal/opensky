@@ -98,9 +98,10 @@
   margin: -13.5px 0 0 -13.5px;
 }
 /* Opensky's own pointer. It points up and to the left, like the one people
-   know. The margins put its tip on the exact coordinate. */
+   know. The margins put its tip on the exact coordinate. Its transform is its
+   place, so it only fades in. */
 .pointer {
-  animation: arrive var(--motion-quick) var(--ease-out);
+  animation: appear var(--motion-quick) var(--ease-out);
   filter: drop-shadow(0 0 7px var(--color-glow))
     drop-shadow(0 0 18px var(--color-glow));
   height: 34px;
@@ -129,6 +130,11 @@
   stroke: var(--color-primary);
   stroke-linejoin: round;
   stroke-width: 7;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 @keyframes tap {
   50% {
