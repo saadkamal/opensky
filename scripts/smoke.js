@@ -11,6 +11,7 @@ const {
   BrowserWindow,
   clipboard,
   desktopCapturer,
+  globalShortcut,
   ipcMain,
   nativeImage,
   safeStorage,
@@ -247,6 +248,22 @@ app
           require("node:path").join(process.env.SKY_TEST_IMAGES, page + ".png"),
           (await bar.webContents.capturePage()).toPNG(),
         );
+    }
+    // The recorder pauses the global shortcut. Back must restore it like Cancel.
+    const { shortcut } = await prefs();
+    if (shortcut) {
+      await open("shortcut");
+      for (const button of ['.head [aria-label="Back"]', ".two button"]) {
+        await run(row("Change") + ".click()");
+        await check("recording");
+        assert(!globalShortcut.isRegistered(shortcut));
+        await run(`$("settings").querySelector('${button}').click()`);
+        await until(
+          () => globalShortcut.isRegistered(shortcut),
+          "shortcut to resume",
+        );
+        assert.equal((await prefs()).shortcut, shortcut);
+      }
     }
     // With ChatGPT, people choose whether it hears them. Other AIs only say so.
     const choice = row("Turn speech into text");
