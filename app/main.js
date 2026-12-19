@@ -40,6 +40,7 @@ const {
 const { LocalCommands, folders, programs, validate } = require("./commands");
 const { windowsApps, openWindowsApp } = require("./windows-apps");
 const Live = require("./realtime");
+const proxy = require("./proxy");
 const { Gemini } = require("./gemini");
 const LocalVision = require("./local-vision");
 const MiniCPM = require("./minicpm");
@@ -1792,6 +1793,8 @@ function connect() {
     deepseek: DeepSeek,
     custom: CustomGateway,
   }[mode];
+  // Pick up system proxy changes before the next connection.
+  proxy.prime();
   let settled;
   // Only when a request is on its way. While somebody is still talking, the
   // bar stays, with Stop in reach.
@@ -2333,6 +2336,8 @@ if (relaunch) {
 else
   app.whenReady().then(() => {
     startedAtLogin = login.launchedAtLogin();
+    proxy.setResolver((url) => session.defaultSession.resolveProxy(url));
+    proxy.prime();
     locale = language(app.getPreferredSystemLanguages()[0] || app.getLocale());
     configPath = path.join(app.getPath("userData"), "preferences.json");
     if (driver.gnome) {
