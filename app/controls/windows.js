@@ -568,6 +568,7 @@ function createKeys(
       return null;
     },
     warm,
+    close: () => close(),
     dispose: () => close(),
   };
 }

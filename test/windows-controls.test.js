@@ -4,6 +4,7 @@ const { EventEmitter } = require("node:events");
 const { PassThrough } = require("node:stream");
 const { spawnSync } = require("node:child_process");
 const { createAdapter, createKeys } = require("../app/controls/windows");
+const { Access } = require("../app/controls/platform");
 
 const window = "a".repeat(64);
 const control = {
@@ -546,4 +547,26 @@ test("Windows stops starting a helper that never answers", async () => {
   }
   assert.equal(children.length, 3);
   adapter.dispose();
+});
+
+test("closing Access kills the persistent Windows keyboard helper", async () => {
+  const { adapter, children } = await ready(keys());
+  const access = new Access(
+    { snapshot: () => null },
+    2000,
+    new Access(adapter, 2000),
+  );
+  const pending = access.focus();
+  await turn();
+  assert.equal(children[0].killed, undefined);
+
+  access.close();
+  assert.equal(children[0].killed, true);
+  assert.equal(await pending, null);
+
+  // A later warm() starts a fresh helper cleanly and close() stops it too.
+  access.warm();
+  assert.equal(children.length, 2);
+  access.close();
+  assert.equal(children[1].killed, true);
 });
