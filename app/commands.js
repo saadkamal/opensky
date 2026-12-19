@@ -276,7 +276,7 @@ const maxSteps = 8;
 const tool = {
   type: "function",
   name: "desktop",
-  description: `Perform 1–${maxSteps} ordered actions per call, including waits. All positions and dimensions use 0 to 1000 on each axis. Inspect the new screen before the next batch.`,
+  description: `Perform 1–${maxSteps} ordered actions per call, including waits. All positions and dimensions use 0 to 1000 on each axis. A copy_region without a region copies the whole screen. Inspect the new screen before the next batch.`,
   parameters: {
     type: "object",
     required: ["steps"],
@@ -325,6 +325,10 @@ function validate(steps) {
     throw Error(`Expected 1–${maxSteps} actions`);
   for (const s of steps) {
     if (!s || !actions.includes(s.action)) throw Error("Unsupported action");
+    if (s.action === "copy_region" && s.x == null) {
+      // A copy_region without a region copies the whole screen.
+      Object.assign(s, { x: 0, y: 0, w: 1000, h: 1000 });
+    }
     const { action: a, x, y, w, h } = s;
     if (
       ["open", "type", "press", "label"].includes(a) &&

@@ -74,6 +74,15 @@ test("reject malformed actions before executing a batch", () => {
     assert.throws(() => validate([{ action: "click" }, step]));
   validate([local("screenshot"), local("record 3")]);
 });
+test("a copy_region without a region copies the whole screen", () => {
+  assert.deepEqual(validate([{ action: "copy_region" }]), [
+    { action: "copy_region", x: 0, y: 0, w: 1000, h: 1000 },
+  ]);
+  assert.deepEqual(
+    validate([{ action: "copy_region", x: 10, y: 20, w: 30, h: 40 }]),
+    [{ action: "copy_region", x: 10, y: 20, w: 30, h: 40 }],
+  );
+});
 test("cold request queues behind configuration and batches feedback on same socket", async () => {
   const { client, events, ws } = setup();
   await client.ask("What is this?");
