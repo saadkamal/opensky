@@ -480,38 +480,79 @@ class Desktop:
         # After a review, only discard input up to the approval itself.
         self.activity.settle(time.monotonic(), 0 if message.get("reviewed") else 0.3)
 
+    def scaled(self):
+        sample = getattr(self, "sample", None)
+        if not sample:
+            return False
+        caps = sample.get_caps().get_structure(0)
+        return (caps.get_value("width"), caps.get_value("height")) != tuple(self.size)
+
     def move(self, message):
         x, y = message["x"], message["y"]
-        self.target = (x, y)
-        self.notify(
-            "NotifyPointerMotionAbsolute",
-            "(oa{sv}udd)",
-            self.node,
-            float(x - self.origin[0]),
-            float(y - self.origin[1]),
-        )
+        if self.scaled():
+            if self.cursor is None:
+                # Request an initial position and wait for metadata before
+                # sending a relative delta from it.
+                self.target = self.origin
+                self.notify(
+                    "NotifyPointerMotionAbsolute",
+                    "(oa{sv}udd)",
+                    self.node,
+                    0.0,
+                    0.0,
+                )
+            else:
+                self.target = (x, y)
+                self.notify(
+                    "NotifyPointerMotion",
+                    "(oa{sv}dd)",
+                    float(x - self.cursor[0]),
+                    float(y - self.cursor[1]),
+                )
+        else:
+            self.target = (x, y)
+            self.notify(
+                "NotifyPointerMotionAbsolute",
+                "(oa{sv}udd)",
+                self.node,
+                float(x - self.origin[0]),
+                float(y - self.origin[1]),
+            )
         self.requested = time.monotonic()
 
     def confirmed(self, target):
         return (
             not self.stopping
             and self.cursor is not None
+            and self.target == target
             and self.observed > self.requested
             and tuple(round(value) for value in self.cursor) == target
         )
 
     def after_move(self, message, done, fail):
+        goal = (message["x"], message["y"])
+        initializing = self.scaled() and self.cursor is None
         self.move(message)
-        target = self.target
         deadline = self.requested + 0.35
 
         def check():
+            nonlocal initializing, deadline
             if self.stopping:
                 return False
-            if self.confirmed(target):
+            if initializing:
+                if self.confirmed(self.origin):
+                    initializing = False
+                    if goal == self.origin:
+                        done()
+                        return False
+                    self.move(message)
+                    deadline = self.requested + 0.35
+                    return True
+            elif self.confirmed(goal):
                 done()
                 return False
             if time.monotonic() >= deadline:
+                self.target = None
                 fail("Paused. GNOME could not confirm the pointer position.")
                 return False
             return True
