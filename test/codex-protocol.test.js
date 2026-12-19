@@ -61,6 +61,92 @@ test("Codex Server ignores non-object JSON lines and handles missing error messa
   }
 });
 
+for (const cancel of [false, true]) {
+  test(`Codex same-chunk reply ${cancel ? "does not revive a cancelled turn" : "completes the active turn"}`, async (t) => {
+    const { Subscription } = require("../app/codex");
+    const { server, child } = withFakeCodex(t);
+    class MockTransport {
+      constructor() {
+        return server;
+      }
+    }
+    server.account = async () => true;
+    const done = [];
+    const sent = [];
+    child.stdin.on("data", (data) => sent.push(JSON.parse(data)));
+    let actions = 0;
+    const bot = new Subscription(
+      null,
+      {
+        arm() {},
+        cancel() {},
+        status() {},
+        frame: async () => "data:image/jpeg;base64,AA==",
+        act: async () => {
+          actions++;
+        },
+        done: (text) => done.push(text),
+        error: (message) => assert.fail(message),
+      },
+      MockTransport,
+    );
+    const write = (...messages) =>
+      child.stdout.write(
+        messages.map((msg) => JSON.stringify(msg)).join("\n") + "\n",
+      );
+    const reply = (result) => ({ id: sent.at(-1).id, result });
+    try {
+      await tick();
+      write(
+        reply({
+          data: [{ model: "mock", inputModalities: ["audio", "image"] }],
+        }),
+      );
+      await tick();
+      write(reply({ thread: { id: "t1" } }));
+      await bot.ready;
+      const task = bot.ask("hello");
+      await tick();
+      assert.equal(sent.at(-1).method, "turn/start");
+      const delta = (threadId, turnId, text) => ({
+        method: "item/agentMessage/delta",
+        params: { threadId, turnId, delta: text },
+      });
+      const end = {
+        method: "turn/completed",
+        params: { threadId: "t1", turn: { id: "turn1", status: "completed" } },
+      };
+      write(
+        reply({ turn: { id: "turn1" } }),
+        delta("wrong-thread", "turn1", "Wrong"),
+        delta("t1", "wrong-turn", "Wrong"),
+        delta("t1", "turn1", "Ready."),
+        {
+          id: "tool1",
+          method: "item/tool/call",
+          params: { threadId: "t1", turnId: "turn1" },
+        },
+        end,
+      );
+      if (cancel) bot.interrupt();
+      await task;
+      await tick();
+      assert.deepEqual(
+        sent.find((msg) => msg.id === "tool1"),
+        {
+          id: "tool1",
+          result: { success: false, contentItems: [] },
+        },
+      );
+      assert.equal(actions, 0);
+      assert.deepEqual(done, cancel ? [] : ["Ready."]);
+      assert.equal(bot.current, null);
+    } finally {
+      bot.close();
+    }
+  });
+}
+
 test("Subscription guards malformed delta, completed item, and missing turn payload", async () => {
   const { Subscription } = require("../app/codex");
   const statuses = [];

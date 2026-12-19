@@ -186,9 +186,33 @@ class Subscription {
     this.server.onError = (message) => this.fail(message);
     this.server.onEvent = (msg) => {
       const g = this.generation;
-      this.receive(msg).catch((e) => {
-        if (this.generation === g) this.fail(e.message);
-      });
+      const receive = () => {
+        this.receive(msg).catch((e) => {
+          if (this.generation === g) this.fail(e.message);
+        });
+      };
+      const start = this.startingTurn;
+      if (
+        !this.current &&
+        start &&
+        msg.id == null &&
+        (msg.method === "item/agentMessage/delta" ||
+          (msg.method === "item/completed" &&
+            msg.params?.item?.type === "agentMessage") ||
+          msg.method === "turn/completed")
+      ) {
+        // readline may deliver the start reply and its notifications in a
+        // single chunk. Let ask attach the acknowledged turn before showing
+        // its reply. Requests for actions are never deferred or replayed.
+        queueMicrotask(() => {
+          if (
+            start.active &&
+            this.current === start.active &&
+            g === this.generation
+          )
+            receive();
+        });
+      } else receive();
     };
     this.speech = new Speech(
       () => {
@@ -336,23 +360,29 @@ class Subscription {
         ? { type: "audio", url: audio }
         : { type: "text", text, text_elements: [] },
     ];
-    const { turn } = await this.server.request("turn/start", {
-      threadId: this.threadId,
-      input,
-      effort: "low",
-      ...(this.tier ? { serviceTierForTurn: this.tier } : {}),
-    });
-    if (g !== this.generation || this.closed) {
-      this.abort(turn.id);
-      return;
+    const start = {};
+    this.startingTurn = start;
+    try {
+      const { turn } = await this.server.request("turn/start", {
+        threadId: this.threadId,
+        input,
+        effort: "low",
+        ...(this.tier ? { serviceTierForTurn: this.tier } : {}),
+      });
+      if (g !== this.generation || this.closed) {
+        this.abort(turn.id);
+        return;
+      }
+      this.current = start.active = {
+        id: turn.id,
+        reply: "",
+        rounds: 0,
+        lastFrame: frameHash(url),
+        frameChanged: false,
+      };
+    } finally {
+      if (this.startingTurn === start) this.startingTurn = null;
     }
-    this.current = {
-      id: turn.id,
-      reply: "",
-      rounds: 0,
-      lastFrame: frameHash(url),
-      frameChanged: false,
-    };
   }
   async receive({ id, method, params: p }) {
     const active = this.current;
