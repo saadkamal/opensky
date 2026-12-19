@@ -15,6 +15,7 @@ function nativeImage(bitmap, { width, height }) {
     isEmpty: () => !bitmap.length,
     getSize: () => ({ width, height }),
     toBitmap: () => bitmap,
+    toDataURL: () => "data:image/png;base64,",
     crop(r) {
       assert(r.x >= 0 && r.y >= 0 && r.width > 0 && r.height > 0);
       assert(r.x + r.width <= width && r.y + r.height <= height);
@@ -52,7 +53,7 @@ function loadReview() {
   );
   return module.exports;
 }
-const { patchMatches } = loadReview();
+const { patchMatches, pictureOf } = loadReview();
 
 // Places are in the units of the screen, as the system reports them.
 const box = (x, y, width, height) => ({ x, y, width, height });
@@ -938,4 +939,19 @@ test("no name or text of the control is kept", async () => {
   await desk.look();
   const seen = await desk.guard.observation.focus;
   assert.doesNotMatch(JSON.stringify(seen), /secret/);
+});
+
+test("positionless clicks compare the whole screen instead of cropping NaN", () => {
+  const desk = desktop();
+  const before = desk.picture();
+  desk.draw("video", 20);
+  const after = desk.picture();
+  for (const action of ["click", "double_click", "right_click"]) {
+    assert.equal(patchMatches(before, after, { action }), false, action);
+    assert.deepEqual(pictureOf({ action }, before), {}, action);
+  }
+  const preview = pictureOf(click, before);
+  assert.equal(preview.picture, "data:image/png;base64,");
+  assert(Number.isFinite(preview.marker.x));
+  assert(Number.isFinite(preview.marker.y));
 });

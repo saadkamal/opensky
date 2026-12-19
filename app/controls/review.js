@@ -14,6 +14,10 @@ const { everywhere, onTop } = require("../visibility");
 // `area` is the place that gets the keys, in thousandths of the screen like a
 // step. Its edge is included, where a ring or a warning would be drawn.
 const edge = 4;
+const locatedClick = (step) =>
+  step.action.includes("click") &&
+  Number.isFinite(step.x) &&
+  Number.isFinite(step.y);
 function region(frame, step, marker, area) {
   const image = nativeImage.createFromDataURL(frame);
   const { width, height } = image.getSize();
@@ -30,7 +34,7 @@ function region(frame, step, marker, area) {
       height: Math.min(height, bottom) - top,
     });
   }
-  if (!step.action.includes("click")) return image;
+  if (!locatedClick(step)) return image;
   const w = Math.min(240, width),
     h = Math.min(108, height);
   const x = Math.min(
@@ -87,7 +91,7 @@ const wait = 24000;
 const settle = 400;
 
 function pictureOf(step, frame, item) {
-  if (step.action.includes("click")) {
+  if (locatedClick(step)) {
     const marker = {};
     const picture = region(frame, step, marker).toDataURL();
     // Ring the whole control when its size is known.
@@ -280,6 +284,7 @@ function approve(
 module.exports = {
   approve,
   patchMatches,
+  pictureOf,
   reviewing: () => !!pending,
   reviewCount: () => counter,
 };
