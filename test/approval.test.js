@@ -210,6 +210,50 @@ test("speech from before the question is never an answer to it", async () => {
   assert.equal(clips, 1);
 });
 
+test("Answer emits bounded microphone levels and ignores sub-sample chunks", async () => {
+  const levels = [];
+  const answers = [];
+  const heard = new Answer({
+    rate: 16000,
+    words: { yes: "Allow", no: "Cancel" },
+    level: (value) => levels.push(value),
+    answer: (yes) => answers.push(yes),
+    transcribe: async () => "Allow",
+  });
+
+  // Pooled slice whose surrounding slab is loud must still measure as quiet.
+  const slab = Buffer.alloc(1280);
+  slab.fill(0x7f, 0, 320);
+  slab.fill(0x7f, 960, 1280);
+  const quietSlice = slab.subarray(320, 960);
+
+  for (let i = 0; i < 4; i++) heard.audio(quietSlice);
+  // Empty and 1-byte chunks must neither emit levels nor reset the quiet count.
+  heard.audio(Buffer.alloc(0));
+  heard.audio(Buffer.from([0x12]));
+  assert.equal(levels.length, 4);
+  assert.equal(levels.at(-1), 0);
+
+  for (let i = 0; i < 4; i++) heard.audio(block(0));
+  assert.equal(levels.length, 8);
+
+  // Moderate and loud speech produce ordered levels in (0, 1] and trigger transcription.
+  heard.audio(block(1500));
+  const moderate = levels.at(-1);
+  assert.ok(moderate > 0 && moderate < 1, String(moderate));
+  for (let i = 0; i < 11; i++) heard.audio(block(6000));
+  const loud = levels.at(-1);
+  assert.ok(loud > moderate && loud <= 1, String(loud));
+  for (let i = 0; i < 30; i++) heard.audio(block(0));
+  await new Promise(setImmediate);
+  assert.deepEqual(answers, [true]);
+
+  const count = levels.length;
+  heard.close();
+  heard.audio(block(6000));
+  assert.equal(levels.length, count);
+});
+
 function setup({ name = "Search", mode = "matters", front, allow = true }) {
   const asked = [];
   const control = {

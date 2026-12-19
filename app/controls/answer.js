@@ -41,11 +41,15 @@ class Answer {
   audio(bytes) {
     if (this.controller.signal.aborted) return;
     const data = Buffer.from(bytes);
+    const samples = Math.floor(data.length / 2);
+    if (!samples) return;
+    let power = 0;
+    for (let i = 0; i < samples * 2; i += 2) power += data.readInt16LE(i) ** 2;
+    const mean = power / samples;
+    const db = 10 * Math.log10(mean / 2 ** 30 + 1e-9);
+    this.level?.(Math.max(0, Math.min(1, (db + 52) / 36)));
     if (this.quiet < 8) {
-      let peak = 0;
-      for (let i = 0; i + 1 < data.length; i += 2)
-        peak += data.readInt16LE(i) ** 2;
-      this.quiet = peak / (data.length / 2) < 380 ** 2 ? this.quiet + 1 : 0;
+      this.quiet = mean < 380 ** 2 ? this.quiet + 1 : 0;
       return;
     }
     this.speech.push(data);
