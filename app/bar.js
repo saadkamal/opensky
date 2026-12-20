@@ -1,6 +1,8 @@
 const $ = (id) => document.getElementById(id);
 const input = $("prompt");
 const panel = $("bar");
+let practice = "";
+const lastBarButton = () => ($("go").hidden ? $("gear") : $("go"));
 const wave = new Wave($("wave"));
 $("go").append(draw("mic"));
 $("stop").append(draw("stop"));
@@ -129,12 +131,21 @@ function show(next, text = "") {
   announce(next === "listening" ? tr("Listening") : text);
   refresh();
 }
+let updateRequest;
+function answerUpdate(action = "dismiss") {
+  if (updateRequest === undefined) return;
+  sky.send("next", action, updateRequest);
+  updateRequest = undefined;
+}
 function closeSheet() {
+  answerUpdate();
   $("sheet").hidden = true;
   $("sheet").dataset.kind = "";
   $("sheet").replaceChildren();
 }
 function openSheet(kind, ...nodes) {
+  // A replacement can arrive without first closing the old sheet.
+  answerUpdate();
   if (!$("settings").hidden) closeSettings();
   $("sheet").replaceChildren(...nodes.filter(Boolean));
   $("sheet").dataset.kind = kind;
@@ -205,13 +216,25 @@ function showReply(text) {
 }
 // A problem or a decision. The main process sends the words and names the
 // action behind each button. Nothing here can approve anything.
-function notice({ title, text, left, right, progress }) {
+function notice({
+  title,
+  text,
+  left,
+  right,
+  progress,
+  updateRequest: request,
+}) {
   mode = "idle";
   said = "";
   const button = (kind, b) =>
     btn(kind, b.label, () => {
+      if (request !== undefined) {
+        if (request !== updateRequest) return;
+        answerUpdate(b.act);
+      }
       closeSheet();
       refresh();
+      if (request !== undefined) return;
       if (b.act === "settings") openSettings(b.page);
       else if (b.act === "mic") sky.invoke("permissions", "mic").catch(fail);
       else sky.send("next", b.act);
@@ -225,6 +248,7 @@ function notice({ title, text, left, right, progress }) {
       h(".prog", null, h("i", { style: `width:${progress}%` })),
     (left || right) && two(...buttons.filter(Boolean)),
   );
+  updateRequest = request;
   announce(title + ". " + text);
 }
 // Something to say when the bar has nothing else to show. It never covers a
@@ -315,9 +339,9 @@ function reset() {
   if (!["idle", "done", "paused"].includes(mode)) show("idle");
   refresh();
 }
-async function startVoice(automatic) {
+async function startVoice(automatic, trialId) {
   const v = version;
-  const session = await sky.invoke("voice", automatic);
+  const session = await sky.invoke("voice", automatic, trialId);
   if (v !== version) {
     if (session) sky.send("stop");
     return;
@@ -330,6 +354,7 @@ async function startVoice(automatic) {
   });
   if (v !== version) {
     mic.getTracks().forEach((t) => t.stop());
+    sky.send("stop");
     return;
   }
   stream = mic;
@@ -394,13 +419,13 @@ let starting;
 // Stop clears the bar before a startup error shows. Only a new message or
 // request may replace that error.
 let startErrorTimer;
-async function beginVoice(automatic = false) {
+async function beginVoice(automatic = false, trialId) {
   if (starting === version) return;
   clearTimeout(startErrorTimer);
   if ($("sheet").dataset.kind === "offer") closeSheet();
   const requested = (starting = version);
   try {
-    await startVoice(automatic);
+    await startVoice(automatic, trialId);
   } catch (e) {
     // Stop can close the AudioContext while addModule is still loading.
     // A cancelled start must never shut down the next recording.
@@ -447,11 +472,30 @@ $("stop").onclick = () => sky.send("stop");
 $("carry").onclick = () => sky.send("next", "carry");
 document.onkeydown = (e) => {
   if (e.isComposing) return;
+  // The practice buttons are in a separate window. Cross over only at
+  // the ends of the idle bar, leaving the usual Tab order intact inside it.
+  if (
+    practice &&
+    e.key === "Tab" &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    !e.metaKey &&
+    mode === "idle" &&
+    !voice &&
+    !busy &&
+    $("settings").hidden &&
+    $("sheet").hidden &&
+    e.target === (e.shiftKey ? input : lastBarButton())
+  ) {
+    e.preventDefault();
+    return sky.send("next", e.shiftKey ? "practice:last" : "practice");
+  }
   if (e.key !== "Escape") return typeInstead(e);
   if (!$("settings").hidden) settingsBack();
   else if (!$("sheet").hidden) {
     const { kind } = $("sheet").dataset;
-    if (kind === "notice") sky.send("next", "dismiss");
+    if (kind === "notice" && updateRequest === undefined)
+      sky.send("next", "dismiss");
     if (kind === "offer" && closing) sky.send("next", closing);
     closeSheet();
     refresh();
@@ -514,13 +558,13 @@ async function media(kind, arg, fresh = false) {
     return blob.arrayBuffer();
   }
   const { videoWidth: w, videoHeight: h } = video;
-  const c = kind === "crop" ? document.createElement("canvas") : frameCanvas;
-  const r = kind === "crop" ? arg : { x: 0, y: 0, w: 1000, h: 1000 };
-  const scale = kind === "crop" ? 1 : Math.min(1, 1440 / Math.max(w, h));
-  const width = Math.max(1, Math.round(((w * r.w) / 1000) * scale));
-  const height = Math.max(1, Math.round(((h * r.h) / 1000) * scale));
-  if (c.width !== width) c.width = width;
-  if (c.height !== height) c.height = height;
+  if (kind === "zoom") return detailSample(frameCanvas, video, arg);
+  if (kind !== "crop")
+    return drawScreen(frameCanvas, video, { x: 0, y: 0, width: w, height: h });
+  const c = document.createElement("canvas");
+  const r = arg;
+  c.width = Math.max(1, Math.round((w * r.w) / 1000));
+  c.height = Math.max(1, Math.round((h * r.h) / 1000));
   c.getContext("2d").drawImage(
     video,
     (w * r.x) / 1000,
@@ -532,7 +576,7 @@ async function media(kind, arg, fresh = false) {
     c.width,
     c.height,
   );
-  return kind === "crop" ? c.toDataURL() : c.toDataURL("image/jpeg", 0.78);
+  return c.toDataURL();
 }
 function record(seconds) {
   const started = performance.now();
@@ -560,8 +604,24 @@ sky.on("ui", async (name, data) => {
     case "open":
       openSettings(data);
       break;
+    case "practice":
+      if (!data) {
+        if ($("live").textContent === practice) announce("");
+        input.removeAttribute("aria-description");
+        practice = "";
+        break;
+      }
+      practice = [
+        data.title,
+        data.text,
+        tr("Press Shift+Tab for {button}.", { button: data.button }),
+      ].join(" ");
+      input.setAttribute("aria-description", practice);
+      announce(practice);
+      break;
     case "focus":
-      if ($("settings").hidden) input.focus();
+      if ($("settings").hidden)
+        (practice && data === "last" ? lastBarButton() : input).focus();
       break;
     case "opened":
       // Opening the bar again starts something new.
@@ -574,7 +634,7 @@ sky.on("ui", async (name, data) => {
       refresh();
       break;
     case "listen":
-      if (!voice) beginVoice();
+      if (!voice) beginVoice(false, data);
       break;
     case "review":
       // The question has its own window, right on top of the bar.
@@ -635,6 +695,7 @@ sky.on("ui", async (name, data) => {
       reset();
       break;
     case "release":
+      // A previous task can finish while the microphone is opening.
       releaseDisplay();
       break;
     case "cancel":

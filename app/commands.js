@@ -13,13 +13,15 @@ const programs = {
   music: ["Music", "spotify:"],
   camera: ["Photo Booth", "microsoft.windows.camera:"],
   spotify: ["Spotify", "spotify:"],
-  chrome: ["Google Chrome", "chrome.exe"],
+  chrome: ["Google Chrome"],
   slack: ["Slack", "slack:"],
   textedit: ["TextEdit", "notepad.exe"],
   notepad: ["TextEdit", "notepad.exe"],
 };
 const appNames = [...Object.keys(programs), ...folders];
-if (process.platform === "win32") appNames.push(...windowsApps);
+if (process.platform === "win32")
+  for (const name of windowsApps)
+    if (!appNames.includes(name)) appNames.push(name);
 // Names models often use for the same programs.
 const aliases = {
   safari: "browser",
@@ -184,7 +186,20 @@ function local(input, language, platform = process.platform) {
   for (const candidate of [input.trim(), withoutCommandPrefix(spaced), text]) {
     const chord = key.exec(candidate);
     if (!chord) continue;
-    const press = normalizeShortcut(chord[1]);
+    // Speech often omits the plus signs. Only split leading modifiers,
+    // leaving names like "page down" and the model's grammar intact.
+    let press = normalizeShortcut(chord[1]);
+    if (!press.includes("+") && press.includes(" ")) {
+      const words = press.split(" ");
+      const modifiers = [];
+      while (modifiers.length < 4 && words.length > 1) {
+        const key = normalizeShortcut(words[0]);
+        if (!/^(primary|ctrl|alt|shift|meta)$/.test(key)) break;
+        modifiers.push(key);
+        words.shift();
+      }
+      press = [...modifiers, normalizeShortcut(words.join(" "))].join("+");
+    }
     if (chordOnly.test(press)) return { action: "press", text: press };
   }
   if (text === "click") return { action: "click" };
@@ -193,7 +208,7 @@ function local(input, language, platform = process.platform) {
   return quickCommand(input, language);
 }
 
-// Only exact, single navigation commands can bypass a ChatGPT turn.
+// Exact navigation commands can run locally after a short pause.
 function navigation(step) {
   return (
     step?.action === "scroll" ||

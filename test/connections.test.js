@@ -56,7 +56,7 @@ test("checking a key sends it to its own service and never repeats it in errors"
       return new Response("synthetic-key", { status });
     };
     await checkKey(id, "mock/model", "synthetic-key", answer(200));
-    for (const status of [401, 429, 500])
+    for (const status of [302, 400, 401, 402, 403, 404, 422, 429, 500])
       await assert.rejects(
         checkKey(id, "mock/model", "synthetic-key", answer(status)),
         (error) => !error.message.includes("synthetic-key") && !!error.text,
@@ -140,6 +140,34 @@ test("a server’s models are offered only after seeing a test picture", async (
     }),
     /No answer/,
   );
+});
+
+test("a server’s four picture checks go to distinct, case-sensitive model IDs", async () => {
+  const asked = [];
+  const ids = [
+    "text",
+    ...Array(4).fill("vision"),
+    "Vision",
+    "vl-a",
+    "vl-b",
+    "text",
+  ];
+  const { models } = await inspectServer(
+    "https://gateway.example.com/v1",
+    "",
+    async (url, init) => {
+      if (url.endsWith("/models"))
+        return Response.json({ data: ids.map((id) => ({ id })) });
+      const { model } = JSON.parse(init.body);
+      asked.push(model);
+      const content = model === "Vision" ? "Red, blue" : "Unsure";
+      return Response.json({ choices: [{ message: { content } }] });
+    },
+  );
+  assert.deepEqual(asked, ["vision", "Vision", "vl-a", "vl-b"]);
+  assert.equal(models.length, 5);
+  assert.deepEqual(models[0], { id: "Vision", sees: true });
+  assert.deepEqual(models[1], { id: "text", sees: null });
 });
 
 test("a typed model name is tested by itself, whatever the server lists", async () => {
