@@ -23,6 +23,10 @@ const providers = {
     env: "AI_GATEWAY_API_KEY",
     Client: () => require("../vercel").Vercel,
   },
+  gisoo: {
+    env: "GISOO_API_KEY",
+    Client: () => require("../gisoo").Gisoo,
+  },
   custom: {
     env: "OPENSKY_CUSTOM_BASE_URL",
     key: "OPENSKY_CUSTOM_API_KEY",

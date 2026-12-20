@@ -27,6 +27,7 @@ const names = {
   custom: "OpenAI-compatible API",
   openrouter: "OpenRouter",
   trustedrouter: "TrustedRouter",
+  gisoo: "Gisoo",
   routerlive: "OpenRouter",
   gemini: "Google",
 };
@@ -40,6 +41,7 @@ const slots = {
   custom: "customSecret",
   openrouter: "routerSecret",
   trustedrouter: "trustedRouterSecret",
+  gisoo: "gisooSecret",
   routerlive: "routerSecret",
   gemini: "geminiSecret",
 };
@@ -52,6 +54,7 @@ const variables = {
   custom: "OPENSKY_CUSTOM_API_KEY",
   openrouter: "OPENROUTER_API_KEY",
   trustedrouter: "TRUSTEDROUTER_API_KEY",
+  gisoo: "GISOO_API_KEY",
   routerlive: "OPENROUTER_API_KEY",
   gemini: "GEMINI_API_KEY",
 };
@@ -83,6 +86,7 @@ const defaults = {
   custom: "",
   openrouter: "openai/gpt-6.1-terra",
   trustedrouter: "anthropic/claude-haiku-5.5",
+  gisoo: "gpt-6.1-terra",
   gemini: liveModels.gemini[0],
   routerlive: liveModels.routerlive[0],
   here: "qwen3-vl-2b",
@@ -101,6 +105,7 @@ function availableKey(config, env = process.env) {
     "vercel",
     "deepseek",
     "trustedrouter",
+    "gisoo",
   ].find((id) => env[variables[id]] || config[slots[id]]);
 }
 function modelSettings(config, env = process.env) {
@@ -227,6 +232,10 @@ function saveConfig(config, prefs, storage, env = process.env) {
         key.startsWith("sk-tr-v1-")
       )
         throw Error("Choose TrustedRouter for this key.");
+      if (id !== "gisoo" && id !== "custom" && key.startsWith("sk-gisoo-"))
+        throw Error("Choose Gisoo for this key.");
+      if (id === "gisoo" && !key.startsWith("sk-gisoo-"))
+        throw Error("Use a Gisoo API key beginning with sk-gisoo-.");
       if (id !== "vercel" && id !== "custom" && /^vck[_-]/.test(key))
         throw Error("Choose Vercel AI Gateway for this key.");
       if (id === "vercel" && /^(sk-|AIza|AQ\.|vcp_)/.test(key))

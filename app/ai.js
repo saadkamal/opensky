@@ -138,9 +138,40 @@ const services = [
       },
     ],
   },
+  {
+    name: "Gisoo",
+    key: /^sk-gisoo-/,
+    keyPage: "gisoo",
+    models: [
+      {
+        connection: "gisoo",
+        id: "gpt-6.1-terra",
+        name: "GPT-6.1 Terra",
+        detail: terra,
+      },
+      {
+        connection: "gisoo",
+        id: "claude-haiku-5-5",
+        name: "Claude Haiku 5.5",
+        detail: "Anthropic’s small, quick model.",
+      },
+      {
+        connection: "gisoo",
+        id: "gemini-4-neon",
+        name: "Gemini 4 Neon",
+        detail: "Google’s quick model.",
+      },
+    ],
+  },
 ];
 // Services whose whole catalogue can be browsed one level down.
-const browsable = ["openrouter", "vercel", "deepseek", "trustedrouter"];
+const browsable = [
+  "openrouter",
+  "vercel",
+  "deepseek",
+  "trustedrouter",
+  "gisoo",
+];
 const chatModels = [
   {
     id: "gpt-6.1-terra",

@@ -31,6 +31,7 @@ The CLI reads keys from the environment only. It never reads the keys saved in t
 | ------------ | --------------------------------------------------------------------------------- | ------------------------------ |
 | `openrouter` | `OPENROUTER_API_KEY`                                                              | `openai/gpt-6.1-terra`         |
 | `vercel`     | `AI_GATEWAY_API_KEY`                                                              | `openai/gpt-6.1-terra`         |
+| `gisoo`      | `GISOO_API_KEY`                                                                   | `gpt-6.1-terra`                |
 | `custom`     | `OPENSKY_CUSTOM_BASE_URL` and, if the gateway needs one, `OPENSKY_CUSTOM_API_KEY` | none, pass `--model`           |
 | `ollama`     | none. Set `OPENSKY_OLLAMA_PORT` for a port other than 11434                       | `qwen3-vl:2b-instruct`         |
 | `chatgpt`    | none. Run `codex login` first                                                     | picked from your Codex account |
@@ -47,6 +48,7 @@ Each model turn sends a screenshot to the provider you chose, along with your re
 | ------------ | ----------------------------------------------------- |
 | `openrouter` | OpenRouter and the model provider it routes to        |
 | `vercel`     | Vercel AI Gateway and the model provider it routes to |
+| `gisoo`      | Gisoo and the model provider it routes to             |
 | `custom`     | The server at `OPENSKY_CUSTOM_BASE_URL`               |
 | `ollama`     | The Ollama server on this computer only               |
 | `chatgpt`    | OpenAI, through the Codex CLI                         |

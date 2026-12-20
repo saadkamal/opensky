@@ -84,6 +84,7 @@ For standard OpenRouter chat I used the [model catalog](https://openrouter.ai/ap
 - **DeepSeek.** I used the off-peak cache-miss rate for `deepseek-flash`. Peak hours (01:00–04:00 and 06:00–10:00 UTC on weekdays, except Chinese public holidays) cost twice as much. A cache hit costs $0.003 per million input tokens, but I assumed none. I counted 1,100 tokens per screenshot like the gateway. DeepSeek caps an image at 1,024 tokens, so this slightly overestimates. Thinking is off, so there are no reasoning tokens. Whisper transcribes speech locally.
 - **OpenRouter chat.** With each tool result, Opensky resends the voice clip, the latest screenshot and up to four earlier exchanges. The calculator assumes no cache discount. The first regular request sends two frames and about 424 audio tokens across two responses.
 - **TrustedRouter.** Charges vary by model. Check the [TrustedRouter model catalog](https://trustedrouter.com/models) for pricing. Whisper runs locally. Model requests can include transcripts, screenshots and tool results.
+- **Gisoo.** Charges vary by model. Check the [Gisoo model catalog](https://gisoo.pro/api/v1/models) for pricing. Whisper runs locally. Model requests can include transcripts, screenshots and tool results.
 
 ## Estimate your own bill
 

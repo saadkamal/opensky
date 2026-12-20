@@ -46,6 +46,7 @@ const { Gemini } = require("./gemini");
 const LocalVision = require("./local-vision");
 const MiniCPM = require("./minicpm");
 const { Vercel, CustomGateway, gatewayModels } = require("./vercel");
+const { Gisoo, gisooModels } = require("./gisoo");
 const { DeepSeek, deepseekModels } = require("./deepseek");
 const {
   ready,
@@ -917,6 +918,7 @@ handle("models", async () => {
     openrouter: async () => (routerList = await catalog()),
     trustedrouter: trustedRouterModels,
     vercel: gatewayModels,
+    gisoo: gisooModels,
     deepseek: async () =>
       deepseekModels(readKey("deepseek", config, safeStorage, providerEnv)),
     chatgpt: () => account(false),
@@ -2137,6 +2139,7 @@ function connect() {
     openrouter: config.routerAudio ? OpenRouter : OpenRouterText,
     trustedrouter: TrustedRouter,
     vercel: Vercel,
+    gisoo: Gisoo,
     deepseek: DeepSeek,
     custom: CustomGateway,
   }[mode];
@@ -2295,6 +2298,7 @@ const links = {
     "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys",
   deepseek: "https://platform.deepseek.com/api_keys",
   trustedrouter: "https://trustedrouter.com/console/api-keys",
+  gisoo: "https://gisoo.pro/app/api",
   voiceGuide: "https://github.com/saadkamal/opensky/blob/main/docs/linux.md",
 };
 handle("getKey", (id) => {

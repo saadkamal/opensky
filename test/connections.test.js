@@ -46,6 +46,7 @@ test("checking a key sends it to its own service and never repeats it in errors"
     vercel: "ai-gateway.vercel.sh",
     deepseek: "api.deepseek.com",
     trustedrouter: "api.trustedrouter.com",
+    gisoo: "gisoo.pro",
   };
   for (const [id, host] of Object.entries(hosts)) {
     const answer = (status) => async (url, init) => {
