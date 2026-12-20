@@ -29,6 +29,7 @@ const names = {
   trustedrouter: "TrustedRouter",
   routerlive: "OpenRouter",
   gemini: "Google",
+  dashscope: "DashScope",
 };
 // Two ways to use one service share its key.
 const slots = {
@@ -42,6 +43,7 @@ const slots = {
   trustedrouter: "trustedRouterSecret",
   routerlive: "routerSecret",
   gemini: "geminiSecret",
+  dashscope: "dashscopeSecret",
 };
 const variables = {
   openai: "OPENAI_API_KEY",
@@ -54,13 +56,22 @@ const variables = {
   trustedrouter: "TRUSTEDROUTER_API_KEY",
   routerlive: "OPENROUTER_API_KEY",
   gemini: "GEMINI_API_KEY",
+  dashscope: "DASHSCOPE_API_KEY",
 };
+const dashscopeRegions = ["cn-beijing", "ap-southeast-1"];
+const validWorkspace = (value) =>
+  typeof value === "string" && /^[a-z0-9][a-z0-9_-]{0,62}$/i.test(value);
 // Read only the provider settings we use. Keep credentials out of the
 // environment inherited by helpers, browsers and other apps we start.
 function takeProviderEnvironment(env) {
   const settings = Object.create(null);
   const names = new Set(Object.values(variables));
-  for (const name of [...names, "OPENSKY_CUSTOM_BASE_URL", "OPENSKY_MODEL"]) {
+  for (const name of [
+    ...names,
+    "OPENSKY_CUSTOM_BASE_URL",
+    "OPENSKY_MODEL",
+    "DASHSCOPE_WORKSPACE_ID",
+  ]) {
     if (env[name] !== undefined) settings[name] = env[name];
   }
   // Windows names are case-insensitive. A spread copy of process.env isn't.
@@ -73,6 +84,7 @@ function takeProviderEnvironment(env) {
 const liveModels = {
   gemini: ["gemini-4-live", "gemini-3.8-live"],
   routerlive: ["google/gemini-3.8-live"],
+  dashscope: ["qwen3.8-omni-flash-realtime", "qwen3.5-omni-plus-realtime"],
 };
 const defaults = {
   openai: "gpt-6.1-terra",
@@ -85,6 +97,7 @@ const defaults = {
   trustedrouter: "anthropic/claude-haiku-5.5",
   gemini: liveModels.gemini[0],
   routerlive: liveModels.routerlive[0],
+  dashscope: liveModels.dashscope[0],
   here: "qwen3-vl-2b",
   ollama: "qwen3-vl:2b-instruct",
   studio: "",
@@ -101,7 +114,18 @@ function availableKey(config, env = process.env) {
     "vercel",
     "deepseek",
     "trustedrouter",
-  ].find((id) => env[variables[id]] || config[slots[id]]);
+    "dashscope",
+  ].find(
+    (id) =>
+      (env[variables[id]] || config[slots[id]]) &&
+      (id !== "dashscope" || dashscopeReady(config, env)),
+  );
+}
+function dashscopeReady(config, env = process.env) {
+  const target = dashscopeTarget(config, env);
+  return (
+    validWorkspace(target.workspace) && dashscopeRegions.includes(target.region)
+  );
 }
 function modelSettings(config, env = process.env) {
   return {
@@ -163,6 +187,21 @@ function validModel(id, model) {
     return !!model.trim() && /^[^\p{Cc}]{1,256}$/u.test(model);
   return /^[~a-zA-Z0-9._:/-]{1,160}$/.test(model);
 }
+// The workspace and region choose the endpoint host, so both are checked
+// before either can appear in a URL.
+function dashscopeTarget(config, env = process.env, prefs = {}) {
+  return {
+    workspace: String(
+      prefs.workspace ??
+        config.dashscopeWorkspace ??
+        env.DASHSCOPE_WORKSPACE_ID ??
+        "",
+    ).trim(),
+    region: String(
+      prefs.region ?? config.dashscopeRegion ?? "cn-beijing",
+    ).trim(),
+  };
+}
 function saveConfig(config, prefs, storage, env = process.env) {
   const { provider: id, model, key, remove } = prefs;
   if (!Object.hasOwn(defaults, id)) throw Error("Unknown connection.");
@@ -171,13 +210,23 @@ function saveConfig(config, prefs, storage, env = process.env) {
     throw Error("Use a locally installed model.");
   if (liveModels[id] && !liveModels[id].includes(model))
     throw Error("Select a supported Gemini Live model.");
+  const dash = id === "dashscope" ? dashscopeTarget(config, env, prefs) : null;
+  if (dash && !validWorkspace(dash.workspace))
+    throw Error("Enter your DashScope workspace ID.");
+  if (dash && !dashscopeRegions.includes(dash.region))
+    throw Error("Choose a DashScope region.");
   // Settings resubmits the previous approval level on every save. A new
   // connection or custom API root must not inherit it silently.
   const customRoot = id === "custom" ? normalizeBaseUrl(prefs.baseUrl) : null;
+  const dashMoved =
+    !!dash &&
+    (config.dashscopeWorkspace !== dash.workspace ||
+      (config.dashscopeRegion || "cn-beijing") !== dash.region);
   const connectionChanged =
     !!config.provider &&
     (id !== config.provider ||
-      (id === "custom" && customRoot !== config.customBaseUrl));
+      (id === "custom" && customRoot !== config.customBaseUrl) ||
+      dashMoved);
   const next = {
     ...config,
     provider: id,
@@ -215,6 +264,17 @@ function saveConfig(config, prefs, storage, env = process.env) {
       if (config.customBaseUrl) next.autoListen = false;
     }
   }
+  if (dash) {
+    next.dashscopeWorkspace = dash.workspace;
+    next.dashscopeRegion = dash.region;
+    if (dashMoved) {
+      delete next[slots.dashscope];
+      if (config.dashscopeWorkspace) {
+        next.shareControls = false;
+        next.autoListen = false;
+      }
+    }
+  }
   if (slots[id]) {
     const slot = slots[id];
     if (remove) delete next[slot];
@@ -232,12 +292,14 @@ function saveConfig(config, prefs, storage, env = process.env) {
       if (id === "vercel" && /^(sk-|AIza|AQ\.|vcp_)/.test(key))
         throw Error("Use a Vercel AI Gateway API key.");
       if (
-        ["openai", "api", "deepseek", "trustedrouter"].includes(id) &&
+        ["openai", "api", "deepseek", "trustedrouter", "dashscope"].includes(
+          id,
+        ) &&
         key.startsWith("sk-or-")
       )
         throw Error("Choose OpenRouter for this key.");
       if (
-        ["deepseek", "trustedrouter"].includes(id) &&
+        ["deepseek", "trustedrouter", "dashscope"].includes(id) &&
         key.startsWith("sk-proj-")
       )
         throw Error("Choose OpenAI for this key.");
@@ -246,10 +308,14 @@ function saveConfig(config, prefs, storage, env = process.env) {
       if (["gemini", "google"].includes(id) && key.startsWith("sk-"))
         throw Error("Use a Gemini API key from Google AI Studio.");
       if (
-        ["openai", "api", "deepseek", "trustedrouter"].includes(id) &&
+        ["openai", "api", "deepseek", "trustedrouter", "dashscope"].includes(
+          id,
+        ) &&
         /^(AIza|AQ\.)/.test(key)
       )
         throw Error("Choose Google for this key.");
+      if (id === "dashscope" && !key.startsWith("sk-"))
+        throw Error("Use a DashScope API key beginning with sk-.");
       if (
         !storage.isEncryptionAvailable() ||
         (typeof storage.getSelectedStorageBackend === "function" &&
@@ -328,6 +394,9 @@ module.exports = {
   hasCapability,
   codexModels,
   routerModels,
+  dashscopeTarget,
+  dashscopeRegions,
+  validWorkspace,
   liveModels,
   defaults,
   slots,

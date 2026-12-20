@@ -71,6 +71,7 @@ const {
   reviewLevel,
   askLess,
   listensOnOpen,
+  dashscopeTarget,
 } = require("./providers");
 const { setOption } = require("./options");
 const { checkKey, inspectServer } = require("./connections");
@@ -613,6 +614,9 @@ function settings() {
     locale,
     credentials: credentials(config, providerEnv),
     customBaseUrl: config.customBaseUrl || "",
+    dashscopeWorkspace:
+      config.dashscopeWorkspace || providerEnv.DASHSCOPE_WORKSPACE_ID || "",
+    dashscopeRegion: config.dashscopeRegion || "cn-beijing",
     // Who turns speech into text: this computer or the AI itself.
     hears: hearsDirectly() ? "ai" : "here",
     language: languageCode(config.language),
@@ -779,7 +783,14 @@ handle("shortcut", async (action, value) => {
 let connectionRequest = 0;
 handle("connect", async (choice) => {
   const request = ++connectionRequest;
-  const { connection, model, key = "", address } = choice || {};
+  const {
+    connection,
+    model,
+    key = "",
+    address,
+    workspace,
+    region,
+  } = choice || {};
   if (typeof key !== "string" || typeof model !== "string")
     throw Error("Choose a model first.");
   const same = connection === provider() && config.provider;
@@ -792,6 +803,12 @@ handle("connect", async (choice) => {
         model,
         key: key.trim(),
         baseUrl: address ?? config.customBaseUrl,
+        ...(connection === "dashscope"
+          ? {
+              ...(typeof workspace === "string" ? { workspace } : {}),
+              ...(typeof region === "string" ? { region } : {}),
+            }
+          : {}),
         preferences: config.preferences || "",
         reviewMode: reviewMode(),
         shareControls: same ? config.shareControls : false,
@@ -805,7 +822,12 @@ handle("connect", async (choice) => {
   const secret = readKey(connection, next, safeStorage, providerEnv);
   if (slots[connection] && connection !== "custom" && (key || !same)) {
     try {
-      await checkKey(connection, model, secret);
+      if (connection === "dashscope")
+        await checkKey(connection, model, secret, fetch, {
+          workspace: next.dashscopeWorkspace,
+          region: next.dashscopeRegion,
+        });
+      else await checkKey(connection, model, secret);
     } catch (error) {
       if (request !== connectionRequest) return null;
       throw error.text ? Error(tr(error.text, error.values)) : error;
@@ -1401,6 +1423,41 @@ async function takeMedia(kind, arg) {
     ui("media", { id, kind, arg, fresh: driver.gnome && kind === "record" });
   });
 }
+// DashScope accepts one base64 JPEG up to 256 KB per image message.
+const dashscopeImageLimit = 256 * 1024;
+function fitDashscope(frame) {
+  const prefix = "data:image/jpeg;base64,";
+  if (
+    !frame ||
+    !frame.startsWith(prefix) ||
+    frame.length - prefix.length <= dashscopeImageLimit
+  )
+    return frame;
+  const image = nativeImage.createFromDataURL(frame);
+  if (image.isEmpty()) return "";
+  const { width, height } = image.getSize();
+  for (const [max, quality] of [
+    [1280, 70],
+    [1024, 64],
+    [800, 58],
+    [640, 52],
+    [480, 45],
+    [320, 38],
+  ]) {
+    const scale = Math.min(1, max / Math.max(width, height));
+    const resized =
+      scale < 1
+        ? image.resize({
+            width: Math.max(1, Math.round(width * scale)),
+            height: Math.max(1, Math.round(height * scale)),
+            quality: "good",
+          })
+        : image;
+    const base64 = resized.toJPEG(quality).toString("base64");
+    if (base64.length <= dashscopeImageLimit) return prefix + base64;
+  }
+  return "";
+}
 function mark(s) {
   if (!overlay || overlay.isDestroyed()) return;
   if (!overlay.isVisible()) overlay.setBounds(shared().bounds);
@@ -1968,6 +2025,7 @@ function connect() {
     api: Live,
     gemini: Gemini,
     routerlive: Gemini,
+    dashscope: Gemini,
     here: LocalVision,
     ollama: LocalVision,
     studio: LocalVision,
@@ -1993,6 +2051,7 @@ function connect() {
     provider: mode,
     model: modelSettings(config, providerEnv)[mode],
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
+    ...(mode === "dashscope" ? dashscopeTarget(config, providerEnv) : {}),
     ...(mode === "here" ? { server: () => onDevice.start() } : {}),
     speed: config.speed,
     selected: (model) => {
@@ -2088,9 +2147,9 @@ function connect() {
       };
       if (token === epoch && (background !== true || working))
         guard.saw(frame, hands);
-      return token === epoch && count === reviewCount() && !reviewing()
-        ? frame
-        : "";
+      const shot =
+        token === epoch && count === reviewCount() && !reviewing() ? frame : "";
+      return mode === "dashscope" ? fitDashscope(shot) : shot;
     },
     arm,
   }));
@@ -2106,6 +2165,7 @@ const links = {
     "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys",
   deepseek: "https://platform.deepseek.com/api_keys",
   trustedrouter: "https://trustedrouter.com/console/api-keys",
+  dashscope: "https://bailian.console.aliyun.com/?apiKey=1",
   voiceGuide: "https://github.com/saadkamal/opensky/blob/main/docs/linux.md",
 };
 handle("getKey", (id) => {

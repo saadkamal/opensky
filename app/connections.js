@@ -1,5 +1,6 @@
 const { serviceName } = require("./ai");
 const { wholeMessage } = require("./chat-stream");
+const { dashscopeRegions, validWorkspace } = require("./providers");
 const {
   normalizeBaseUrl,
   chatCompletionsPath,
@@ -17,6 +18,21 @@ const checks = {
   openrouter: () => ["https://openrouter.ai/api/v1/key"],
   vercel: () => ["https://ai-gateway.vercel.sh/v1/credits"],
   deepseek: () => ["https://api.deepseek.com/models"],
+  dashscope: (_model, options = {}) => {
+    const workspace = String(options.workspace || "").trim();
+    const region = String(options.region || "cn-beijing").trim();
+    if (!validWorkspace(workspace))
+      throw Error("Enter your DashScope workspace ID.");
+    if (!dashscopeRegions.includes(region))
+      throw Error("Choose a DashScope region.");
+    return [
+      "https://" +
+        workspace +
+        "." +
+        region +
+        ".maas.aliyuncs.com/compatible-mode/v1/models",
+    ];
+  },
 };
 checks.api = checks.openai;
 checks.google = checks.gemini;
@@ -29,11 +45,11 @@ class Refused extends Error {
   }
 }
 class Unusable extends Error {}
-async function checkKey(id, model, key, request = fetch) {
+async function checkKey(id, model, key, request = fetch, options = {}) {
   const service = serviceName(id);
   const values = { service };
   // TrustedRouter lists its models to anyone, so only a real request can tell.
-  const [url, header] = checks[id]?.(encodeURIComponent(model)) || [
+  const [url, header] = checks[id]?.(encodeURIComponent(model), options) || [
     "https://api.trustedrouter.com/v1/chat/completions",
   ];
   const init = checks[id]

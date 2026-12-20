@@ -14,7 +14,11 @@ test("a key is recognized without sending it, and shared beginnings are asked ab
   assert.equal(recognize("sk-or-v1-abc").service, "OpenRouter");
   assert.equal(recognize("vck_abc").service, "Vercel");
   assert.equal(recognize("sk-tr-v1-abc").service, "TrustedRouter");
-  assert.deepEqual(recognize("sk-0123456789").ask, ["OpenAI", "DeepSeek"]);
+  assert.deepEqual(recognize("sk-0123456789").ask, [
+    "OpenAI",
+    "DeepSeek",
+    "DashScope",
+  ]);
   assert.deepEqual(recognize("hello"), { unknown: false });
   assert.deepEqual(recognize("not a key at all"), { unknown: true });
 });

@@ -138,6 +138,27 @@ const services = [
       },
     ],
   },
+  {
+    name: "DashScope",
+    keyPage: "dashscope",
+    models: [
+      {
+        connection: "dashscope",
+        id: "qwen3.8-omni-flash-realtime",
+        name: "Qwen3.8 Omni Flash Realtime",
+        detail:
+          "Follows along live. Your voice and screen go to Alibaba Cloud.",
+        live: true,
+      },
+      {
+        connection: "dashscope",
+        id: "qwen3.5-omni-plus-realtime",
+        name: "Qwen3.5 Omni Plus Realtime",
+        detail: "The earlier version. Also hears you directly.",
+        live: true,
+      },
+    ],
+  },
 ];
 // Services whose whole catalogue can be browsed one level down.
 const browsable = ["openrouter", "vercel", "deepseek", "trustedrouter"];
@@ -165,7 +186,7 @@ function recognize(value) {
   const found = services.find((s) => s.key?.test(key));
   if (found) return { service: found.name };
   if (key.startsWith("sk-") && key.length > 8)
-    return { ask: ["OpenAI", "DeepSeek"] };
+    return { ask: ["OpenAI", "DeepSeek", "DashScope"] };
   return { unknown: key.length > 8 };
 }
 const serviceFor = (connection) =>
@@ -187,7 +208,7 @@ const known = [
 ];
 const modelName = (id) => known.find((m) => m.id === id)?.name || id || "";
 const isLive = (connection) =>
-  ["api", "gemini", "routerlive", "minicpm"].includes(connection);
+  ["api", "gemini", "routerlive", "minicpm", "dashscope"].includes(connection);
 // A live model next to one that keeps speech here, for the same key.
 function livePair(connection) {
   const models = serviceFor(connection)?.models || [];

@@ -579,6 +579,7 @@ const screens = {
   key() {
     let service,
       choice,
+      region = prefs.dashscopeRegion || "cn-beijing",
       attempt = 0,
       mine = token;
     const field = h("input.field", {
@@ -588,6 +589,14 @@ const screens = {
       autocomplete: "off",
       spellcheck: "false",
     });
+    const workspace = h("input.field.short", {
+      type: "text",
+      "aria-label": tr("Workspace ID"),
+      placeholder: tr("Workspace ID"),
+      autocomplete: "off",
+      spellcheck: "false",
+    });
+    workspace.value = prefs.dashscopeWorkspace || "";
     const tag = h("span.tag");
     const note = h("div");
     const below = h("div");
@@ -602,6 +611,9 @@ const screens = {
             connection: choice.connection,
             model: choice.id,
             key: field.value.trim(),
+            ...(choice.connection === "dashscope"
+              ? { workspace: workspace.value.trim(), region }
+              : {}),
           });
           if (mine !== token || request !== attempt) return;
           if (!saved) return read();
@@ -641,6 +653,31 @@ const screens = {
             );
           },
         ),
+        ...(service.name === "DashScope"
+          ? [
+              h(
+                ".from",
+                null,
+                tr("Your DashScope workspace ID and region."),
+                workspace,
+                h(
+                  "div",
+                  { style: "margin-top: 10px" },
+                  segments(
+                    tr("Region"),
+                    [
+                      ["cn-beijing", tr("Beijing")],
+                      ["ap-southeast-1", tr("Singapore")],
+                    ],
+                    region,
+                    (value) => {
+                      region = value;
+                    },
+                  ),
+                ),
+              ),
+            ]
+          : []),
       );
       next.disabled = false;
     }

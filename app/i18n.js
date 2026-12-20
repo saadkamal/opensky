@@ -798,6 +798,23 @@ const korean = {
     "로컬 Whisper가 {seconds}초 안에 응답하지 않았습니다. 더 짧은 명령이나 더 작은 Whisper 모델을 사용하세요.",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "로컬 모델이 {seconds}초 안에 응답하지 않았습니다. 더 작은 모델을 사용하거나 요청을 줄여 보세요.",
+
+  "Follows along live. Your voice and screen go to Alibaba Cloud.":
+    "실시간으로 함께 따라갑니다. 음성과 화면이 Alibaba Cloud로 전송됩니다.",
+  "Workspace ID": "워크스페이스 ID",
+  Region: "리전",
+  Beijing: "베이징",
+  Singapore: "싱가포르",
+  "Your DashScope workspace ID and region.":
+    "DashScope 워크스페이스 ID와 리전을 입력하세요.",
+  "Enter your DashScope workspace ID.":
+    "DashScope 워크스페이스 ID를 입력하세요.",
+  "Choose a DashScope region.": "DashScope 리전을 선택하세요.",
+  "Use a DashScope API key beginning with sk-.":
+    "sk-로 시작하는 DashScope API 키를 사용하세요.",
+  "Add a DashScope API key in Settings.":
+    "설정에서 DashScope API 키를 추가하세요.",
+  "DashScope needs more credits.": "DashScope에 더 많은 크레딧이 필요합니다.",
 };
 
 const simplifiedChinese = {
@@ -1601,6 +1618,21 @@ const simplifiedChinese = {
     "本地 Whisper 超过 {seconds} 秒未完成识别。请缩短指令或换用更小的 Whisper 模型。",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "本地模型超过 {seconds} 秒未回复。请换用更小的模型或缩短请求。",
+
+  "Follows along live. Your voice and screen go to Alibaba Cloud.":
+    "实时跟随。你的声音和屏幕会发送给阿里云。",
+  "Workspace ID": "工作空间 ID",
+  Region: "地域",
+  Beijing: "北京",
+  Singapore: "新加坡",
+  "Your DashScope workspace ID and region.":
+    "你的 DashScope 工作空间 ID 和地域。",
+  "Enter your DashScope workspace ID.": "请输入你的 DashScope 工作空间 ID。",
+  "Choose a DashScope region.": "请选择 DashScope 地域。",
+  "Use a DashScope API key beginning with sk-.":
+    "请使用以 sk- 开头的 DashScope API 密钥。",
+  "Add a DashScope API key in Settings.": "请在设置中添加 DashScope API 密钥。",
+  "DashScope needs more credits.": "DashScope 需要更多额度。",
 };
 
 const traditionalChinese = {
@@ -2405,6 +2437,21 @@ const traditionalChinese = {
     "本機 Whisper 超過 {seconds} 秒仍未完成辨識。請縮短指令或改用較小的 Whisper 模型。",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "本機模型超過 {seconds} 秒仍未回覆。請改用較小的模型或縮短請求。",
+
+  "Follows along live. Your voice and screen go to Alibaba Cloud.":
+    "即時跟隨。你的聲音和螢幕會傳送給阿里雲。",
+  "Workspace ID": "工作空間 ID",
+  Region: "區域",
+  Beijing: "北京",
+  Singapore: "新加坡",
+  "Your DashScope workspace ID and region.":
+    "你的 DashScope 工作空間 ID 和區域。",
+  "Enter your DashScope workspace ID.": "請輸入你的 DashScope 工作空間 ID。",
+  "Choose a DashScope region.": "請選擇 DashScope 區域。",
+  "Use a DashScope API key beginning with sk-.":
+    "請使用以 sk- 開頭的 DashScope API 金鑰。",
+  "Add a DashScope API key in Settings.": "請在設定中加入 DashScope API 金鑰。",
+  "DashScope needs more credits.": "DashScope 需要更多額度。",
 };
 
 const translations = {

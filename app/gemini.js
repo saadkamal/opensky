@@ -4,7 +4,7 @@ const { setTimeout: delay } = require("node:timers/promises");
 const { validate, local } = require("./commands");
 const { matchLabel, readWords } = require("./pointing");
 const { isLoud } = require("./speech");
-const { google, router } = require("./gemini-wire");
+const { google, router, dashscope } = require("./gemini-wire");
 const { liveModels } = require("./providers");
 
 const jpeg = "data:image/jpeg;base64,";
@@ -12,14 +12,20 @@ const frameInterval = 1000;
 
 // Before the socket opens, a transport error says nothing about the API key.
 // Match only known codes. The error text can contain a credential or URL.
-function openingFailure(code) {
+function openingFailure(code, label = "Gemini Live") {
+  const forLabel = (text) =>
+    label === "Gemini Live" ? text : text.replace("Gemini Live", label);
   switch (code) {
     case "ECONNREFUSED":
-      return "The Gemini Live connection was refused. Check your network or proxy settings.";
+      return forLabel(
+        "The Gemini Live connection was refused. Check your network or proxy settings.",
+      );
     case "ENETUNREACH":
     case "EHOSTUNREACH":
     case "ENETDOWN":
-      return "Could not reach Gemini Live. Check your network or proxy settings.";
+      return forLabel(
+        "Could not reach Gemini Live. Check your network or proxy settings.",
+      );
     case "CERT_NOT_YET_VALID":
     case "CERT_HAS_EXPIRED":
     case "CERT_REVOKED":
@@ -32,19 +38,22 @@ function openingFailure(code) {
     case "UNABLE_TO_GET_ISSUER_CERT_LOCALLY":
     case "UNABLE_TO_VERIFY_LEAF_SIGNATURE":
     case "ERR_TLS_CERT_ALTNAME_INVALID":
-      return "Could not verify the Gemini Live server certificate. Check your device clock or contact your network administrator.";
+      return forLabel(
+        "Could not verify the Gemini Live server certificate. Check your device clock or contact your network administrator.",
+      );
     default:
-      return "Gemini Live connection failed. Try again.";
+      return forLabel("Gemini Live connection failed. Try again.");
   }
 }
 
 // One capture at a time. Skip unchanged background frames.
 // A tool result must never be paired with a frame taken before the action.
 class ScreenStream {
-  constructor(frame, send, error) {
+  constructor(frame, send, error, label = "Gemini Live") {
     this.frame = frame;
     this.send = send;
     this.error = error;
+    this.label = label;
     this.lastSent = -Infinity;
     this.controller = new AbortController();
   }
@@ -76,7 +85,7 @@ class ScreenStream {
     // This keeps a new observation tied to the exact request that needs it.
     if (inline && !signal.aborted) {
       if (!frame?.startsWith(jpeg))
-        throw Error("Missing Gemini Live screen frame.");
+        throw Error("Missing " + this.label + " screen frame.");
       this.previous = frame;
       return frame.slice(jpeg.length);
     }
@@ -91,7 +100,7 @@ class ScreenStream {
     }
     if (signal.aborted || !frame || this.previous === frame) return;
     if (!frame.startsWith(jpeg))
-      throw Error("Gemini Live needs a JPEG screen frame.");
+      throw Error(this.label + " needs a JPEG screen frame.");
     this.send(frame.slice(jpeg.length));
     this.lastSent = performance.now();
     this.previous = frame;
@@ -103,23 +112,30 @@ class Gemini {
     Object.assign(this, callbacks);
     this.Socket = Socket;
     this.direct = this.provider === "gemini";
+    this.dashscope = this.provider === "dashscope";
+    this.label = this.dashscope ? "DashScope" : "Gemini Live";
     if (!liveModels[this.provider]?.includes(this.model))
       throw Error("Choose a Gemini Live model in Settings.");
     if (
       !key ||
-      (!this.direct && !key.startsWith("sk-or-")) ||
-      (this.direct && key.startsWith("sk-"))
+      (this.direct && key.startsWith("sk-")) ||
+      (this.dashscope
+        ? !key.startsWith("sk-")
+        : !this.direct && !key.startsWith("sk-or-"))
     )
       throw Error(
         this.direct
           ? "Add a Google Gemini API key in Settings."
-          : "Add an OpenRouter API key in Settings.",
+          : this.dashscope
+            ? "Add a DashScope API key in Settings."
+            : "Add an OpenRouter API key in Settings.",
       );
-    this.wire = (this.direct ? google : router)(
-      key,
-      this.model,
-      this.preferences,
-    );
+    this.wire = this.dashscope
+      ? dashscope(key, this.model, this.preferences, {
+          workspace: this.workspace,
+          region: this.region,
+        })
+      : (this.direct ? google : router)(key, this.model, this.preferences);
     this.rate = this.wire.rate;
     this.seen = new Set();
   }
@@ -150,7 +166,7 @@ class Gemini {
       const setup = () => this.send(this.wire.setup(this.handle));
       this.finishConnect = resolve;
       this.timeout = setTimeout(
-        () => fail("Gemini Live connection timed out."),
+        () => fail(this.label + " connection timed out."),
         15000,
       );
       const retryHandshake = () => {
@@ -179,25 +195,29 @@ class Gemini {
           (error?.code === "ETIMEDOUT" ||
             error?.message === "Opening handshake has timed out")
         )
-          return fail("Gemini Live connection timed out.");
+          return fail(this.label + " connection timed out.");
         switch (error?.code) {
           case "ECONNRESET":
             if (retry && !opened) return retryHandshake();
             return fail(
-              "Gemini Live connection was reset. Check your network and try again.",
+              this.label +
+                " connection was reset. Check your network and try again.",
             );
           case "ENOTFOUND":
           case "EAI_AGAIN":
             return fail(
-              "Could not resolve the Gemini Live server. Check your network and DNS.",
+              "Could not resolve the " +
+                this.label +
+                " server. Check your network and DNS.",
             );
           default:
             if (!opened) {
-              const message = openingFailure(error?.code);
+              const message = openingFailure(error?.code, this.label);
               return fail(this.tr?.(message) ?? message);
             }
             fail(
-              "Gemini Live connection failed. Check your network and API key.",
+              this.label +
+                " connection failed. Check your network and API key.",
             );
         }
       });
@@ -207,20 +227,22 @@ class Gemini {
         if (retry && res.statusCode === 503) return retryHandshake();
         fail(
           {
-            401: "Check your Gemini Live provider key.",
-            402: "OpenRouter needs more credits.",
+            401: "Check your " + this.label + " provider key.",
+            402: this.dashscope
+              ? "DashScope needs more credits."
+              : "OpenRouter needs more credits.",
             403: "Check your API key and access to this Live model.",
-            429: "Gemini Live rate limit reached. Try again shortly.",
-            503: "Gemini Live is temporarily unavailable. Try again shortly.",
+            429: this.label + " rate limit reached. Try again shortly.",
+            503: this.label + " is temporarily unavailable. Try again shortly.",
           }[res.statusCode] ||
-            "Gemini Live refused the connection (" + res.statusCode + ").",
+            this.label + " refused the connection (" + res.statusCode + ").",
         );
       });
       ws.on("close", (code) =>
         fail(
           code === 1008 || code === 1007
             ? "Check your API key and access to " + this.model + "."
-            : "Gemini Live disconnected. Start again to reconnect.",
+            : this.label + " disconnected. Start again to reconnect.",
         ),
       );
       ws.on("message", (data) => {
@@ -229,11 +251,11 @@ class Gemini {
         try {
           event = this.wire.read(JSON.parse(data));
         } catch {
-          return fail("Invalid Gemini Live message.");
+          return fail("Invalid " + this.label + " message.");
         }
         if (event.error)
           return fail(
-            "Gemini Live request failed. Check model access and quota.",
+            this.label + " request failed. Check model access and quota.",
           );
         if (event.setup) return setup();
         if (event.ready && !this.ready) {
@@ -245,6 +267,7 @@ class Gemini {
             (background) => this.frame(background, !!this.turn),
             (data) => this.send(this.wire.image(data)),
             (e) => fail(e.message),
+            this.label,
           );
           if (this.streaming) this.startVideo();
           resolve();
@@ -255,7 +278,8 @@ class Gemini {
     });
   }
   send(message) {
-    if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(message));
+    if (!message || this.ws?.readyState !== 1) return;
+    this.ws.send(JSON.stringify(message));
   }
   startVideo() {
     const screen = this.screen;
@@ -274,7 +298,7 @@ class Gemini {
     }
     // Bound the backlog on a slow uplink. Acting on seconds-old input is unsafe.
     if (this.ws.bufferedAmount > 1024 * 1024)
-      return this.fail("Gemini Live upload stalled. Check your connection.");
+      return this.fail(this.label + " upload stalled. Check your connection.");
     this.send(this.wire.audio(data.toString("base64")));
     // OpenRouter can deliver speech_stopped without a speech_started event.
     // Cancel a running batch locally while the provider detects the new turn.
@@ -312,7 +336,7 @@ class Gemini {
         turn.pacing = 0;
         return;
       }
-      this.fail("Gemini Live timed out. Start again to retry.");
+      this.fail(this.label + " timed out. Start again to retry.");
     };
     this.timer = setTimeout(expire, 30000);
   }
@@ -322,10 +346,10 @@ class Gemini {
     turn.preparing = true;
     await this.connect();
     if (this.turn !== turn) return;
-    const data = await this.screen.update(this.direct);
+    const data = await this.screen.update(this.direct || this.dashscope);
     if (this.turn !== turn) return;
     if (!this.screen.previous?.startsWith(jpeg))
-      throw Error("Gemini Live needs a JPEG screen frame.");
+      throw Error(this.label + " needs a JPEG screen frame.");
     this.expect(turn, text);
     const frame = this.screen.previous;
     const hint = this.observe && (await this.observe(frame));
@@ -374,6 +398,7 @@ class Gemini {
     return readWords(frame, signal);
   }
   async receive(e) {
+    if (e.send) for (const message of e.send) this.send(message);
     if (e.resume) this.handle = e.resume.resumable ? e.resume.newHandle : null;
     if (e.renew) {
       this.renew = true;
@@ -450,7 +475,7 @@ class Gemini {
         ids.has(c.id) ||
         this.seen.has(c.id)
       )
-        throw Error("Invalid Gemini Live tool call.");
+        throw Error("Invalid " + this.label + " tool call.");
       ids.add(c.id);
       return validate(c.args?.steps);
     });
@@ -530,7 +555,7 @@ class Gemini {
         return;
       }
       this.arm();
-      const data = await this.screen.update(this.direct);
+      const data = await this.screen.update(this.direct || this.dashscope);
       if (this.turn !== turn) return;
       const frame = this.screen.previous;
       const hint = this.observe && (await this.observe(frame));
