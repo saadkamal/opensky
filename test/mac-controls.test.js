@@ -1,9 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createAdapter } = require("../app/controls/mac");
+const { Access } = require("../app/controls/platform");
+const { Guard } = require("../app/controls/guard");
 
 // Synthetic Core Foundation and AX objects only. Never query the desktop.
-function fixture(t) {
+function fixture(t, { numbers = true } = {}) {
   const point = (x, y) => ({ kind: 1, pair: [x, y] });
   const size = (w, h) => ({ kind: 2, pair: [w, h] });
   const pid = process.pid + 1;
@@ -17,7 +19,15 @@ function fixture(t) {
   };
   const app = { pid, AXFrontmost: true, AXHidden: false, AXFocusedWindow: win };
   const desktop = { AXFocusedApplication: app };
-  const state = { trusted: true, app, win, performed: [], reads: [], hits: [] };
+  const state = {
+    trusted: true,
+    app,
+    win,
+    desktop,
+    performed: [],
+    reads: [],
+    hits: [],
+  };
   function add(overrides = {}) {
     const el = {
       pid,
@@ -45,11 +55,18 @@ function fixture(t) {
     return 0;
   }
   const api = {
+    AXUIElementCreateApplication: (owner) =>
+      owner === pid ? retain(app) : null,
     CFGetTypeID: (ref) =>
       Array.isArray(ref) ? "array" : ref.kind ? "value" : typeof ref,
     AXUIElementGetTypeID: () => "object",
     CFArrayGetTypeID: () => "array",
     CFBooleanGetTypeID: () => "boolean",
+    CFNumberGetTypeID: () => "number",
+    CFNumberGetValue(ref, _, out) {
+      out[0] = ref;
+      return true;
+    },
     CFStringGetTypeID: () => "string",
     AXValueGetTypeID: () => "value",
     CFBooleanGetValue: (flag) => flag.valueOf(),
@@ -85,6 +102,7 @@ function fixture(t) {
     },
     AXUIElementCopyMultipleAttributeValues(el, keys, _, out) {
       state.reads.push({ el, keys });
+      if (el.readError) return el.readError;
       return put(
         out,
         keys.map((key) => el[key]),
@@ -95,6 +113,7 @@ function fixture(t) {
     },
     AXUIElementCopyElementAtPosition(_, x, y, out) {
       state.hits.push([x, y]);
+      if (x === -400 && y === 300) return put(out, state.middle);
       return put(
         out,
         state.overlay ||
@@ -112,7 +131,11 @@ function fixture(t) {
     },
   };
   const adapter = createAdapter({
-    func: (proto) => api[proto.match(/(\w+)\(/)[1]],
+    func(proto) {
+      if (!numbers && proto.includes("CFNumber"))
+        assert.fail("Unexpected numeric lookup");
+      return api[proto.match(/(\w+)\(/)[1]];
+    },
   });
   t.after(() => {
     adapter.dispose();
@@ -149,6 +172,37 @@ test("macOS returns stable opaque IDs and absolute logical coordinates", (t) => 
   assert.deepEqual(target(ax), first);
   ax.dispose();
   assert.equal(ax.press(first), false);
+});
+
+test("a visible Mac button on another screen stays bound to its window without focus", (t) => {
+  const ax = fixture(t);
+  const at = { x: -400, y: 300 };
+  ax.app.AXFrontmost = false;
+  ax.desktop.AXFocusedApplication = { pid: process.pid + 2 };
+  ax.middle = { pid: ax.app.pid, AXWindow: ax.win };
+  assert.equal(ax.snapshot(), null);
+  const found = ax.snapshot({ at });
+  assert.ok(found);
+  const request = { window: found.window, control: found.controls[0], at };
+  assert.equal(ax.matches(request), true);
+  assert.equal(ax.press({ ...request, at: undefined }), false);
+  for (const [object, key, changed] of [
+    [ax, "middle", { ...ax.middle, AXWindow: { ...ax.win } }],
+    [ax.win, "AXMinimized", true],
+    [ax.app, "AXHidden", true],
+    [ax.app, "AXFrontmost", true],
+    [ax, "overlay", { ...ax.button }],
+    [ax.button, "AXTitle", "Send"],
+  ]) {
+    const old = object[key];
+    object[key] = changed;
+    assert.equal(ax.press(request), false);
+    object[key] = old;
+  }
+  assert.equal(ax.press({ ...request, signal: { aborted: true } }), false);
+  assert.equal(ax.press(request), true);
+  assert.equal(ax.press(request), false);
+  assert.deepEqual(ax.performed, [[ax.button, "AXPress"]]);
 });
 
 test("macOS names the window buttons, which have no title of their own", (t) => {
@@ -222,6 +276,41 @@ test("macOS rejects stale data, other windows, overlays and unsupported actions"
   assert.deepEqual(ax.performed, []);
 });
 
+test("Mac buttons and boolean checkboxes work without numeric lookups", (t) => {
+  const ax = fixture(t, { numbers: false });
+  ax.add({ AXRole: "AXCheckBox", AXValue: false });
+  const { window, controls } = ax.snapshot();
+  assert.equal(controls[0].role, "button");
+  assert.equal(controls[1].state, false);
+  assert.equal(ax.matches({ window, control: controls[1] }), true);
+});
+
+test("Mac state checks stay on the same control and read only boolean choices", (t) => {
+  const ax = fixture(t);
+  const box = ax.add({ AXRole: "AXCheckBox", AXValue: 0 });
+  ax.add({ AXRole: "AXRadioButton", AXValue: 1 });
+  ax.add({ AXRole: "AXTab", AXSelected: true });
+  ax.add({ AXRole: "AXMenuItem", AXExpanded: false });
+  ax.add({ AXRole: "AXCheckBox", AXValue: 2 });
+  ax.add({ AXRole: "AXSwitch", AXValue: "private" });
+  const { window, controls } = ax.snapshot();
+  assert.deepEqual(
+    controls.map((c) => c.state),
+    [undefined, false, true, true, false, undefined, undefined],
+  );
+  assert.doesNotMatch(JSON.stringify(controls), /private/);
+  const original = { window, control: controls[1] };
+  const checked = { window, control: { ...controls[1], state: true } };
+  assert.equal(ax.matches(original), true);
+  assert.equal(ax.matches(checked), false);
+  box.AXValue = 1;
+  assert.equal(ax.matches(original), false);
+  assert.equal(ax.matches(checked), true);
+  ax.win.AXChildren[1] = { ...box };
+  assert.equal(ax.matches(checked), false);
+  assert.deepEqual(ax.performed, []);
+});
+
 test("macOS distinguishes replacement controls and invalidates failed observations", (t) => {
   const ax = fixture(t);
   const first = target(ax);
@@ -286,6 +375,48 @@ test("macOS limits traversal and never presses non-buttons", (t) => {
   assert.equal(ax.matches(request), true);
   assert.equal(ax.press(request), false);
   assert.deepEqual(ax.performed, []);
+});
+
+test("pointing by name looks past the first 64 Mac controls and needs a complete search", async (t) => {
+  const ax = fixture(t);
+  const marks = [];
+  const guard = new Guard({
+    access: new Access(ax),
+    bounds: () => ({ x: -800, y: 0, width: 800, height: 600 }),
+    showLabel: (mark) => marks.push(mark),
+  });
+  // A grid of distinct, visible buttons. Save is first and last.
+  ax.win.AXChildren.length = 0;
+  for (let i = 0; i < 65; i++) {
+    ax.add({
+      AXTitle: i === 0 || i === 64 ? "Save" : "Item " + i,
+      AXPosition: {
+        kind: 1,
+        pair: [-790 + (i % 8) * 98, 10 + Math.floor(i / 8) * 50],
+      },
+    });
+  }
+  assert.equal(ax.snapshot().controls.length, 64);
+  assert.equal(await guard.point("point to Save"), false);
+  assert.deepEqual(marks, []);
+  ax.win.AXChildren[0].AXTitle = "Close";
+  assert.equal(await guard.point("point to Save"), true);
+  assert.equal(marks.length, 1);
+  assert.equal(marks[0].y, 708);
+  // Even if the only label we saw was Save, the last node was never visited.
+  while (ax.win.AXChildren.length < 257) ax.add({ AXRole: "AXStaticText" });
+  assert.equal(await guard.point("point to Save"), false);
+  assert.equal(marks.length, 1);
+  assert.deepEqual(ax.performed, []);
+});
+
+test("a missing or timed-out Mac element cannot make another result unique", (t) => {
+  for (const readError of [-25202, -25204]) {
+    const ax = fixture(t);
+    ax.add({ readError });
+    assert.equal(ax.snapshot().controls.length, 1);
+    assert.equal(ax.snapshot({ named: true }), null);
+  }
 });
 
 test("macOS says which control gets the keys, without its name or text", (t) => {
@@ -356,4 +487,94 @@ test("macOS never guesses which control gets the keys", (t) => {
   assert.equal(ax.focus({ signal: { aborted: true } }), null);
   ax.trusted = false;
   assert.equal(ax.focus(), null);
+});
+
+test("Mac hit tests skip Opensky windows for both a button and a background anchor", (t) => {
+  const ax = fixture(t);
+  const request = target(ax);
+  const ownWindows = [{ x: -730, y: 75, width: 40, height: 30 }];
+  ax.hits.length = 0;
+  assert.equal(ax.matches({ ...request, ownWindows }), false);
+  assert.equal(ax.press({ ...request, ownWindows }), false);
+  assert.deepEqual(ax.snapshot({ ownWindows }).controls, []);
+  assert.deepEqual(ax.hits, []);
+  const at = { x: -400, y: 300 };
+  ax.app.AXFrontmost = false;
+  ax.middle = { pid: ax.app.pid, AXWindow: ax.win };
+  const blocked = [{ x: -400, y: 300, width: 10, height: 10 }];
+  assert.equal(ax.snapshot({ at, ownWindows: blocked }), null);
+  assert.deepEqual(ax.hits, []);
+  const snapshot = ax.snapshot({ at, ownWindows: [{ ...blocked, x: -410 }] });
+  assert.equal(snapshot.controls.length, 1);
+  const background = {
+    at,
+    window: snapshot.window,
+    control: snapshot.controls[0],
+  };
+  ax.hits.length = 0;
+  assert.equal(ax.matches({ ...background, ownWindows: blocked }), false);
+  assert.equal(ax.press({ ...background, ownWindows: blocked }), false);
+  assert.deepEqual(ax.hits, []);
+  assert.deepEqual(ax.performed, []);
+  assert.equal(ax.press(background), true);
+  assert.deepEqual(ax.performed, [[ax.button, "AXPress"]]);
+});
+
+test("a Mac worker gets fresh, complete window bounds or forgets the old target", async (t) => {
+  const { EventEmitter } = require("node:events");
+  const { readFileSync } = require("node:fs");
+  const { compileFunction } = require("node:vm");
+  const jobs = [];
+  class Worker extends EventEmitter {
+    postMessage({ method, target }) {
+      if (method === "close") return queueMicrotask(() => this.emit("exit", 0));
+      jobs.push([method, target.ownWindows]);
+      this.emit("message", true);
+    }
+  }
+  let bounds;
+  const other = { x: 40, y: 0, width: 100, height: 50 };
+  const list = [
+    { isVisible: () => false },
+    { isVisible: () => true, getBounds: () => other },
+    { isVisible: () => true, getBounds: () => bounds() },
+  ];
+  const load = (name) => {
+    if (name === "node:worker_threads") return { Worker };
+    assert.equal(name, "electron");
+    return { BrowserWindow: { getAllWindows: () => list } };
+  };
+  load.resolve = () => "synthetic";
+  const filename = require.resolve("../app/controls/platform");
+  const boot = compileFunction(
+    readFileSync(filename, "utf8") +
+      "\nreturn module.exports.platformAccess();",
+    ["require", "process", "module"],
+    { filename },
+  );
+  const access = boot(load, { platform: "darwin" }, {});
+  t.after(() => access.close());
+  const start = { ...other, x: -810 },
+    moved = { ...other, x: -105 };
+  for (const invalid of [
+    () => {
+      throw Error("closed");
+    },
+    () => ({ ...other, width: Infinity }),
+    () => ({ ...other, height: 0 }),
+  ]) {
+    jobs.length = 0;
+    bounds = () => start;
+    assert.equal(await access.run("snapshot"), true);
+    bounds = () => moved;
+    assert.equal(await access.run("matches"), true);
+    bounds = invalid;
+    assert.equal(await access.run("press"), null);
+    bounds = () => start;
+    assert.equal(await access.run("press"), null);
+    assert.deepEqual(jobs, [
+      ["snapshot", [other, start]],
+      ["matches", [other, moved]],
+    ]);
+  }
 });

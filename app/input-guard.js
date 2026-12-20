@@ -58,6 +58,25 @@ function alignWindowsPointer(target, current, screen, move, mode) {
   throw Error("Paused · The pointer moved off target");
 }
 
+// A Windows IME or media driver can leave Hangul/Kana or Play/Pause
+// reported down indefinitely. Only discount a state that predates the
+// request. The first release or fresh press ends the exception.
+function windowsKeyboard(read) {
+  const latched = new Set();
+  function held(key) {
+    const state = read(key);
+    if (!latched.has(key)) return state;
+    if (state < 0 && !(state & 1)) return 0;
+    latched.delete(key);
+    return state;
+  }
+  held.begin = () => {
+    latched.clear();
+    for (const key of [0x15, 0xb3]) if (read(key) < 0) latched.add(key);
+  };
+  return held;
+}
+
 function* windowsKeys(held) {
   for (let vk = 8; vk < 223; vk++) {
     // VK_GAMEPAD_A through VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT are controller
@@ -215,6 +234,7 @@ async function waitForRelease(
   {
     signal,
     interrupted,
+    ready = () => true,
     delay = require("node:timers/promises").setTimeout,
     now = () => performance.now(),
   },
@@ -231,7 +251,7 @@ async function waitForRelease(
       down.some((key) => !remaining.has(key))
     )
       throw Error("Paused · You took control");
-    if (!down.length) return;
+    if (!down.length && ready()) return;
     remaining = new Set(down);
     await delay(12);
   }
@@ -254,6 +274,7 @@ module.exports = {
   watchMovement,
   alignWindowsPointer,
   windowsKeys,
+  windowsKeyboard,
   windowsTyping,
   windowsClick,
   countPresses,

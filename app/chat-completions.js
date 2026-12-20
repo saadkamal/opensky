@@ -3,6 +3,7 @@ const { Speech, noTranscript } = require("./speech");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
 const { tool, validate, maxSteps, LocalCommands } = require("./commands");
+const { View, desktopTool } = require("./zoom");
 
 // This check only adds a hint to the displayed answer. Some gateways leave
 // a closing tool tag and an extra brace after the JSON. Never dispatch it.
@@ -135,17 +136,21 @@ class ChatCompletions {
         : { type: "text", text };
       const seen = new Set();
       let correctionRound = -1;
+      const view = new View(this);
+      let box;
       for (let i = 0; i < 20; i++) {
         if (i !== correctionRound) this.arm();
         if (!dialogue && i !== correctionRound) {
           this.status("Looking…");
-          const url = await this.frame();
+          const shot = await view.read(() => !turn.signal.aborted, box);
           if (turn.signal.aborted) return;
-          const hint = this.observe && (await this.observe(url));
-          if (turn.signal.aborted) return;
+          const { image: url, hint, prompt: mode } = shot;
           const content = [
             i
-              ? { type: "text", text: "Updated screen after your actions." }
+              ? {
+                  type: "text",
+                  text: mode || "Updated screen after your actions.",
+                }
               : prompt,
             ...(hint ? [{ type: "text", text: hint }] : []),
             { type: "image_url", image_url: { url } },
@@ -232,13 +237,18 @@ class ChatCompletions {
           (!parsed.steps.length || parsed.steps.length > maxSteps)
         ) {
           correctionRound = i + 1;
+          const size = box ? "one step" : `1 to ${maxSteps} steps`;
           messages.at(-1).content.push({
             type: "text",
-            text: `No actions ran from your last call. Send 1 to ${maxSteps} steps in the next desktop call, or answer in text if no action is needed.`,
+            text: `No actions ran from your last call. Send ${size} in the next desktop call, or answer in text if no action is needed.`,
           });
           continue;
         }
-        const result = await this.act(validate(parsed?.steps));
+        const next = view.resolve(parsed?.steps);
+        box = next.box;
+        const result = box
+          ? "Read only. No input sent."
+          : await view.act(next.steps);
         if (turn.signal.aborted) return;
         messages.at(-1).content.splice(1);
         messages.push(message, {
@@ -259,7 +269,7 @@ class ChatCompletions {
   }
   // Services with another request format replace these two.
   payload(messages, dialogue) {
-    const { name, description, parameters } = tool;
+    const { name, description, parameters } = desktopTool(this);
     return {
       model: this.model,
       ...(this.constructor.stream ? { stream: true } : {}),

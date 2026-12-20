@@ -5,6 +5,7 @@ const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { runInNewContext } = require("node:vm");
 const { gzipSync } = require("node:zlib");
 const { Hotkey, parse, labels, conflict } = require("../app/hotkey");
 const { download } = require("../app/download");
@@ -93,6 +94,99 @@ test("changing the shortcut keeps the old one until the new one works", async ()
   });
   assert.equal(await other.start("Alt+J"), "Control+Space");
   assert.equal(other.lost, true);
+});
+
+// Exercise the real Settings buttons and key listener with a fake keyboard.
+async function shortcutPage() {
+  const keys = keyboard();
+  const hotkey = new Hotkey(keys, () => {}, { platform: "win32" });
+  await hotkey.start("Control+Space");
+  const actions = [];
+  const buttons = {};
+  const listeners = new Map();
+  const node = {
+    append() {},
+    addEventListener() {},
+    replaceChildren() {},
+    focus() {},
+    querySelector: () => node,
+    classList: { toggle() {}, remove() {} },
+  };
+  const page = {
+    window: {
+      addEventListener: (name, fn) => listeners.set(name, fn),
+      removeEventListener: (name) => listeners.delete(name),
+    },
+    prefs: { platform: "win32", shortcutKeys: ["Ctrl", "Space"] },
+    panel: node,
+    input: node,
+    $: () => node,
+    h: () => node,
+    tip: () => node,
+    caps: () => node,
+    two: () => node,
+    btn: (_, label, fn) => (buttons[label] = fn),
+    round: (_, label, icon, fn) => (buttons[label] = fn),
+    tr,
+    refresh() {},
+    closeSheet() {},
+    fail: assert.fail,
+    sky: {
+      async invoke(channel, action, value) {
+        if (channel === "settings") return new Promise(() => {});
+        assert.equal(channel, "shortcut");
+        actions.push(action);
+        if (action === "record") return hotkey.pause();
+        if (action === "cancel") return hotkey.resume();
+        if (action === "change") return hotkey.change(value);
+        assert.fail(action);
+      },
+    },
+  };
+  runInNewContext(
+    fs.readFileSync(require.resolve("../app/settings"), "utf8"),
+    page,
+  );
+  page.openSettings("shortcut");
+  const press = (code) =>
+    listeners.get("keydown")({
+      code,
+      altKey: true,
+      preventDefault() {},
+      stopPropagation() {},
+    });
+  return { buttons, press, keys, actions, listeners };
+}
+test("leaving shortcut recording resumes the old keys without saving", async () => {
+  for (const exit of ["Back", "Cancel", "Escape", "Close"]) {
+    const { buttons, press, keys, actions, listeners } = await shortcutPage();
+    await buttons.Change();
+    assert.equal(keys.held.size, 0);
+    if (exit === "Escape") await press(exit);
+    else buttons[exit]();
+    if (exit !== "Close") buttons.Close();
+    assert.deepEqual([...keys.held.keys()], ["Control+Space"], exit);
+    assert.deepEqual(actions, ["record", "cancel"], exit);
+    assert(!listeners.has("keydown"));
+  }
+});
+test("closing Settings while recording starts cannot leave the shortcut paused", async () => {
+  const { buttons, keys, actions, listeners } = await shortcutPage();
+  const opening = buttons.Change();
+  buttons.Close();
+  await opening;
+  assert.deepEqual([...keys.held.keys()], ["Control+Space"]);
+  assert.deepEqual(actions, ["record", "cancel"]);
+  assert(!listeners.has("keydown"));
+});
+test("saving replacement keys ends shortcut recording without cancelling", async () => {
+  const { buttons, press, keys, actions, listeners } = await shortcutPage();
+  await buttons.Change();
+  await press("KeyJ");
+  buttons.Close();
+  assert.deepEqual([...keys.held.keys()], ["Alt+J"]);
+  assert.deepEqual(actions, ["record", "change"]);
+  assert(!listeners.has("keydown"));
 });
 
 const body = Buffer.from("synthetic model ".repeat(64));
@@ -187,6 +281,73 @@ test("only the expected program leaves the ChatGPT connector's package", async (
   await assert.rejects(extract(archive, wanted, output), { kind: "changed" });
 });
 
+// Only the network is replaced. Exercise the installer on both package layouts.
+for (const [platform, arch, target, ext] of [
+  ["win32", "x64", "x86_64-pc-windows-msvc", ".exe"],
+  ["darwin", "arm64", "aarch64-apple-darwin", ""],
+])
+  test(
+    platform + " connector installs and repairs the desktop host",
+    async (t) => {
+      const dir = folder(t);
+      const cli = "codex" + ext,
+        host = "codex-code-mode-host" + ext;
+      const base = "package/vendor/" + target + "/bin/";
+      const entries = [
+        [base + host, Buffer.from("host")],
+        [base + cli, Buffer.from("cli")],
+        ["../other", Buffer.from("ignored")],
+      ];
+      let source = tar(entries),
+        downloads = 0;
+      const mod = {};
+      const { compileFunction } = require("node:vm");
+      const installer = compileFunction(
+        fs.readFileSync(require.resolve("../app/connector"), "utf8"),
+        ["module", "require", "process"],
+      );
+      installer(
+        mod,
+        (name) =>
+          name === "./download"
+            ? {
+                DownloadError: require("../app/download").DownloadError,
+                async download(info, archive) {
+                  downloads++;
+                  assert.equal(info.algorithm, "sha512");
+                  fs.mkdirSync(path.dirname(archive), { recursive: true });
+                  fs.writeFileSync(archive, source);
+                },
+              }
+            : require(name),
+        { platform, arch },
+      );
+      const { useConnectorFolder, installConnector, connectorPath } =
+        mod.exports;
+      useConnectorFolder(dir);
+      const output = await installConnector();
+      const bin = path.dirname(output);
+      const helper = path.join(bin, host);
+      assert.deepEqual(fs.readdirSync(bin).sort(), [cli, host].sort());
+      assert.equal(fs.readFileSync(helper, "utf8"), "host");
+      assert.equal(connectorPath(), output);
+      await installConnector();
+      assert.equal(downloads, 1);
+      fs.unlinkSync(helper);
+      assert.ok(!connectorPath());
+      fs.writeFileSync(output, "running");
+      source = tar([[base + host, Buffer.alloc(0)], ...entries.slice(1)]);
+      await assert.rejects(installConnector(), { kind: "changed" });
+      assert.deepEqual(fs.readdirSync(bin), [cli]);
+      source = tar(entries);
+      await Promise.all([installConnector(), installConnector()]);
+      assert.equal(downloads, 3);
+      assert.equal(fs.readFileSync(output, "utf8"), "running");
+      assert.equal(fs.readFileSync(helper, "utf8"), "host");
+      assert.equal(connectorPath(), output);
+    },
+  );
+
 test("the private model only starts when all of it is here", async (t) => {
   const dir = folder(t);
   let started = 0;
@@ -228,6 +389,79 @@ test("a stopped model download says so and keeps its place", async (t) => {
   await device.download();
   assert.deepEqual(states.at(-1), ["stopped", 50]);
   device.close();
+});
+
+test("cancelling the local model waits for cleanup and resumes the same file", async (t) => {
+  const ranges = [];
+  const received = Promise.withResolvers();
+  const device = new OnDevice({
+    folder: folder(t),
+    server: { available: () => true },
+    request: async (_, { headers, signal }) => {
+      ranges.push(headers.Range);
+      if (headers.Range) return reply(body.subarray(50, 80), 206);
+      return {
+        status: 200,
+        body: (async function* () {
+          yield body.subarray(0, 50);
+          received.resolve();
+          await new Promise((resolve) =>
+            signal.addEventListener("abort", resolve),
+          );
+          signal.throwIfAborted();
+        })(),
+      };
+    },
+  });
+  device.download();
+  await received.promise;
+  await device.cancel();
+  assert.equal(device.state().state, "idle");
+  assert.equal(device.state().done, 50);
+  await device.download();
+  assert.deepEqual(ranges, [undefined, "bytes=50-"]);
+  assert.equal(device.state().done, 80);
+});
+
+test("a cancelled resume keeps its partial file if the server ignores the range", async (t) => {
+  const file = path.join(folder(t), "model");
+  const controller = new AbortController();
+  const first = body.subarray(0, 100);
+  fs.writeFileSync(file + ".part", first);
+  await assert.rejects(
+    download(item, file, {
+      signal: controller.signal,
+      request: async () => {
+        controller.abort();
+        return reply(body);
+      },
+    }),
+    { kind: "cancelled" },
+  );
+  assert.deepEqual(fs.readFileSync(file + ".part"), first);
+});
+
+test("cancelling verification preserves unverified bytes only as a part file", async (t) => {
+  const file = path.join(folder(t), "model");
+  const controller = new AbortController();
+  fs.writeFileSync(file + ".part", body);
+  const read = fs.createReadStream;
+  t.mock.method(fs, "createReadStream", (...args) => {
+    const stream = read(...args);
+    stream.once("data", () => controller.abort());
+    return stream;
+  });
+  await assert.rejects(
+    download(item, file, {
+      signal: controller.signal,
+      request: assert.fail,
+    }),
+    { kind: "cancelled" },
+  );
+  assert.equal(fs.existsSync(file), false);
+  assert.equal(fs.statSync(file + ".part").size, body.length);
+  await download(item, file, { request: assert.fail });
+  assert.deepEqual(fs.readFileSync(file), body);
 });
 
 test("the model server is private to Opensky and never goes online", () => {
