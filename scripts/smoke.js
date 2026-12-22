@@ -172,6 +172,28 @@ app.whenReady().then(() => {
     });
   };
 });
+function checkCompactBounds(bar) {
+  const bounds = bar.getBounds();
+  const { scaleFactor } = screen.getDisplayMatching(bounds);
+  if (process.platform !== "win32" || Number.isInteger(scaleFactor)) {
+    assert.deepEqual([bounds.width, bounds.height], [240, 42]);
+    return;
+  }
+
+  // At 150%, a 63-pixel window can report 42 or 43 DIP depending on its
+  // origin. Measure the native edges before converting the size to pixels.
+  const getWindowRect = require("koffi")
+    .load("user32.dll")
+    .func("int __stdcall GetWindowRect(void*, _Out_ int32_t*)");
+  const rect = new Int32Array(4);
+  assert.ok(getWindowRect(bar.getNativeWindowHandle().readBigUInt64LE(), rect));
+  const [left, top, right, bottom] = rect;
+  assert.deepEqual(
+    [right - left, bottom - top],
+    [Math.round(240 * scaleFactor), Math.round(42 * scaleFactor)],
+  );
+}
+
 require("../app/main");
 assert.equal(process.env.OPENSKY_CUSTOM_API_KEY, undefined);
 app
@@ -1127,10 +1149,7 @@ app
     // An invisible larger window could still intercept desktop clicks.
     await run('over = false; closeSheet(); show("idle")');
     await check("innerWidth === 240 && innerHeight === 42");
-    assert.deepEqual(
-      [bar.getBounds().width, bar.getBounds().height],
-      [240, 42],
-    );
+    checkCompactBounds(bar);
     await run('finish({ kind: "reply", text: "مرحبا ".repeat(200) })');
     await check("innerHeight > 200 && innerHeight < 340 && innerWidth === 352");
     const reply = 'document.querySelector(".reply")';
