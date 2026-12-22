@@ -961,6 +961,7 @@ Things go wrong: the internet drops, a key expires, a plan runs out. Opensky say
 | The company didn’t accept your key | Paste a new one |
 | You reached your plan’s limit | Use another AI |
 | ChatGPT signed you out | Sign in |
+| A Chat Completions server returns a 5xx error | Show the status without guessing that the model is missing or repeating a request |
 | Your server doesn’t answer | Try again, or use another AI |
 | The model on your computer stopped | Try again, or use another AI |
 | A click changed nothing | Look again |

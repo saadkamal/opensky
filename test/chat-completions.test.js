@@ -337,3 +337,21 @@ test("a stream that outlasts the request deadline reports a timeout", async () =
   await client.ask("What is on screen?");
   assert.deepEqual(errors, ["Custom gateway 响应超时。请重试。"]);
 });
+
+test("a gateway server error does not imply a missing model or retry the request", async () => {
+  for (const status of [500, 502, 503, 504]) {
+    const errors = [];
+    let calls = 0;
+    const client = makeClient(async () => {
+      calls++;
+      return Response.json(
+        { error: { message: "private tool arguments" } },
+        { status },
+      );
+    }, errors);
+    await client.ask("What is on screen?");
+    assert.equal(calls, 1);
+    assert.deepEqual(errors, [`Custom gateway returned ${status}.`]);
+    assert.deepEqual(client.history, []);
+  }
+});
