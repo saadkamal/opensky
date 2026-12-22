@@ -991,3 +991,20 @@ test("ChatGPT routes numbered Whisper commands locally", async () => {
   assert.deepEqual(events, ["Local: Show numbers"]);
   assert(!bot.server.messages.some((m) => m.method === "turn/start"));
 });
+
+test("the bar returns while ChatGPT thinks and is parked before acting", async () => {
+  const order = [];
+  const { bot } = client(Mock, {
+    showStop: () => {
+      order.push("shown");
+      return async () => order.push("parked");
+    },
+  });
+  await bot.ask("hello");
+  assert.deepEqual(order, ["shown"]);
+  await bot.receive(tool);
+  // Parked with its checks before the action, then shown again for the
+  // next round.
+  assert.deepEqual(order.slice(0, 2), ["shown", "parked"]);
+  assert.equal(order.at(-1), "shown");
+});

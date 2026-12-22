@@ -164,6 +164,9 @@ class ChatCompletions {
           messages.push({ role: "user", content });
         }
         this.status("Thinking…");
+        // While the model thinks, the bar comes back. Anything that runs is
+        // checked after it is parked again, against the same picture.
+        const beforeAction = dialogue ? undefined : this.showStop?.();
         const requestSignal = AbortSignal.any([
           turn.signal,
           AbortSignal.timeout(90000),
@@ -255,6 +258,8 @@ class ChatCompletions {
           continue;
         }
         box = next.box;
+        await beforeAction?.();
+        if (turn.signal.aborted) return;
         const result = box
           ? "Read only. No input sent."
           : await view.act(next.steps);

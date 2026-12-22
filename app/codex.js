@@ -397,6 +397,9 @@ class Subscription {
       view,
       lastFrame: frameHash(url),
       frameChanged: false,
+      // The bar comes back while the model thinks. It is parked again, with
+      // its checks, before anything runs.
+      beforeAction: this.showStop?.(),
     };
   }
   async receive({ id, method, params: p }) {
@@ -448,6 +451,9 @@ class Subscription {
       let result, box;
       try {
         box = next.box;
+        await active.beforeAction?.();
+        active.beforeAction = null;
+        if (this.current !== active) return;
         result = box
           ? "Read only. No input sent."
           : await active.view.act(next.steps);
@@ -492,6 +498,7 @@ class Subscription {
         contentItems.push({ type: "inputImage", imageUrl });
       active.pending = false;
       this.server.send({ id, result: { success: true, contentItems } });
+      active.beforeAction = this.showStop?.();
       active.frameChanged = Boolean(hash && active.lastFrame && !unchanged);
       active.lastFrame = hash;
       this.status("Checking…");
