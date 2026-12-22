@@ -174,14 +174,14 @@ app.whenReady().then(() => {
 });
 function checkCompactBounds(bar) {
   const bounds = bar.getBounds();
-  const { scaleFactor } = screen.getDisplayMatching(bounds);
-  if (process.platform !== "win32" || Number.isInteger(scaleFactor)) {
+  if (process.platform !== "win32") {
     assert.deepEqual([bounds.width, bounds.height], [240, 42]);
     return;
   }
 
-  // At 150%, a 63-pixel window can report 42 or 43 DIP depending on its
-  // origin. Measure the native edges before converting the size to pixels.
+  // Rounding both edges to DIP can add a unit even at 300% if the
+  // monitor origin is off the DIP grid. Compare physical sizes directly.
+  const { scaleFactor } = screen.getDisplayMatching(bounds);
   const getWindowRect = require("koffi")
     .load("user32.dll")
     .func("int __stdcall GetWindowRect(void*, _Out_ int32_t*)");
@@ -1257,7 +1257,8 @@ app
           return r.x + r.width / 2;
         })()`);
         await check('$("gear").offsetWidth === 30');
-        assert.equal(bar.getBounds().width, 240);
+        if (process.platform === "win32") checkCompactBounds(bar);
+        else assert.equal(bar.getBounds().width, 240);
         await check(
           `!$("go").hidden && $("go").contains(document.elementFromPoint(${micCenter}, 21))`,
         );
