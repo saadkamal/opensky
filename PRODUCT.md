@@ -240,6 +240,16 @@ Opensky doesn’t have an AI of its own. You choose one, and you can change it w
 | Vercel AI Gateway | GPT-6.1 Terra | – |
 | DeepSeek | DeepSeek Flash | – |
 | TrustedRouter | Claude Haiku 5.5 | – |
+| Anthropic | Claude Haiku 5.5 | – |
+| xAI | Grok 4.3 | – |
+| Mistral AI | Mistral Small 4 | – |
+| Groq | Qwen3.8 27B | – |
+| Together AI | Qwen3.5 9B | – |
+| Fireworks | GLM-5.3 Flash | – |
+| Cerebras | Inkling 2 Small | – |
+| DeepInfra | Qwen3.5 9B | – |
+| OpenCode | DeepSeek V4.1 Flash 1214 | – |
+| OpenCode Go | DeepSeek V4.1 Flash 1214 | – |
 
 **Two ways to talk to an AI.** Normally, your AI gets text and a picture of your screen only when you ask for something. In a **live conversation** it hears you directly and follows along until you stop. That feels quicker and costs more, and your voice goes to that company.
 
@@ -296,7 +306,7 @@ Opensky doesn’t have an AI of its own. You choose one, and you can change it w
 </tr>
 </table>
 
-**Code and tests.** [ai.js](app/ai.js) lists the services and first models. [providers.js](app/providers.js) keeps the settings and keys, and [connections.js](app/connections.js) checks a key or server before it’s saved. [connector.js](app/connector.js) gets the ChatGPT program, and [on-device.js](app/on-device.js) runs the private model. Both use [download.js](app/download.js). [conversation.js](app/conversation.js) spots follow-up questions. Each service has [its own client](#the-files). Tests: [connections](test/connections.test.js), [provider environment](test/provider-environment.test.js), [custom gateway](test/custom-gateway.test.js), [subscription](test/subscription.test.js), [Gemini](test/gemini.test.js), [local vision](test/local-vision.test.js), [conversation](test/conversation.test.js).
+**Code and tests.** [ai.js](app/ai.js) lists the services and first models. [providers.js](app/providers.js) keeps the settings and keys, and [connections.js](app/connections.js) checks a key or server before it’s saved. [connector.js](app/connector.js) gets the ChatGPT program, and [on-device.js](app/on-device.js) runs the private model. Both use [download.js](app/download.js). [conversation.js](app/conversation.js) spots follow-up questions. Each service has [its own client](#the-files). Tests: [connections](test/connections.test.js), [provider environment](test/provider-environment.test.js), [OpenCode](test/opencode.test.js), [other API providers](test/payg-providers.test.js), [custom gateway](test/custom-gateway.test.js), [subscription](test/subscription.test.js), [Gemini](test/gemini.test.js), [local vision](test/local-vision.test.js), [conversation](test/conversation.test.js).
 
 More: [what each one costs](docs/costs.md) · [running it all locally](docs/local.md) · [how fast they are](docs/latency.md)
 
@@ -1071,7 +1081,7 @@ There are four different things here, and it helps to keep them apart.
 | Separate browser window | The site you opened | HTTPS requests and what you enter on that site. A later screen share can show this window. |
 | The private AI on this computer | Nobody | |
 | ChatGPT | OpenAI | Your words and pictures of your screen. Your voice only if local transcription is off and the model accepts audio |
-| An API key | That company, and for OpenRouter, Vercel and TrustedRouter also the company behind the model | Your words, the recent conversation and pictures of your screen |
+| An API key | That company, and for OpenRouter, OpenCode, Vercel and TrustedRouter also the company behind the model | Your words, the recent conversation and pictures of your screen |
 | A live conversation | That company, and for OpenRouter also Google | Your voice and your screen, until you stop |
 | Your own server | That server | Your words, the recent conversation and pictures of your screen |
 | Downloads and updates | Hugging Face, npm or GitHub | Your IP address |
@@ -1176,7 +1186,7 @@ flowchart LR
 | Voice | [audio.js](app/audio.js), [speech.js](app/speech.js), [whisper.js](app/whisper.js), [local-services.js](app/local-services.js) |
 | Choosing an AI | [ai.js](app/ai.js), [providers.js](app/providers.js), [connections.js](app/connections.js), [connector.js](app/connector.js), [on-device.js](app/on-device.js), [download.js](app/download.js), [gateway-url.js](app/gateway-url.js) |
 | ChatGPT | [codex.js](app/codex.js) |
-| API keys and your own server | [chat-completions.js](app/chat-completions.js) and [chat-stream.js](app/chat-stream.js) are shared. Then [openai.js](app/openai.js), also for Google without live, [openrouter.js](app/openrouter.js), [vercel.js](app/vercel.js), also for your own server, [deepseek.js](app/deepseek.js), [trustedrouter.js](app/trustedrouter.js) |
+| API keys and your own server | [chat-completions.js](app/chat-completions.js) and [chat-stream.js](app/chat-stream.js) are shared. Then [openai.js](app/openai.js), also for Google without live, [anthropic.js](app/anthropic.js), [opencode.js](app/opencode.js), [xai.js](app/xai.js), [mistral.js](app/mistral.js), [groq.js](app/groq.js), [together.js](app/together.js), [fireworks.js](app/fireworks.js), [cerebras.js](app/cerebras.js), [deepinfra.js](app/deepinfra.js), [compatible.js](app/compatible.js), [openrouter.js](app/openrouter.js), [vercel.js](app/vercel.js), also for your own server, [deepseek.js](app/deepseek.js), [trustedrouter.js](app/trustedrouter.js) |
 | Live conversations | [gemini.js](app/gemini.js), [gemini-wire.js](app/gemini-wire.js), [realtime.js](app/realtime.js), [minicpm.js](app/minicpm.js) |
 | Private AI, Ollama and Studio | [local-vision.js](app/local-vision.js) |
 | Windows | [bar.js](app/bar.js), [settings.js](app/settings.js), [setup-window.js](app/setup-window.js), [setup.js](app/setup.js), [coach.js](app/coach.js), [helper.js](app/helper.js), [menu.js](app/menu.js), [overlay.js](app/overlay.js), [label.js](app/label.js) |

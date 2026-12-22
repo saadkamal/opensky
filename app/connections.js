@@ -19,6 +19,22 @@ const checks = {
   openrouter: () => ["https://openrouter.ai/api/v1/key"],
   vercel: () => ["https://ai-gateway.vercel.sh/v1/credits"],
   deepseek: () => ["https://api.deepseek.com/models"],
+  opencode: () => ["https://opencode.ai/inference/v1/models"],
+  opencodego: () => ["https://opencode.ai/inference/go/v1/usage"],
+  anthropic: () => [
+    "https://api.anthropic.com/v1/models",
+    "x-api-key",
+    { "anthropic-version": "2026-10-21" },
+  ],
+  xai: () => ["https://api.grok.com/v1/models"],
+  mistral: () => ["https://api.mistral.ai/v1/models"],
+  groq: () => ["https://api.groq.com/openai/v1/models"],
+  together: () => ["https://api.together.ai/v1/models"],
+  fireworks: () => [
+    "https://api.fireworks.ai/v1/accounts/fireworks/models?filter=supports_serverless=true",
+  ],
+  cerebras: () => ["https://api.cerebras.ai/v1/models"],
+  deepinfra: () => ["https://api.deepinfra.com/v1/openai/models"],
 };
 checks.api = checks.openai;
 checks.google = checks.gemini;
@@ -63,7 +79,7 @@ async function checkKey(id, model, key, request = fetch) {
   const service = serviceName(id);
   const values = { service };
   // TrustedRouter lists its models to anyone, so only a real request can tell.
-  const [url, header] = checks[id]?.(encodeURIComponent(model)) || [
+  const [url, header, extra] = checks[id]?.(encodeURIComponent(model)) || [
     "https://api.trustedrouter.com/v1/chat/completions",
   ];
   const init = checks[id]
@@ -82,6 +98,7 @@ async function checkKey(id, model, key, request = fetch) {
     headers: {
       ...(header ? { [header]: key } : { Authorization: "Bearer " + key }),
       ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...extra,
     },
     redirect: "error",
     signal,
@@ -98,9 +115,16 @@ async function checkKey(id, model, key, request = fetch) {
     (await googleRejection(response.body, signal));
   response.body?.cancel().catch(() => {});
   if (location) throw new Refused(location);
-  if (status === 401 || status === 403 || (header && status === 400))
+  if (status === 400 && id === "xai")
     throw new Refused(
       "{service} didn’t accept this key. Copy the whole key and try again.",
+      values,
+    );
+  if (status === 401 || status === 403 || (header && status === 400))
+    throw new Refused(
+      id === "opencodego" && status === 403
+        ? "OpenCode Go needs an active subscription with this key."
+        : "{service} didn’t accept this key. Copy the whole key and try again.",
       values,
     );
   if (status === 404)

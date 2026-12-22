@@ -181,9 +181,14 @@ class ChatCompletions {
           redirect: "error",
           signal: requestSignal,
           headers: {
-            ...(this.key ? { Authorization: "Bearer " + this.key } : {}),
+            ...(this.key
+              ? this.constructor.authHeader
+                ? { [this.constructor.authHeader]: this.key }
+                : { Authorization: "Bearer " + this.key }
+              : {}),
             "Content-Type": "application/json",
             ...this.constructor.headers,
+            ...this.headers,
           },
           body: JSON.stringify(this.payload(messages, dialogue)),
         }).catch((e) => {

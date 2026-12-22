@@ -73,6 +73,20 @@ const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
 const { TrustedRouter, trustedRouterModels } = require("./trustedrouter");
 const {
+  OpenCode,
+  OpenCodeGo,
+  opencodeModels,
+  opencodeGoModels,
+} = require("./opencode");
+const { Anthropic, anthropicModels } = require("./anthropic");
+const { Groq } = require("./groq");
+const { Together } = require("./together");
+const { Fireworks, fireworksModels } = require("./fireworks");
+const { Cerebras } = require("./cerebras");
+const { DeepInfra, deepinfraModels } = require("./deepinfra");
+const { Xai } = require("./xai");
+const { Mistral, mistralModels } = require("./mistral");
+const {
   takeProviderEnvironment,
   availableKey,
   modelSettings,
@@ -1160,6 +1174,17 @@ handle("models", async () => {
     vercel: gatewayModels,
     deepseek: async () =>
       deepseekModels(readKey("deepseek", config, safeStorage, providerEnv)),
+    opencode: async () =>
+      opencodeModels(readKey("opencode", config, safeStorage, providerEnv)),
+    opencodego: async () =>
+      opencodeGoModels(readKey("opencodego", config, safeStorage, providerEnv)),
+    anthropic: async () =>
+      anthropicModels(readKey("anthropic", config, safeStorage, providerEnv)),
+    fireworks: async () =>
+      fireworksModels(readKey("fireworks", config, safeStorage, providerEnv)),
+    mistral: async () =>
+      mistralModels(readKey("mistral", config, safeStorage, providerEnv)),
+    deepinfra: deepinfraModels,
     chatgpt: () => account(false),
     ollama: async () =>
       (await discover("ollama", fetch, false)).models.map((id) => ({ id })),
@@ -2975,6 +3000,16 @@ function connect() {
     minicpm: MiniCPM,
     openrouter: config.routerAudio ? OpenRouter : OpenRouterText,
     trustedrouter: TrustedRouter,
+    opencode: OpenCode,
+    opencodego: OpenCodeGo,
+    anthropic: Anthropic,
+    xai: Xai,
+    mistral: Mistral,
+    groq: Groq,
+    together: Together,
+    fireworks: Fireworks,
+    cerebras: Cerebras,
+    deepinfra: DeepInfra,
     vercel: Vercel,
     deepseek: DeepSeek,
     custom: CustomGateway,
@@ -3207,6 +3242,16 @@ const links = {
     "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys",
   deepseek: "https://platform.deepseek.com/api_keys",
   trustedrouter: "https://trustedrouter.com/console/api-keys",
+  opencode: "https://opencode.ai/console",
+  opencodego: "https://opencode.ai/console/go",
+  anthropic: "https://console.anthropic.com/settings/keys",
+  xai: "https://console.x.ai/team/default/api-keys",
+  mistral: "https://console.mistral.ai/api-keys",
+  groq: "https://console.groq.com/keys",
+  together: "https://api.together.ai/settings/api-keys",
+  fireworks: "https://fireworks.ai/api-keys",
+  cerebras: "https://cloud.cerebras.ai/",
+  deepinfra: "https://deepinfra.com/dash/api_keys",
   voiceGuide:
     "https://github.com/saadkamal/opensky/blob/main/docs/local.md#add-voice-with-whisper",
 };

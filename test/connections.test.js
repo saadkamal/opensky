@@ -14,6 +14,18 @@ test("a key is recognized without sending it, and shared beginnings are asked ab
   assert.equal(recognize("sk-or-v1-abc").service, "OpenRouter");
   assert.equal(recognize("vck_abc").service, "Vercel");
   assert.equal(recognize("sk-tr-v1-abc").service, "TrustedRouter");
+  assert.equal(recognize("sk-ant-api03-abc").service, "Anthropic");
+  assert.equal(recognize("xai-abc").service, "xAI");
+  assert.equal(
+    recognize("A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6").service,
+    "Mistral AI",
+  );
+  assert.equal(recognize("gsk_abc").service, "Groq");
+  assert.equal(recognize("tgp_v1_abc").service, "Together AI");
+  assert.equal(recognize("fw_abc").service, "Fireworks");
+  assert.equal(recognize("csk-abc").service, "Cerebras");
+  assert.equal(recognize("sk-di-abc").service, "DeepInfra");
+  assert.deepEqual(recognize("oc_sk_abc").ask, ["OpenCode", "OpenCode Go"]);
   assert.deepEqual(recognize("sk-0123456789").ask, ["OpenAI", "DeepSeek"]);
   assert.deepEqual(recognize("hello"), { unknown: false });
   assert.deepEqual(recognize("not a key at all"), { unknown: true });
@@ -46,6 +58,16 @@ test("checking a key sends it to its own service and never repeats it in errors"
     vercel: "ai-gateway.vercel.sh",
     deepseek: "api.deepseek.com",
     trustedrouter: "api.trustedrouter.com",
+    opencode: "opencode.ai",
+    opencodego: "opencode.ai",
+    anthropic: "api.anthropic.com",
+    xai: "api.grok.com",
+    mistral: "api.mistral.ai",
+    groq: "api.groq.com",
+    together: "api.together.ai",
+    fireworks: "api.fireworks.ai",
+    cerebras: "api.cerebras.ai",
+    deepinfra: "api.deepinfra.com",
   };
   for (const [id, host] of Object.entries(hosts)) {
     const answer = (status) => async (url, init) => {

@@ -27,6 +27,16 @@ const names = {
   custom: "OpenAI-compatible API",
   openrouter: "OpenRouter",
   trustedrouter: "TrustedRouter",
+  anthropic: "Anthropic",
+  xai: "xAI",
+  mistral: "Mistral AI",
+  groq: "Groq",
+  together: "Together AI",
+  fireworks: "Fireworks",
+  cerebras: "Cerebras",
+  deepinfra: "DeepInfra",
+  opencode: "OpenCode",
+  opencodego: "OpenCode Go",
   routerlive: "OpenRouter",
   gemini: "Google",
 };
@@ -40,6 +50,16 @@ const slots = {
   custom: "customSecret",
   openrouter: "routerSecret",
   trustedrouter: "trustedRouterSecret",
+  anthropic: "anthropicSecret",
+  xai: "xaiSecret",
+  mistral: "mistralSecret",
+  groq: "groqSecret",
+  together: "togetherSecret",
+  fireworks: "fireworksSecret",
+  cerebras: "cerebrasSecret",
+  deepinfra: "deepInfraSecret",
+  opencode: "openCodeSecret",
+  opencodego: "openCodeSecret",
   routerlive: "routerSecret",
   gemini: "geminiSecret",
 };
@@ -52,6 +72,16 @@ const variables = {
   custom: "OPENSKY_CUSTOM_API_KEY",
   openrouter: "OPENROUTER_API_KEY",
   trustedrouter: "TRUSTEDROUTER_API_KEY",
+  anthropic: "ANTHROPIC_API_KEY",
+  xai: "XAI_API_KEY",
+  mistral: "MISTRAL_API_KEY",
+  groq: "GROQ_API_KEY",
+  together: "TOGETHER_API_KEY",
+  fireworks: "FIREWORKS_API_KEY",
+  cerebras: "CEREBRAS_API_KEY",
+  deepinfra: "DEEPINFRA_API_KEY",
+  opencode: "OPENCODE_API_KEY",
+  opencodego: "OPENCODE_GO_API_KEY",
   routerlive: "OPENROUTER_API_KEY",
   gemini: "GEMINI_API_KEY",
 };
@@ -83,6 +113,16 @@ const defaults = {
   custom: "",
   openrouter: "openai/gpt-6.1-terra",
   trustedrouter: "anthropic/claude-haiku-5.5",
+  anthropic: "claude-haiku-5-5",
+  xai: "grok-4.3",
+  mistral: "mistral-small-latest",
+  groq: "qwen/qwen3.8-27b",
+  together: "Qwen/Qwen3.5-9B",
+  fireworks: "accounts/fireworks/models/glm-5p3-flash",
+  cerebras: "inkling-2-small",
+  deepinfra: "Qwen/Qwen3.5-9B",
+  opencode: "deepseek-v4.1-flash",
+  opencodego: "deepseek-v4.1-flash",
   gemini: liveModels.gemini[0],
   routerlive: liveModels.routerlive[0],
   here: "qwen3-vl-2b",
@@ -101,6 +141,16 @@ function availableKey(config, env = process.env) {
     "vercel",
     "deepseek",
     "trustedrouter",
+    "anthropic",
+    "xai",
+    "mistral",
+    "groq",
+    "together",
+    "fireworks",
+    "cerebras",
+    "deepinfra",
+    "opencode",
+    "opencodego",
   ].find((id) => env[variables[id]] || config[slots[id]]);
 }
 function modelSettings(config, env = process.env) {
@@ -250,6 +300,59 @@ function saveConfig(config, prefs, storage, env = process.env) {
         /^(AIza|AQ\.)/.test(key)
       )
         throw Error("Choose Google for this key.");
+      if (["opencode", "opencodego"].includes(id) && !key.startsWith("oc_sk_"))
+        throw Error("Use an OpenCode API key.");
+      if (
+        !["opencode", "opencodego", "custom"].includes(id) &&
+        key.startsWith("oc_sk_")
+      )
+        throw Error("Choose OpenCode for this key.");
+      if (
+        ["opencode", "opencodego"].includes(id) &&
+        (key.startsWith("sk-or-") ||
+          key.startsWith("sk-tr-v1-") ||
+          key.startsWith("sk-proj-") ||
+          /^vck[_-]/.test(key) ||
+          /^(AIza|AQ\.)/.test(key))
+      )
+        throw Error("Use an OpenCode API key.");
+      if (id !== "anthropic" && id !== "custom" && key.startsWith("sk-ant-"))
+        throw Error("Choose Anthropic for this key.");
+      if (id !== "xai" && id !== "custom" && key.startsWith("xai-"))
+        throw Error("Choose xAI for this key.");
+      if (id !== "groq" && id !== "custom" && key.startsWith("gsk_"))
+        throw Error("Choose Groq for this key.");
+      if (id !== "together" && id !== "custom" && key.startsWith("tgp_v1_"))
+        throw Error("Choose Together AI for this key.");
+      if (id !== "fireworks" && id !== "custom" && key.startsWith("fw_"))
+        throw Error("Choose Fireworks for this key.");
+      if (id !== "cerebras" && id !== "custom" && /^csk[-_]/.test(key))
+        throw Error("Choose Cerebras for this key.");
+      if (id !== "deepinfra" && id !== "custom" && key.startsWith("sk-di-"))
+        throw Error("Choose DeepInfra for this key.");
+      if (
+        [
+          "anthropic",
+          "xai",
+          "mistral",
+          "groq",
+          "together",
+          "fireworks",
+          "cerebras",
+          "deepinfra",
+        ].includes(id)
+      ) {
+        if (key.startsWith("sk-or-"))
+          throw Error("Choose OpenRouter for this key.");
+        if (key.startsWith("sk-tr-v1-"))
+          throw Error("Choose TrustedRouter for this key.");
+        if (/^vck[_-]/.test(key))
+          throw Error("Choose Vercel AI Gateway for this key.");
+        if (key.startsWith("sk-proj-"))
+          throw Error("Choose OpenAI for this key.");
+        if (/^(AIza|AQ\.)/.test(key))
+          throw Error("Choose Google for this key.");
+      }
       if (
         !storage.isEncryptionAvailable() ||
         (typeof storage.getSelectedStorageBackend === "function" &&
