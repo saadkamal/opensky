@@ -62,6 +62,8 @@ Mac 與 Windows 下載檔均已簽署，Apple 也已對 Mac 應用程式及磁�
 
 Mac 和 Windows 已內建語音。在這兩個系統上，語音預設在你的電腦上轉成文字。使用即時對話時，聲音會傳送給該 AI。在 **設定 → 語音**（Settings → Voice）查看誰能聽到你的聲音。關閉本機轉錄時，支援語音的 ChatGPT 模型會收到語音片段。Linux 預設關閉本機轉錄。如果麥克風已關閉，請開啟 **設定 → 權限**（Settings → Access）。
 
+在 Mac、Windows 或 X11 上使用多台顯示器時，Opensky 預設會分享目前視窗所在的螢幕。即時對話中，即使你沒有說話，切換視窗也可能讓 Opensky 改為分享另一個螢幕。若只想分享一個螢幕，請在 **設定 → 更多 → 結束程式前要分享的螢幕**（Settings → More → Screen to share until you quit）中選取該螢幕。變更這項設定會結束目前的工作階段，結束 Opensky 後選擇即失效。
+
 開啟 **設定 → 登入時開啟**（Settings → Open at login）後，Opensky 會在登入時於系統匣靜默啟動，不會開啟麥克風或分享螢幕。如果開啟指令列後沒有自動開始聆聽，請在指令列空白時點選麥克風按鈕。輸入文字不會開啟麥克風。
 
 > [!IMPORTANT]
