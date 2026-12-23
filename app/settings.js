@@ -254,6 +254,11 @@ const pages = {
     const pair = livePair(prefs.provider);
     const live = isLive(prefs.provider);
     const name = tr(serviceName(prefs.provider));
+    const customModel = h("input.field", {
+      placeholder: tr("Model name, if it isn’t listed"),
+      "aria-label": tr("Custom model"),
+      value: prefs.model || "",
+    });
     return [
       section(
         "switch",
@@ -281,6 +286,27 @@ const pages = {
         browsable.includes(prefs.provider) ||
         ["custom", "ollama"].includes(prefs.provider)) &&
         section("models", tr("More models"), ""),
+      (service || prefs.provider === "custom") &&
+        h(
+          ".custom-model",
+          null,
+          h(".lab", null, tr("Custom model")),
+          h(
+            "div",
+            { style: "display:flex;gap:8px;align-items:center" },
+            customModel,
+            btn(
+              "pri",
+              tr("Continue"),
+              attempt(async () => {
+                const id = customModel.value.trim();
+                if (!id) throw Error("Enter a model name.");
+                await connect(prefs.provider, id);
+              }),
+              { style: "flex:none;white-space:nowrap" },
+            ),
+          ),
+        ),
       chat &&
         row(
           tr("Speed"),

@@ -954,7 +954,7 @@ const screens = {
         "This server didn’t list any models. Load one, or type its name.",
         "None of its models can see pictures. Load one that can, or type its name.",
       ].some((known) => text === known || text === tr(known));
-      if (nameable) named.hidden = false;
+      if (!silent) named.hidden = false;
       tag.replaceChildren(
         h("i.st.no"),
         tr(silent ? "No answer" : "Not connected"),

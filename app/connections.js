@@ -209,8 +209,7 @@ function answer(reply) {
 async function sees(root, model, key, request) {
   try {
     return await look(root, model, key, request);
-  } catch (error) {
-    if (error instanceof Refused) throw error;
+  } catch {
     return false;
   }
 }
