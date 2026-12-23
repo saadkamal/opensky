@@ -1697,6 +1697,40 @@ test("accepting a local launch does not confirm that the app opened", async (t) 
   }
 });
 
+test("the bar and local speech keep complete browser launches out of the separate browser", async (t) => {
+  for (const text of [
+    "Browser öffnen",
+    "browser kholo",
+    "open browser！",
+    "Open browser .",
+  ]) {
+    const desk = desktop(t);
+    await desk.api.command(text);
+    assert.deepEqual(desk.opened, ["https://www.google.com"], text);
+    assert.equal(desk.question, undefined);
+    assert.deepEqual(desk.sent, []);
+    const client = desk.api.localVoice();
+    assert.equal(client.workflow(text), undefined);
+  }
+});
+
+test("incomplete browser commands stay private even after a launch phrase", async (t) => {
+  for (const text of [
+    "browser kholo private sample",
+    "browser type",
+    "open browser http://example.org/private",
+  ]) {
+    const desk = desktop(t);
+    await desk.api.command(text);
+    assert.deepEqual(desk.opened, []);
+    assert.deepEqual(ends(desk), ["reply"]);
+    assert.equal(desk.question, undefined);
+    assert.doesNotMatch(JSON.stringify(desk.ended), /private/);
+    const client = desk.api.localVoice();
+    assert.equal(client.workflow(text), "Type browser commands in the bar.");
+  }
+});
+
 test("opening Brave needs neither a taskbar icon nor a model", async (t) => {
   const desk = desktop(t);
   desk.later(100, () => {
