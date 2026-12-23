@@ -10,8 +10,10 @@ test("only Windows advertises and accepts these installed apps", () => {
       .split(": ")[1]
       .split(", ");
   for (const [label, name] of [
+    ["Brave Browser", "brave"],
     ["Microsoft Edge", "edge"],
     ["WhatsApp", "whatsapp"],
+    ["Whats App", "whatsapp"],
     ["Microsoft Excel", "excel"],
     ["Word", "word"],
     ["Microsoft Teams", "teams"],
@@ -21,6 +23,7 @@ test("only Windows advertises and accepts these installed apps", () => {
     const input = "Open up my " + label + " app";
     const step = { action: "open", text: name };
     assert.deepEqual(local(input, "en", "win32"), step);
+    assert.deepEqual(local("open " + label, "en", "win32"), step);
     assert.deepEqual(local("open " + name, "en", "win32"), step);
     for (const platform of ["darwin", "linux"])
       assert.equal(local("open " + name, "en", platform), undefined);
@@ -32,8 +35,39 @@ test("only Windows advertises and accepts these installed apps", () => {
   }
 });
 
+test("Hindi and Hinglish launches require a complete request for a known Windows app", () => {
+  for (const [input, text] of [
+    ["Brave kholo", "brave"],
+    ["Brave Browser open karo.", "brave"],
+    ["ब्रेव खोलो।", "brave"],
+    ["WhatsApp khol do", "whatsapp"],
+    ["Whats App खोल दो", "whatsapp"],
+    ["सेटिंग्स खोलो", "settings"],
+  ]) {
+    for (const language of ["auto", "hi"])
+      assert.deepEqual(local(input, language, "win32"), {
+        action: "open",
+        text,
+      });
+    assert.equal(local(input, "fr", "win32"), undefined);
+    assert.equal(local(input, "hi", "darwin"), undefined);
+  }
+  for (const input of [
+    "Brave",
+    "Brave mat kholo",
+    "Unknown kholo",
+    "brave.exe open karo",
+    "Brave kholo aur search karo",
+    "WhatsApp kholo aur Ravi ko hello bhejo",
+    "WhatsApp par Ravi ko hello bhejo",
+  ])
+    assert.equal(local(input, "hi", "win32"), undefined, input);
+});
+
 test("paths, extra arguments and Store IDs cannot become launch commands", async () => {
   for (const text of [
+    "brave --new-window",
+    "brave.exe",
     "word /m",
     "edge https://example.org",
     "word and type hello",
@@ -104,6 +138,32 @@ for (const key of [
     assert.equal(app, "chrome.exe");
   });
 }
+
+test("Brave uses only the standard stable browser path, preferring the system install", async () => {
+  const relative = "\\BraveSoftware\\Brave-Browser\\Application\\brave.exe";
+  for (const root of [
+    env.ProgramFiles,
+    env["ProgramFiles(x86)"],
+    env.LOCALAPPDATA,
+  ]) {
+    const file = root + relative;
+    const app = await openWindowsApp("brave", {
+      env,
+      exists: (candidate) =>
+        candidate === file || candidate === env.LOCALAPPDATA + relative,
+      run: launch(file),
+    });
+    assert.equal(app, "brave.exe");
+  }
+  await assert.rejects(
+    openWindowsApp("brave", {
+      env,
+      exists: (file) => file === env.PATH + "\\brave.exe",
+      run: assert.fail,
+    }),
+    /Brave was not found/,
+  );
+});
 
 test("a missing Chrome install never launches a namesake from PATH", async () => {
   await assert.rejects(

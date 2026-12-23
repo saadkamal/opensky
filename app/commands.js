@@ -28,6 +28,11 @@ const aliases = {
   "web browser": "browser",
   "default browser": "browser",
   "google chrome": "chrome",
+  "brave browser": "brave",
+  ब्रेव: "brave",
+  व्हाट्सएप: "whatsapp",
+  सेटिंग्स: "settings",
+  "whats app": "whatsapp",
   "microsoft edge": "edge",
   "microsoft word": "word",
   "microsoft excel": "excel",
@@ -52,7 +57,7 @@ function appName(text) {
 }
 // Keep the initial instructions and first-call correction in sync.
 const openHint =
-  "Use open only for listed app and folder names. It cannot search. For an unlisted app, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app.";
+  "Use open only for listed app and folder names, even when their icons are hidden. It cannot search. For an unlisted app, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app.";
 const shortcutHint =
   "Use press for one key or chord such as down, enter, primary+l or primary+c. Modifiers (primary for Cmd or Ctrl, ctrl, alt, shift, meta) cannot be pressed alone.";
 
@@ -164,7 +169,7 @@ const chineseCommands = (language = "auto") =>
   ["auto", "zh", "zh-Hans", "zh-Hant"].includes(language);
 const arrows = { 左: "left", 右: "right", 上: "up", 下: "down" };
 
-function local(input, language, platform = process.platform) {
+function local(input, language = "auto", platform = process.platform) {
   const typed = /^type ([\s\S]+)$/i.exec(input.trimStart());
   if (typed && typed[1].trim()) return { action: "type", text: typed[1] };
   const label = /^label ([\s\S]+)$/i.exec(input.trim());
@@ -181,8 +186,17 @@ function local(input, language, platform = process.platform) {
   }
   const text = spoken(input);
   // "Open up Safari", "open the calculator app" and "open my pictures folder".
+  // Match "Whats App" before treating "app" as a suffix. A name alone can
+  // be the answer to a question about a message, so require a verb.
   const open =
-    /^open (?:up )?(?:(?:my|the) )?([a-z ]+?)(?: (app|folder))?$/.exec(text);
+    /^open (?:up )?(?:(?:my|the) )?(whats app|[a-z ]+?)(?: (app|folder))?$/.exec(
+      text,
+    ) ||
+    (platform === "win32" &&
+      (language === "auto" || language === "hi") &&
+      /^([a-z\p{Script=Devanagari} ]+) (?:kholo|khol do|open karo|खोलो|खोल दो|ओपन करो)$/u.exec(
+        text,
+      ));
   if (open) {
     const name = appName(open[1]);
     const kind = open[2];

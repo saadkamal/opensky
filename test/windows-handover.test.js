@@ -12,6 +12,18 @@ const visibility = require("../app/visibility");
 const { Subscription } = require("../app/codex");
 const { windowsApps, openWindowsApp } = require("../app/windows-apps");
 
+// commands.js builds its list at load time. Give it the same platform as main.js
+// so the simulated desktop can exercise Windows-only launches on every host.
+const commandsFile = require.resolve("../app/commands");
+const commands = {};
+compileFunction(
+  readFileSync(commandsFile, "utf8"),
+  ["require", "module", "process"],
+  {
+    filename: commandsFile,
+  },
+)(createRequire(commandsFile), commands, { platform: "win32" });
+
 // Run the real request, review and input code on a simulated Windows desktop.
 // Time only passes while Opensky waits, so every race here happens every time.
 const [ENTER, SHIFT, CTRL, A, N] = [13, 16, 17, 65, 78];
@@ -191,6 +203,7 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
       },
     },
     "./native": driver,
+    "./commands": commands.exports,
     "./setup-window": {},
     "./presence": {},
     "./windows-apps": {
@@ -200,6 +213,8 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
         openWindowsApp(name, {
           env: { LOCALAPPDATA: "D:\\Profile" },
           exists: (file) =>
+            file ===
+              "D:\\Profile\\BraveSoftware\\Brave-Browser\\Application\\brave.exe" ||
             file === "D:\\Profile\\Google\\Chrome\\Application\\chrome.exe",
           installed: () => false,
           run: mocks["node:child_process"].spawn,
@@ -1656,6 +1671,10 @@ test("opening the bar during a wait prevents the next app launch", async (t) => 
 
 test("accepting a local launch does not confirm that the app opened", async (t) => {
   for (const [text, target] of [
+    [
+      "Open Brave Browser",
+      "D:\\Profile\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+    ],
     ["open browser", "https://www.google.com"],
     ["open Chrome", "D:\\Profile\\Google\\Chrome\\Application\\chrome.exe"],
     ["open Notepad", "notepad.exe"],
@@ -1675,6 +1694,19 @@ test("accepting a local launch does not confirm that the app opened", async (t) 
     await desk.api.run("label Hello");
     assert.deepEqual(ends(desk), ["note", "done"]);
   }
+});
+
+test("opening Brave needs neither a taskbar icon nor a model", async (t) => {
+  const desk = desktop(t);
+  desk.later(100, () => {
+    desk.switchTo("browser");
+    desk.app = "BRAVE.EXE";
+  });
+  await desk.api.run("Open Brave");
+  assert.deepEqual(ends(desk), ["done"]);
+  assert.equal(desk.opened.length, 1);
+  assert.equal(desk.question, undefined);
+  assert.deepEqual(desk.sent, []);
 });
 
 test("a known app coming forward can confirm a local launch, Stop cannot", async (t) => {
@@ -1806,6 +1838,7 @@ test("text for an app waits for its new window, not the one that's open", async 
 for (const [name, exe] of [
   ["notes", "Notepad.exe"],
   ["chrome", "Chrome.exe"],
+  ["brave", "Brave.exe"],
 ]) {
   test(
     "opening " +
