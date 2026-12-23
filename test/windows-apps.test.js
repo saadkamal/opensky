@@ -11,6 +11,7 @@ test("only Windows advertises and accepts these installed apps", () => {
       .split(", ");
   for (const [label, name] of [
     ["Brave Browser", "brave"],
+    ["Colour Settings", "color settings"],
     ["Microsoft Edge", "edge"],
     ["WhatsApp", "whatsapp"],
     ["Whats App", "whatsapp"],
@@ -66,6 +67,8 @@ test("Hindi and Hinglish launches require a complete request for a known Windows
 
 test("paths, extra arguments and Store IDs cannot become launch commands", async () => {
   for (const text of [
+    "ms-settings:colors",
+    "color settings & calc",
     "brave --new-window",
     "brave.exe",
     "word /m",
@@ -87,6 +90,16 @@ test("paths, extra arguments and Store IDs cannot become launch commands", async
       /Unsupported app/,
     );
   }
+});
+
+test("a request to change the theme stays intact for the model", () => {
+  for (const input of [
+    "Change my Windows theme to dark",
+    "Mera theme dark kr do",
+    "Open color settings and switch to dark mode",
+    "Open Brave and turn on its dark mode",
+  ])
+    assert.equal(local(input, "auto", "win32"), undefined);
 });
 
 const env = {
@@ -205,6 +218,25 @@ test("Edge, Office and VS Code use fixed executable paths with no arguments", as
       }),
       file.split("\\").at(-1),
     );
+});
+
+test("Colors opens just the fixed Windows Settings page and never targets Explorer for input", async () => {
+  const explorer = "C:\\Windows\\explorer.exe";
+  const app = await openWindowsApp("color settings", {
+    env,
+    exists: (path) => path === explorer,
+    installed: assert.fail,
+    run: launch(explorer, ["ms-settings:colors"]),
+  });
+  assert.equal(app, "SystemSettings.exe");
+  await assert.rejects(
+    openWindowsApp("color settings", {
+      env: {},
+      exists: assert.fail,
+      run: assert.fail,
+    }),
+    /was not found/,
+  );
 });
 
 test("Store apps require registration and launch only by their fixed identifier", async () => {

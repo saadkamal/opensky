@@ -402,21 +402,39 @@ test("Realtime validates the completed response before spending one screen", asy
   client.close();
 });
 
-test("instructions name the folder record saves to on each system", () => {
+function promptsFor(value) {
   const platform = Object.getOwnPropertyDescriptor(process, "platform");
   const file = require.resolve("../app/realtime");
-  const folder = (value) => {
-    Object.defineProperty(process, "platform", { value });
+  Object.defineProperty(process, "platform", { value });
+  delete require.cache[file];
+  try {
+    return require("../app/realtime");
+  } finally {
+    Object.defineProperty(process, "platform", platform);
     delete require.cache[file];
-    try {
-      return /record saves a WebM in (\w+)\./.exec(
-        require("../app/realtime").instructions,
-      )?.[1];
-    } finally {
-      Object.defineProperty(process, "platform", platform);
-      delete require.cache[file];
+  }
+}
+
+test("Windows models can open Colors and use Settings search without searching for programs", () => {
+  for (const value of ["win32", "darwin", "linux"]) {
+    const { instructions, quickInstructions } = promptsFor(value);
+    for (const prompt of [instructions, quickInstructions]) {
+      if (value === "win32") {
+        assert.match(prompt, /color settings/i);
+        assert.match(prompt, /Settings search/i);
+        assert.match(prompt, /dark or light/i);
+      } else assert.doesNotMatch(prompt, /color settings/i);
+      assert.match(
+        prompt,
+        /For an unlisted app, use a clearly identified icon/,
+      );
     }
-  };
+  }
+});
+
+test("instructions name the folder record saves to on each system", () => {
+  const folder = (value) =>
+    /record saves a WebM in (\w+)\./.exec(promptsFor(value).instructions)?.[1];
   // The app saves to app.getPath("videos"), which is Movies on a Mac.
   assert.equal(folder("darwin"), "Movies");
   assert.equal(folder("win32"), "Videos");

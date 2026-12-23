@@ -110,6 +110,7 @@ Check the steps below the bar. You can edit the whole command before you save it
 | `open safari` · `open finder` · `open up the calculator app` | Common names such as Safari, Finder, File Explorer, Google Chrome and System Settings map to the entries above. `open up` and a trailing `app` are optional. |
 | `open brave` · `open brave browser` | On Windows, launch Brave from its standard system or per-user installation, even with the taskbar hidden. |
 | `open edge` · `open word` · `open excel` · `open vs code` | On Windows, Opensky looks in the standard install folders for Edge, Office 16 or Microsoft 365, and VS Code. |
+| `open color settings` · `open colour settings` | Open Personalization → Colors in Windows Settings. This command leaves the mode unchanged. Ask your AI to switch Windows to dark or light mode to have it continue. |
 | `open whatsapp` · `open teams` | On Windows, Opensky opens the packaged version registered for your account. |
 | `open downloads` · `open my pictures folder` | Open a standard folder in the system file manager. Desktop, Documents and Videos also work. The command accepts only these five folder names. |
 

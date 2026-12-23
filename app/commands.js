@@ -42,6 +42,7 @@ const aliases = {
   finder: "files",
   "file explorer": "files",
   "system settings": "settings",
+  "colour settings": "color settings",
   "system preferences": "settings",
   "photo booth": "camera",
   "apple music": "music",

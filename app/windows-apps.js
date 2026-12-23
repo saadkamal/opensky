@@ -12,6 +12,10 @@ const brave = "BraveSoftware/Brave-Browser/Application/brave.exe";
 const apps = {
   chrome: { label: "Google Chrome", paths: [chrome], user: chrome },
   brave: { label: "Brave", paths: [brave], user: brave },
+  "color settings": {
+    label: "Windows color settings",
+    page: "ms-settings:colors",
+  },
   edge: {
     label: "Microsoft Edge",
     paths: ["Microsoft/Edge/Application/msedge.exe"],
@@ -56,7 +60,7 @@ function registered(family) {
   return result === 122 && count.readUInt32LE() > 0; // ERROR_INSUFFICIENT_BUFFER
 }
 
-// No PATH search. Only fixed locations or an exact packaged app ID can launch.
+// No PATH search. Only fixed locations, packaged IDs or Settings pages can launch.
 async function openWindowsApp(
   name,
   {
@@ -74,7 +78,10 @@ async function openWindowsApp(
       candidates.push(path.join(root, relative));
   };
   const args = [];
-  if (app.id) {
+  if (app.page) {
+    add(env.SystemRoot, "explorer.exe");
+    args.push(app.page);
+  } else if (app.id) {
     try {
       if (installed(app.id.split("!")[0])) add(env.SystemRoot, "explorer.exe");
     } catch {
@@ -103,7 +110,8 @@ async function openWindowsApp(
     });
     await once(child, "spawn");
     child.unref();
-    // Store apps use Explorer to launch. It isn't the app that should get input.
+    // Explorer only hands off to Settings or the Store app. It must not get input.
+    if (app.page) return "SystemSettings.exe";
     if (!app.id) return path.basename(file);
   } catch {
     // A spawn error can contain the user's full installation path.

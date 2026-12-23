@@ -211,8 +211,9 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
       // Exercise the installed-app launcher without touching the real disk.
       openWindowsApp: (name) =>
         openWindowsApp(name, {
-          env: { LOCALAPPDATA: "D:\\Profile" },
+          env: { LOCALAPPDATA: "D:\\Profile", SystemRoot: "C:\\Windows" },
           exists: (file) =>
+            file === "C:\\Windows\\explorer.exe" ||
             file ===
               "D:\\Profile\\BraveSoftware\\Brave-Browser\\Application\\brave.exe" ||
             file === "D:\\Profile\\Google\\Chrome\\Application\\chrome.exe",
@@ -1839,6 +1840,7 @@ for (const [name, exe] of [
   ["notes", "Notepad.exe"],
   ["chrome", "Chrome.exe"],
   ["brave", "Brave.exe"],
+  ["color settings", "SystemSettings.exe"],
 ]) {
   test(
     "opening " +
