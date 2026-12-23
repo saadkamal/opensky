@@ -98,11 +98,13 @@ test("Return runs commands in a terminal and sends in a chat", () => {
     );
     assert.equal(cost(press("primary+v", "none"), { app }), "run", id);
   }
-  assert.equal(cost(press("enter", "none"), { app: chat }), "send");
-  assert.equal(
-    cost({ action: "type", text: "hi\n", effect: "none" }, { app: chat }),
-    "send",
-  );
+  for (const app of [chat, { id: "WhatsApp.exe", name: "WhatsApp" }]) {
+    assert.equal(cost(press("enter", "none"), { app }), "send");
+    assert.equal(
+      cost({ action: "type", text: "hi\n", effect: "none" }, { app }),
+      "send",
+    );
+  }
 });
 
 test("keys that delete files ask on each system", () => {

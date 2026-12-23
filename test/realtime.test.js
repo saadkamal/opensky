@@ -402,6 +402,16 @@ test("Realtime validates the completed response before spending one screen", asy
   client.close();
 });
 
+test("live and turn-based models ask for missing message details together and verify the chat", () => {
+  const { instructions, quickInstructions } = require("../app/realtime");
+  for (const prompt of [instructions, quickInstructions]) {
+    assert.match(prompt, /app, recipient and message/);
+    assert.match(prompt, /missing or ambiguous details together/);
+    assert.match(prompt, /verify the chat/i);
+    assert.match(prompt, /effect.*send/);
+  }
+});
+
 function promptsFor(value) {
   const platform = Object.getOwnPropertyDescriptor(process, "platform");
   const file = require.resolve("../app/realtime");

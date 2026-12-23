@@ -245,6 +245,8 @@ Opensky doesn’t have an AI of its own. You choose one, and you can change it w
 
 **Follow-up questions.** With an API key, ChatGPT or your own server, Opensky remembers the conversation while the connection is open. With a key or your own server, that’s the last four questions and answers. A request you interrupt counts too, so “No, make it green” still makes sense. If you ask in English about something it just said, it can answer from memory without another picture of your screen.
 
+For a message, the AI is asked to keep the app, recipient and wording you gave for that task and ask about missing or ambiguous details together. The on-device model uses the same recent text when deciding whether a short reply continues a task. It gets no pictures for that decision. A contact name by itself never approves sending. The [usual reviews](#asking-first) still apply.
+
 **From before 0.9.** If someone connected Ollama, MonstarX Studio or MiniCPM Live in 0.8, it keeps working. New connections to Ollama and Studio go through **Connect your own server**. MiniCPM Live can’t be chosen any more.
 
 ### Rules

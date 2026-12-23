@@ -435,6 +435,43 @@ test("a question to the private model is answered and can never click", async ()
   assert(requests.every((r) => r.url.startsWith("http://127.0.0.1:1/secret/")));
 });
 
+test("the private model sorts a reply with the pending message and no old screenshots", async () => {
+  const { client, errors, actions, requests } = onDevice([
+    { kind: "task" },
+    { answer: "Kise aur kya bhejna hai?" },
+    { kind: "task" },
+    { answer: "Message kya hai?" },
+    { kind: "task" },
+    { answer: "Two contacts match. Which Ravi?" },
+    { kind: "question" },
+    "A list of contacts.",
+  ]);
+  await client.ask("WhatsApp par message bhejo");
+  await client.ask("Ravi ko");
+  await client.ask("Kal milte hain");
+  await client.ask("What is on my screen?");
+  assert.deepEqual(errors, []);
+  const context = [
+    { role: "user", content: "WhatsApp par message bhejo" },
+    { role: "assistant", content: "Kise aur kya bhejna hai?" },
+    { role: "user", content: "Ravi ko" },
+    { role: "assistant", content: "Message kya hai?" },
+  ];
+  assert.deepEqual(requests[4].messages.slice(1), [
+    ...context,
+    { role: "user", content: "Kal milte hain" },
+  ]);
+  assert.deepEqual(requests[5].messages.slice(1, -1), context);
+  assert.equal(
+    requests[5].messages.at(-1).content.at(-1).text,
+    "Kal milte hain",
+  );
+  assert.equal(requests[7].response_format, undefined);
+  assert.deepEqual(actions, []);
+  client.close();
+  assert.deepEqual(client.history, []);
+});
+
 test("the private model never repeats a click, or claims that it worked", async () => {
   const step = {
     steps: [{ action: "click", x: 500, y: 500, effect: "none" }],
