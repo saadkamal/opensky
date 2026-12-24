@@ -102,6 +102,13 @@ async function openWindowsApp(
     throw Error(
       app.label + " was not found in a standard Windows installation.",
     );
+  await launchFile(file, args, app.label, run);
+  // Explorer only hands off to Settings or the Store app. It must not get input.
+  if (app.page) return "SystemSettings.exe";
+  if (!app.id) return path.basename(file);
+}
+
+async function launchFile(file, args, label, run = spawn) {
   try {
     const child = run(file, args, {
       detached: true,
@@ -110,13 +117,11 @@ async function openWindowsApp(
     });
     await once(child, "spawn");
     child.unref();
-    // Explorer only hands off to Settings or the Store app. It must not get input.
-    if (app.page) return "SystemSettings.exe";
-    if (!app.id) return path.basename(file);
+    return path.basename(file);
   } catch {
     // A spawn error can contain the user's full installation path.
-    throw Error("Could not open " + app.label + ".");
+    throw Error("Could not open " + label + ".");
   }
 }
 
-module.exports = { windowsApps, openWindowsApp };
+module.exports = { windowsApps, openWindowsApp, isFile, launchFile };

@@ -54,6 +54,7 @@ const {
   whisperLanguage,
 } = require("./languages");
 const { LocalCommands, folders, programs, validate } = require("./commands");
+const { findShortcut } = require("./windows-shortcuts");
 const { windowsApps, openWindowsApp } = require("./windows-apps");
 const Live = require("./realtime");
 const { Gemini } = require("./gemini");
@@ -2278,8 +2279,8 @@ function programInFront(expected) {
 }
 // A browser link, folder or Store app can be handed off without identifying
 // the receiving app. Don't take a screenshot to confirm a local command.
-async function openLocal(name, signal) {
-  const expected = await openProgram(name);
+async function openLocal(name, signal, launch) {
+  const expected = await (launch ? launch() : openProgram(name));
   signal.throwIfAborted();
   // Give a cold start a moment. Only re-read the app in front, never launch
   // again or send input to find out whether the handoff worked.
@@ -2841,7 +2842,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       if (!localOnly) await check();
       signal.throwIfAborted();
       if (localOnly) {
-        await openLocal(s.text, signal);
+        await openLocal(s.text, signal, s.launch);
         returned = null;
         continue;
       }
@@ -3211,7 +3212,12 @@ function connect() {
       }
       rememberRequest(text);
       acted = false;
-      if (!isWorkflow(text)) return undefined;
+      if (!isWorkflow(text)) {
+        const app =
+          !shortcuts.peek(text, config.language) && installedApp(text);
+        if (app) return inPlace(() => launchInstalled(app));
+        return undefined;
+      }
       return inPlace(() => runWorkflow(text, true));
     },
     controlRefs: config.shareControls === true,
@@ -3859,7 +3865,7 @@ ipcMain.on("command", (event, input, editor) => {
     return runBrowser(command);
   }
   rememberRequest(input);
-  return run(input, request.number);
+  return run(input, request.number, true);
 });
 // Buttons in the bar only name a step. They never carry a request or approve.
 let confirmUpdate;
@@ -3933,7 +3939,20 @@ ipcMain.on("next", (event, act, updateRequest) => {
     number,
   );
 });
-async function run(input, command) {
+function installedApp(input) {
+  if (!windows || lesson || windowOnly.active || request?.readOnly) return;
+  return findShortcut(input, config.language, shell.readShortcutLink);
+}
+async function launchInstalled({ name, launch }) {
+  shortcuts.reset();
+  numbers.clear();
+  acted = true;
+  // This local step is built here. The model and saved workflows continue
+  // to use the fixed list in validate(), with no path or callback parameter.
+  await runBatch([{ action: "open", text: name, launch }], true);
+  return tr("Done");
+}
+async function run(input, command, direct = false) {
   if (desktopCommand(input))
     return end("note", tr("Type computer commands in the bar."));
   if (windowOnly.active && !windowOnly.pin) {
@@ -3952,7 +3971,8 @@ async function run(input, command) {
   const saved = isWorkflow(input);
   // File operations stay local on GNOME. Replay still requests sharing.
   const localWorkflow = driver.gnome && saved && managesWorkflows(input);
-  if (!saved && !step && !configured() && !target) {
+  const installed = direct && !saved && !step && !target && installedApp(input);
+  if (!installed && !saved && !step && !configured() && !target) {
     ui("draft", input);
     setup.open("ai");
     return;
@@ -4009,6 +4029,9 @@ async function run(input, command) {
       // Taking over pauses a workflow like any other request.
       if (result.startsWith("Paused · ")) stop(result);
       else finish(tr(result), kind);
+    } else if (installed) {
+      const result = await launchInstalled(installed);
+      if (token === epoch) finish(result);
     } else if (step) {
       if (!["label", "open", "record"].includes(step.action)) await delay(35);
       if (token !== epoch) return;

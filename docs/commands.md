@@ -114,7 +114,7 @@ Check the steps below the bar. You can edit the whole command before you save it
 | `open whatsapp` · `open teams` | On Windows, Opensky opens the packaged version registered for your account. |
 | `open downloads` · `open my pictures folder` | Open a standard folder in the system file manager. Desktop, Documents and Videos also work. The command accepts only these five folder names. |
 
-On Windows with Language set to Automatic or Hindi, try `Brave kholo`, `ब्रेव खोलो`, `WhatsApp open karo` or `सेटिंग्स खोलो`. Only a complete command for a listed name runs locally. A longer request like `WhatsApp kholo aur Ravi ko hello bhejo` goes to your AI in full.
+On Windows with Language set to Automatic or Hindi, try `Brave kholo`, `ब्रेव खोलो`, `WhatsApp open karo` or `सेटिंग्स खोलो`. On Windows, the bar and local voice also recognize an exact Start Menu shortcut name such as `open VLC media player` or `Firefox kholo`. This needs one shortcut to a regular executable in Program Files or the user’s local Programs folder, without arguments. Duplicate shortcuts and redirected paths are skipped. Models and saved workflows still use the fixed list. A longer request like `WhatsApp kholo aur Ravi ko hello bhejo` goes to your AI in full.
 
 ## Move around
 

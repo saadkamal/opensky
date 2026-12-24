@@ -206,6 +206,9 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
     "./commands": commands.exports,
     "./setup-window": {},
     "./presence": {},
+    "./windows-shortcuts": {
+      findShortcut: (text) => state.shortcut?.(text),
+    },
     "./windows-apps": {
       windowsApps,
       // Exercise the installed-app launcher without touching the real disk.
@@ -2552,4 +2555,32 @@ test("a pause reads the same in every language", async (t) => {
     assert.equal(notice.right.act, "carry");
     assert.doesNotMatch(notice.text, /target|Ask again/);
   }
+});
+
+test("only direct bar input and final local voice can launch a Start Menu match", async (t) => {
+  const desk = desktop(t);
+  desk.shortcut = (text) => {
+    assert.equal(text, "Open Firefox");
+    return {
+      name: "firefox",
+      launch: async () => {
+        desk.opened.push("firefox.exe");
+        desk.later(100, () => {
+          desk.switchTo("browser");
+          desk.app = "firefox.exe";
+        });
+        return "firefox.exe";
+      },
+    };
+  };
+  await desk.api.command("Open Firefox");
+  assert.deepEqual(ends(desk), ["done"]);
+  assert.equal(desk.question, undefined);
+  assert.deepEqual(desk.opened, ["firefox.exe"]);
+  await desk.api.run("Open Firefox");
+  assert.equal(desk.question, "Open Firefox");
+  const client = desk.api.localVoice();
+  assert.equal(await client.workflow("Open Firefox"), "Done");
+  assert.deepEqual(desk.opened, ["firefox.exe", "firefox.exe"]);
+  assert.deepEqual(desk.sent, []);
 });
