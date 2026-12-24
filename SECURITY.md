@@ -47,7 +47,11 @@ Opensky can click and type in apps with your desktop permissions. A model can mi
 
 Only connect to a server you trust to see your screen and suggest desktop actions. Use HTTPS for remote servers. HTTP works on `localhost`, `127.0.0.1` and `[::1]`. Since 0.9.0, HTTP also works for private network addresses (10.x, 172.16–31.x, 192.168.x, `.local` and IPv6 local addresses). Opensky warns you first, because others on a shared network could read your screenshots and key.
 
-**When you connect a server in setup**, Opensky asks for its model list. On a loopback address, a private IP or a `.local` address, browsing the list sends no picture. Only the model you choose receives a tiny two-color test picture when you press **Continue** or switch models in **More models**. On other addresses, Opensky tests up to four models when it fetches the list. If you type a model name, Opensky tests that model alone. It doesn’t send your screen until you ask for something.
+For other HTTP hostnames, setup asks before sending anything to the server. The system resolver must return exactly one distinct address, in one of the private IPv4 ranges above. Cancel is the default. Opensky saves the approved IP alongside the full normalized URL for the current custom server. A stored key is bound to both. Environment variables cannot grant this exception.
+
+Before every request, Opensky checks that the same IP is still the only answer. It connects directly to that IP with the original Host header, without a proxy or redirects. If the IP changes, reconnect in setup and re-enter the key. A private IP does not prove identity. Another network can use the same address, and others on the network can read or alter HTTP traffic. Prefer HTTPS.
+
+**When you connect a server in setup**, Opensky asks for its model list. On a loopback address, a private IP, a confirmed private hostname or a `.local` address, browsing the list sends no picture. Only the model you choose receives a tiny two-color test picture when you press **Continue** or switch models in **More models**. On other addresses, Opensky tests up to four models when it fetches the list. If you type a model name, Opensky tests that model alone. It doesn’t send your screen until you ask for something.
 
  Opensky rejects redirects, credentials in the URL, query strings and fragments. The URL is stored in plain text, so keep secrets out of the path too.
 

@@ -1,3 +1,4 @@
+const { privateRequest } = require("./private-http");
 const { serviceName } = require("./ai");
 const { googleLocationError } = require("./trouble");
 const { wholeMessage } = require("./chat-stream");
@@ -214,8 +215,9 @@ function localServer(root) {
 // Find out what a server has and which models can see.
 // Azure lists its base models, not the names people gave their own copies, so
 // a typed name is tested by itself.
-async function inspectServer(address, key, request = fetch, name = "") {
-  const root = normalizeBaseUrl(address);
+async function inspectServer(address, key, request = fetch, name = "", pin) {
+  const root = normalizeBaseUrl(address, pin);
+  if (pin) request = privateRequest(pin);
   const open = root.startsWith("http:") && !isLoopback(new URL(root).hostname);
   if (name) {
     if (typeof name !== "string" || !modelId.test(name.trim()))
@@ -252,7 +254,7 @@ async function inspectServer(address, key, request = fetch, name = "") {
       throw new Refused("No answer from this address.");
     },
   );
-  const deferred = localServer(root);
+  const deferred = !!pin || localServer(root);
   const listed = (Array.isArray(list?.data) ? list.data : [])
     .map((m) => m?.id)
     .filter((id) => typeof id === "string" && modelId.test(id))

@@ -17,7 +17,7 @@ function isPrivateHost(host) {
   );
 }
 // Use the same URL for the settings preview, credential lookup and requests.
-function normalizeBaseUrl(value) {
+function parseGateway(value) {
   const input = typeof value === "string" ? value.trim() : "";
   const url = URL.parse(input);
   if (
@@ -30,22 +30,33 @@ function normalizeBaseUrl(value) {
     throw Error(
       "Enter a base URL like https://gateway.example.com/v1 without credentials, a query or a fragment.",
     );
-  if (
-    url.protocol === "http:" &&
-    !isLoopback(url.hostname) &&
-    !isPrivateHost(url.hostname)
-  )
-    throw Error(
-      "Use an address that starts with https://. Without it, only servers on your own network are allowed.",
-    );
-
   // Accept a pasted Chat Completions URL without duplicating the route.
   const path = url.pathname
     .replace(/\/+$/, "")
     .replace(/\/+chat\/completions$/, "");
   if (path.endsWith("/chat/completions"))
     throw Error("Enter the base URL without repeated /chat/completions paths.");
-  return url.origin + path;
+  const needsPin =
+    url.protocol === "http:" &&
+    !isLoopback(url.hostname) &&
+    !isPrivateHost(url.hostname);
+  if (needsPin && !/^(?:[a-z0-9-]+\.)*[a-z][a-z0-9-]*$/i.test(url.hostname))
+    throw Error("Use an address that starts with https://.");
+  return { root: url.origin + path, needsPin };
+}
+
+function normalizeBaseUrl(value, pin) {
+  const { root, needsPin } = parseGateway(value);
+  if (
+    needsPin &&
+    (pin?.root !== root ||
+      !require("node:net").isIPv4(pin.ip) ||
+      !isPrivateHost(pin.ip))
+  )
+    throw Error(
+      "Use an address that starts with https://. Without it, only servers on your own network are allowed.",
+    );
+  return root;
 }
 
 // Keep the configured root unchanged for credential binding.
@@ -57,6 +68,7 @@ function chatCompletionsPath(root) {
 
 if (typeof module !== "undefined")
   module.exports = {
+    parseGateway,
     normalizeBaseUrl,
     chatCompletionsPath,
     isLoopback,

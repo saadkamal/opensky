@@ -141,6 +141,13 @@ function credentials(config, env = process.env) {
   result.custom.envBaseUrl = customEnvRoot(env);
   return result;
 }
+function keyPrefix(config) {
+  const pin = config.privateHttp;
+  return (
+    (pin ? "private-http " + pin.ip + "\n" : "") + config.customBaseUrl + "\n"
+  );
+}
+
 function readKey(id, config, storage, env = process.env) {
   if (!Object.hasOwn(slots, id)) return null;
   const variable = activeVariable(id, config, env);
@@ -150,7 +157,7 @@ function readKey(id, config, storage, env = process.env) {
   const secret = storage.decryptString(Buffer.from(value, "base64"));
   if (id !== "custom") return secret;
   // Also check at use time in case the preferences file was edited directly.
-  const prefix = config.customBaseUrl + "\n";
+  const prefix = keyPrefix(config);
   return secret.startsWith(prefix) ? secret.slice(prefix.length) : "";
 }
 
@@ -163,7 +170,13 @@ function validModel(id, model) {
     return !!model.trim() && /^[^\p{Cc}]{1,256}$/u.test(model);
   return /^[~a-zA-Z0-9._:/-]{1,160}$/.test(model);
 }
-function saveConfig(config, prefs, storage, env = process.env) {
+function saveConfig(
+  config,
+  prefs,
+  storage,
+  env = process.env,
+  pin = config.privateHttp,
+) {
   const { provider: id, model, key, remove } = prefs;
   if (!Object.hasOwn(defaults, id)) throw Error("Unknown connection.");
   if (!validModel(id, model)) throw Error("Choose a model first.");
@@ -173,11 +186,15 @@ function saveConfig(config, prefs, storage, env = process.env) {
     throw Error("Select a supported Gemini Live model.");
   // Settings resubmits the previous approval level on every save. A new
   // connection or custom API root must not inherit it silently.
-  const customRoot = id === "custom" ? normalizeBaseUrl(prefs.baseUrl) : null;
+  const customRoot =
+    id === "custom" ? normalizeBaseUrl(prefs.baseUrl, pin) : null;
+  const binding = customRoot && pin?.root === customRoot ? pin : null;
+  const changed =
+    id === "custom" &&
+    (customRoot !== config.customBaseUrl ||
+      binding?.ip !== config.privateHttp?.ip);
   const connectionChanged =
-    !!config.provider &&
-    (id !== config.provider ||
-      (id === "custom" && customRoot !== config.customBaseUrl));
+    !!config.provider && (id !== config.provider || changed);
   const next = {
     ...config,
     provider: id,
@@ -209,7 +226,9 @@ function saveConfig(config, prefs, storage, env = process.env) {
     next.reviewMode = "matters";
   if (id === "custom") {
     next.customBaseUrl = customRoot;
-    if (config.customBaseUrl !== next.customBaseUrl) {
+    if (binding) next.privateHttp = binding;
+    else delete next.privateHttp;
+    if (changed) {
       delete next[slots.custom];
       if (config.customBaseUrl) next.shareControls = false;
       if (config.customBaseUrl) next.autoListen = false;
@@ -260,7 +279,7 @@ function saveConfig(config, prefs, storage, env = process.env) {
             ? "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY."
             : "Unlock the system key store or set " + variables[id] + ".",
         );
-      const secret = id === "custom" ? next.customBaseUrl + "\n" + key : key;
+      const secret = id === "custom" ? keyPrefix(next) + key : key;
       next[slot] = storage.encryptString(secret).toString("base64");
     }
     if (id !== "custom" && !env[variables[id]] && !next[slot] && !remove)

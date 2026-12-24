@@ -1,3 +1,4 @@
+const { privateRequest } = require("./private-http");
 const ChatCompletions = require("./chat-completions");
 const { complete } = require("./complete");
 const { ready, transcribe } = require("./local-services");
@@ -55,7 +56,13 @@ class CustomGateway extends WhisperGateway {
 
   constructor(key, options, request) {
     super(key, options, request);
-    const root = normalizeBaseUrl(options.baseUrl);
+    const root = normalizeBaseUrl(options.baseUrl, options.privateHttp);
+    if (options.privateHttp) {
+      const send = privateRequest(options.privateHttp);
+      const original = this.request;
+      this.request = (url, init) =>
+        url === this.endpoint ? send(url, init) : original(url, init);
+    }
     this.endpoint = root + chatCompletionsPath(root);
   }
 }

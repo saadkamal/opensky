@@ -13,6 +13,7 @@ const { credentials, modelSettings } = require("../app/providers");
 // and provider. Each key check completes when the test chooses.
 function session(initial = {}, env = {}, disk = {}) {
   const handlers = {};
+  const win = { isDestroyed: () => false, webContents: { mainFrame: {} } };
   const checks = [];
   const catalogs = [];
   const writes = [];
@@ -22,12 +23,22 @@ function session(initial = {}, env = {}, disk = {}) {
     electron: {
       app: { requestSingleInstanceLock: () => false, quit() {}, on() {} },
       ipcMain,
+      dialog: disk.dialog,
       globalShortcut: { unregister() {}, isRegistered: () => false },
       safeStorage: {
         isEncryptionAvailable: () => true,
         encryptString: (text) => Buffer.from(text),
         decryptString: (data) => data.toString(),
       },
+    },
+    "./private-http": {
+      confirmPrivate: (address, previous, confirm) =>
+        require("../app/private-http").confirmPrivate(
+          address,
+          previous,
+          confirm,
+          async () => [{ address: "10.2.3.4" }],
+        ),
     },
     "./native": {},
     "./setup-window": {},
@@ -77,9 +88,9 @@ function session(initial = {}, env = {}, disk = {}) {
     readFileSync(filename, "utf8") +
       `\nconfigPath = file;
       config = { provider: "chatgpt", ...initial };
-      setup = { owns: () => true, send() {}, ended() {}, stopTrial() {} };
+      setup = { window: win, owns: () => true, send() {}, ended() {}, stopTrial() {} };
       settings = () => ({ provider: provider(), model: config.models?.[provider()] });`,
-    ["require", "process", "initial", "file"],
+    ["require", "process", "initial", "file", "win"],
     { filename },
   );
   boot(
@@ -87,6 +98,7 @@ function session(initial = {}, env = {}, disk = {}) {
     { platform: "win32", env: { ...env }, argv: [] },
     initial,
     disk.file,
+    win,
   );
   const invoke = (name, ...args) => handlers[name]({}, ...args);
   const connect = (model) =>
@@ -95,7 +107,13 @@ function session(initial = {}, env = {}, disk = {}) {
       model,
       key: "synthetic-" + model,
     });
-  return { checks, writes, invoke, connect, catalogs };
+  const inspect = (address) =>
+    handlers.inspectServer(
+      { sender: win.webContents, senderFrame: win.webContents.mainFrame },
+      address,
+      "synthetic",
+    );
+  return { checks, writes, invoke, connect, catalogs, inspect };
 }
 
 test("More models checks just the chosen local model before switching", async () => {
@@ -367,4 +385,47 @@ test("forgetting a key or selecting a local model cancels an earlier check", asy
     if (forget) assert.equal(writes[0].secret, undefined);
     else assert.equal(writes[0].provider, "here");
   }
+});
+
+test("only setup can approve a private name and saving remembers the IP", async () => {
+  const root = "http://llm.example:8000/v1";
+  let response = 0;
+  let prompts = 0;
+  const dialog = {
+    async showMessageBox(win, options) {
+      prompts++;
+      assert.equal(options.defaultId, 0);
+      assert.equal(options.cancelId, 0);
+      assert.ok(options.detail.includes(root));
+      assert.ok(options.detail.includes("10.2.3.4"));
+      assert.ok(!options.detail.includes("synthetic"));
+      return { response };
+    },
+  };
+  const { inspect, invoke, checks, writes } = session({}, {}, { dialog });
+  await assert.rejects(invoke("inspectServer", root), /Unknown window/);
+  await assert.rejects(inspect(root), /cancelled/);
+  assert.equal(checks.length, 0);
+  assert.equal(writes.length, 0);
+  response = 1;
+  const pending = inspect(root);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(checks.length, 1);
+  assert.equal(checks[0].args[4].ip, "10.2.3.4");
+  checks[0].resolve({ root, models: [{ id: "vision" }] });
+  await pending;
+  assert.equal(writes.length, 0);
+  await invoke("connect", {
+    connection: "custom",
+    address: root,
+    key: "synthetic",
+    model: "vision",
+  });
+  assert.deepEqual(writes[0].privateHttp, { root, ip: "10.2.3.4" });
+  const restored = session(writes[0], {}, { dialog });
+  const reconnect = restored.inspect(root);
+  await new Promise((resolve) => setImmediate(resolve));
+  restored.checks[0].resolve({ root, models: [] });
+  await reconnect;
+  assert.equal(prompts, 2);
 });

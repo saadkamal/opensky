@@ -5,6 +5,7 @@ const {
   ipcMain,
   screen,
   desktopCapturer,
+  dialog,
   session,
   systemPreferences,
   safeStorage,
@@ -108,6 +109,7 @@ const codex = require("./codex");
 const { OnDevice } = require("./on-device");
 const { Setup } = require("./setup-window");
 const { Presence } = require("./presence");
+const { confirmPrivate } = require("./private-http");
 const { normalizeBaseUrl } = require("./gateway-url");
 const { Updates } = require("./updates");
 const { permissions, requestMicrophone, OldAccess } = require("./permissions");
@@ -1062,12 +1064,21 @@ handle("shortcut", async (action, value) => {
 // Connect only after the service accepted the key. Until then, the AI that
 // worked before stays in place. Only the latest choice can replace it.
 let connectionRequest = 0;
+let inspectedHttp;
+let inspection = 0;
 handle("connect", async (choice) => {
   const request = ++connectionRequest;
   const { connection, model, key = "", address } = choice || {};
   if (typeof key !== "string" || typeof model !== "string")
     throw Error("Choose a model first.");
   const same = connection === provider() && config.provider;
+  const pin =
+    connection === "custom" &&
+    address &&
+    inspectedHttp?.root === address &&
+    inspectedHttp.window === setup?.window
+      ? inspectedHttp.pin
+      : config.privateHttp;
   const prepare = () =>
     saveConfig(
       config,
@@ -1083,6 +1094,7 @@ handle("connect", async (choice) => {
       },
       safeStorage,
       providerEnv,
+      pin,
     );
   // Check the form first, so a key is only ever sent to its own service.
   const original = config;
@@ -1096,7 +1108,7 @@ handle("connect", async (choice) => {
   const checkLocal =
     connection === "custom" &&
     address === undefined &&
-    localServer(next.customBaseUrl) &&
+    (next.privateHttp || localServer(next.customBaseUrl)) &&
     model !== config.models?.custom;
   if (
     checkModel ||
@@ -1114,6 +1126,7 @@ handle("connect", async (choice) => {
           secret,
           fetch,
           model,
+          next.privateHttp,
         );
         if (models[0]?.id !== model || !models[0].sees)
           throw Error(tr("Can’t see pictures, so it can’t help on screen."));
@@ -1137,6 +1150,8 @@ handle("connect", async (choice) => {
   next.onboarded = !!config.onboarded;
   const before = reviewMode();
   write(next);
+  inspection++;
+  inspectedHttp = null;
   chosen = "";
   stop();
   refreshSettings();
@@ -1164,19 +1179,65 @@ handle("forgetKey", () => {
   refreshSettings();
   return settings();
 });
-handle("inspectServer", (address, key, name) =>
-  inspectServer(
+// Only the setup window can ask for an exception. Keep the pending
+// address in the main process until the person saves a working model.
+setupHandler("inspectServer", async (event, address, key, name) => {
+  const win = setup?.window;
+  const current = () =>
+    win &&
+    win === setup?.window &&
+    !win.isDestroyed() &&
+    event.sender === win.webContents &&
+    event.senderFrame === win.webContents.mainFrame;
+  if (!current()) throw Error("Unknown window.");
+  const run = ++inspection;
+  const previous = inspectedHttp?.window === win ? inspectedHttp.pin : null;
+  inspectedHttp = null;
+  const valid = () => current() && run === inspection;
+  const pin = await confirmPrivate(
     address,
-    typeof key === "string" && key ? key.trim() : readSavedServerKey(address),
-    fetch,
-    name,
-  ).catch((error) => {
-    throw error.text ? Error(tr(error.text, error.values)) : error;
-  }),
-);
+    previous || config.privateHttp,
+    async (root, ip) => {
+      if (!valid()) return false;
+      const { response } = await dialog.showMessageBox(win, {
+        type: "warning",
+        message: tr("Connect without encryption?"),
+        detail:
+          root +
+          "\n" +
+          ip +
+          "\n\n" +
+          tr(
+            "Others on this network could read or change your key, requests and screen images. Continue only if you trust this network and server.",
+          ),
+        buttons: [tr("Cancel"), tr("Connect")],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      return response === 1;
+    },
+  );
+  if (!valid()) throw Error("Connection cancelled.");
+  const secret =
+    typeof key === "string" && key
+      ? key.trim()
+      : readSavedServerKey(address, pin);
+  const result = await inspectServer(address, secret, fetch, name, pin).catch(
+    (error) => {
+      throw error.text ? Error(tr(error.text, error.values)) : error;
+    },
+  );
+  if (!valid()) throw Error("Connection cancelled.");
+  inspectedHttp = pin && { window: win, root: pin.root, pin };
+  return result;
+});
 // A saved key belongs to one address and is never sent to another.
-function readSavedServerKey(address) {
-  const next = { ...config, customBaseUrl: normalizeBaseUrl(address) };
+function readSavedServerKey(address, pin) {
+  const next = {
+    ...config,
+    customBaseUrl: normalizeBaseUrl(address, pin),
+    privateHttp: pin,
+  };
   return readKey("custom", next, safeStorage, providerEnv) || "";
 }
 let routerList;
@@ -1196,7 +1257,10 @@ handle("models", async () => {
       (
         await inspectServer(
           config.customBaseUrl,
-          readSavedServerKey(config.customBaseUrl),
+          readSavedServerKey(config.customBaseUrl, config.privateHttp),
+          fetch,
+          "",
+          config.privateHttp,
         )
       ).models.filter((m) => m.sees !== false),
   }[id];
@@ -3168,7 +3232,9 @@ function connect() {
     tr: trace,
     provider: mode,
     model: modelSettings(config, providerEnv)[mode],
-    ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
+    ...(mode === "custom"
+      ? { baseUrl: config.customBaseUrl, privateHttp: config.privateHttp }
+      : {}),
     ...(mode === "here" ? { server: () => onDevice.start() } : {}),
     speed: config.speed,
     selected: (model) => {
