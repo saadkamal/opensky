@@ -1654,6 +1654,35 @@ test("opening the bar during a wait prevents the next app launch", async (t) => 
   }
 });
 
+test("the bar and local speech keep complete browser launches out of the separate browser", async (t) => {
+  for (const text of ["Browser öffnen", "open browser！", "Open browser ."]) {
+    const desk = desktop(t);
+    await desk.api.command(text);
+    assert.deepEqual(desk.opened, ["https://www.google.com"], text);
+    assert.equal(desk.question, undefined);
+    assert.deepEqual(desk.sent, []);
+    const client = desk.api.localVoice();
+    assert.equal(client.workflow(text), undefined);
+  }
+});
+
+test("incomplete browser commands stay private even after a launch phrase", async (t) => {
+  for (const text of [
+    "Browser öffnen private sample",
+    "browser type",
+    "open browser http://example.org/private",
+  ]) {
+    const desk = desktop(t);
+    await desk.api.command(text);
+    assert.deepEqual(desk.opened, []);
+    assert.deepEqual(ends(desk), ["reply"]);
+    assert.equal(desk.question, undefined);
+    assert.doesNotMatch(JSON.stringify(desk.ended), /private/);
+    const client = desk.api.localVoice();
+    assert.equal(client.workflow(text), "Type browser commands in the bar.");
+  }
+});
+
 test("accepting a local launch does not confirm that the app opened", async (t) => {
   for (const [text, target] of [
     ["open browser", "https://www.google.com"],

@@ -126,7 +126,7 @@ const {
 const { Pointer, Unseen, gridPoint, wheelRest } = require("./pointer");
 const { createBrowser } = require("./browser");
 const {
-  browserCommand,
+  browserCommand: parseBrowserCommand,
   browserProposal,
   browserMessage,
 } = require("./browser-commands");
@@ -3624,6 +3624,16 @@ async function waitKeys(lifted, { signal, window, releasing, ...options }) {
   }, window);
   if (!now || (window && now !== window))
     throw Error("Paused · The target changed. Ask again.");
+}
+// Like the CLI, keep exact launches such as "Browser öffnen" local. A
+// longer or malformed browser command must never reach the model.
+function browserCommand(input) {
+  const command = parseBrowserCommand(input);
+  if (command?.action === "invalid") {
+    const step = shortcuts.peek(input, config.language);
+    if (step?.action === "open" && step.text === "browser") return;
+  }
+  return command;
 }
 // These commands are typed directly into the bar. They never enter the
 // model conversation, workflow files, or the bar's retry path.
