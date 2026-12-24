@@ -16,7 +16,7 @@ function requestedApp(input, language = "auto") {
   const name = request[1];
   if (
     /^[a-z0-9][a-z0-9 +\-]{0,63}$/.test(name) &&
-    !/(?:^| )(?:-|and |then |aur |phir |mat |do not |folder$|uninstall|remove|setup|update|install|delete|reset|repair)/.test(
+    !/(?:^| )(?:-|(?:and|then|aur|phir|mat|do not)(?: |$)|folder$|uninstall|remove|setup|update|install|delete|reset|repair)/.test(
       name,
     )
   )

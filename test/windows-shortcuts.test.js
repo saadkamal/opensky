@@ -89,6 +89,7 @@ test("partial names, bare answers, paths and combined instructions cannot select
     assert.equal(lookup(text, {}).result, undefined, text);
   }
   assert.equal(requestedApp("Firefox kholo", "de"), undefined);
+  assert.equal(requestedApp("Firefox mat kholo"), undefined);
   assert.throws(() =>
     validateModel([{ action: "open", text: "firefox", effect: "none" }]),
   );
