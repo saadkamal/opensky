@@ -431,7 +431,7 @@ When detecting the start of a local request, Opensky limits how much a short noi
 
 **Which language you speak.** On **Automatic**, Opensky expects the language you spoke last, and at first the language of your computer. If a sentence sounds like another one, Opensky reads it again in that language. A short request can sound like almost any language: the small speech model takes “Abre Chrome” for Polish. So the languages your computer is set to count for more. Words that are common on a computer, such as “tab” and “browser”, help in English, Arabic, Hindi, Japanese and Korean, each only in its own language. [The results](docs/fast-voice.md#how-well-it-hears) are in the voice guide.
 
-**Stopping by voice.** When Whisper turns your speech into text locally, say “Stop” or “Stop listening” on its own. Opensky waits for the end of the sentence so you can still say “Stop the video”. During a spoken approval, “Stop” declines that action. Press **Stop** to end the session immediately, including when the AI hears you directly or speech recognition misses a word.
+**Stopping by voice.** When Whisper turns your speech into text locally, say “Stop” or “Stop listening” on its own. “থামো”, “रुको” and “Arrête” work too, as does a word in every other language Whisper knows except Sindhi and Tibetan. They’re in [phrases.json](app/phrases.json) and [stop-words.json](app/stop-words.json). Opensky waits for the end of the sentence so you can still say “Stop the video”. During a spoken approval, “Stop” declines that action. Press **Stop** to end the session immediately, including when the AI hears you directly or speech recognition misses a word.
 
 ### Rules
 

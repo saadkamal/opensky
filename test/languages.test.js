@@ -8,8 +8,10 @@ const {
   languageInstructions,
   languageCode,
   whisperLanguage,
+  spokenStop,
 } = require("../app/languages");
 const phrases = require("../app/phrases.json");
+const stopWords = require("../app/stop-words.json");
 const { defaults, saveConfig } = require("../app/providers");
 const { transcribe } = require("../app/local-services");
 
@@ -94,6 +96,80 @@ test("every localized shortcut is exact in automatic and explicit language modes
     "मराठी 日本語 café!",
   );
   assert.equal(local("label مرحبا ١٢٣", "ar").text, "مرحبا ١٢٣");
+});
+
+test("a spoken stop works in each language that has one, only as the whole sentence and once Whisper knows the language", () => {
+  const words = { ...stopWords };
+  for (const [id, row] of Object.entries(phrases)) {
+    assert.ok(row.stop?.length, id);
+    assert.ok(!Object.hasOwn(stopWords, id), id);
+    words[id] = row.stop;
+  }
+  // No source gave a word people say for “stop” in these. Add one, then remove
+  // the language here.
+  const missing = new Set(
+    `ab bm bo brx dv dyo dz ff kam kg kr lua mni mos raj rw sc sd se sg`.split(
+      " ",
+    ),
+  );
+  const catalog = languageCatalog();
+  for (const { id } of catalog)
+    assert.equal(!(words[id] || words[id.split("-")[0]]), missing.has(id), id);
+  // A misspelled id would never switch on.
+  for (const id of Object.keys(stopWords))
+    assert.ok(
+      catalog.some((row) => row.id === id),
+      id,
+    );
+  const known = Object.entries(words).filter(([id]) => whisperLanguage(id));
+  const active = new Set(
+    known.flatMap(([, list]) => list).map((text) => text.toLowerCase()),
+  );
+  for (const [id, list] of Object.entries(words)) {
+    for (const text of [list].flat()) {
+      if (!active.has(text.toLowerCase())) {
+        assert.ok(!whisperLanguage(id), id);
+        assert.ok(!spokenStop(text), id + " " + text);
+        assert.equal(local(text, "auto"), undefined, id + " " + text);
+        continue;
+      }
+      for (const heard of [
+        text,
+        text.toUpperCase(),
+        text.normalize("NFD"),
+        " " + text + "। ",
+        text + "!",
+      ])
+        assert.ok(spokenStop(heard), id + " " + heard);
+      // It must not hide a shortcut or swallow a longer request.
+      assert.equal(local(text, "auto"), undefined, id + " " + text);
+      assert.ok(!spokenStop(text + " Chrome"), id + " " + text);
+      assert.ok(!spokenStop("Chrome " + text), id + " " + text);
+    }
+  }
+  for (const text of ["¡Para!", "Կանգնի՛ր։", "ឈប់។", "ရပ်။"])
+    assert.ok(spokenStop(text), text);
+  // “বন্ধ করো” and “बंद करो” also mean “close it”, so they stay requests.
+  // Some words mean something else in another language: “acha” sounds like
+  // “okay” in Hindi and Bangla, and “mira” is “look” in Spanish.
+  for (const text of [
+    "",
+    "।",
+    "ভিডিও থামাও",
+    "বন্ধ করো",
+    "बंद करो",
+    "Para el vídeo",
+    "Arrête la vidéo",
+    "Acha",
+    "Seis",
+    "Mira",
+    "Paid",
+    "Siste",
+    "Geldi",
+    "Duro",
+    "Rete",
+  ])
+    assert.ok(!spokenStop(text), text);
 });
 
 test("Chinese commands accept either script without changing examples or matching fragments", () => {

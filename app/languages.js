@@ -1,4 +1,6 @@
 const phrases = require("./phrases.json");
+// Spoken stops for the languages that have no phrasebook entry.
+const stopWords = require("./stop-words.json");
 
 // The picker and the prompt use the same closed list. Never interpolate a raw
 // setting as an instruction, or send an arbitrary locale to whisper-server.
@@ -87,14 +89,33 @@ function normalize(text) {
       .replace(/[\u064B-\u0652\u0640]/gu, ""),
   );
 }
-// Match only the whole command. Keep every character inside the words.
+// Match only the whole command. Keep every character inside the words. Spanish
+// can open with “¡”, and Armenian, Burmese and Khmer have their own full stops.
+const stopText = (text) =>
+  sentence(
+    text
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/[\s\u0589\u104B\u17D4]+$/u, ""),
+  ).replace(/^¡\s*/u, "");
+// Any language Whisper knows counts, whichever one is selected: stopping is the
+// safe side. Words for the other languages wait here until Whisper knows them.
+// Leave out words that also mean “close it”, such as “বন্ধ করো”, or something
+// common in another language: Finnish “seis” is six in Spanish.
+const stops = new Set(
+  [
+    ...Object.entries(phrases).map(([id, row]) => [id, row.stop]),
+    ...Object.entries(stopWords),
+  ]
+    .filter(([id]) => whisperLanguage(id))
+    .flatMap(([, words]) => words)
+    .map(stopText),
+);
 function spokenStop(text) {
-  return /^(?:stop(?: listening)?|停止(?:聆[听聽])?|(?:듣기 )?중지)$/u.test(
-    sentence(text.normalize("NFC").toLowerCase()),
-  );
+  return stops.has(stopText(text));
 }
 // Never fuzzy-match a transcript or treat a fragment of a request as an action.
-// Keep the phrasebook limited to scroll and opening two known applications.
+// Keep these shortcuts limited to scroll and opening two known applications.
 const shortcuts = new Map();
 for (const [code, row] of Object.entries(phrases)) {
   for (const command of ["up", "down", "calculator", "browser"]) {

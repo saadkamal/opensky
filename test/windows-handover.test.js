@@ -2011,6 +2011,10 @@ test("only a final standalone spoken Stop closes the session before any picture 
     "停止聆聽",
     "중지.",
     "듣기 중지",
+    "থামো।",
+    "रुको।",
+    "¡Para!",
+    "Arrête.",
   ]) {
     const { desk, client, push } = await spokenRequest(t);
     client.speech.recognize = async () => words;
@@ -2050,6 +2054,8 @@ test("a preview or pause after Stop still allows a longer spoken request", async
     "Stop the video",
     "停止播放",
     "중지 버튼",
+    "ভিডিও থামাও",
+    "বন্ধ করো",
     "s\u0640top",
   ]) {
     client.speech.recognize = async () => words;
