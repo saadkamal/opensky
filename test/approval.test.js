@@ -175,6 +175,15 @@ test("Page Up and Page Down keep their two-word names in a question", () => {
   assert.equal(step.text, "ctrl+pagedown");
 });
 
+test("the Super key has the name each system uses in a question", () => {
+  const ask = (platform) =>
+    question({ step: press("meta+l"), kind: "unknown" }, tr, { platform })
+      .title;
+  assert.equal(ask("linux"), "Press Super + L?");
+  assert.equal(ask("win32"), "Press Win + L?");
+  assert.equal(ask("darwin"), "Press ⌘ L?");
+});
+
 test("hidden characters and line breaks in text are visible", () => {
   assert.equal(visible("a\nb"), "a↵\nb");
   assert.equal(visible("pay‮tam"), "pay[U+202E]tam");
