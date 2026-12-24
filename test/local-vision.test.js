@@ -620,3 +620,37 @@ test("the on-device schema allows references only with sharing, and compares fre
     }
   }
 });
+
+test("an interrupted local request keeps context for a correction, never an action to replay", async () => {
+  const { client, actions, requests, errors } = onDevice([
+    { kind: "task" },
+    { kind: "task" },
+    { answer: "Which chat?" },
+  ]);
+  const complete = client.complete.bind(client);
+  let pause = true;
+  client.complete = async (...args) => {
+    const reply = await complete(...args);
+    if (pause) {
+      pause = false;
+      client.interrupt();
+    }
+    return reply;
+  };
+  await client.ask("Draft a message to Ravi on WhatsApp");
+  client.interrupt();
+  await client.ask("I meant Rani");
+  assert.deepEqual(errors, []);
+  assert.equal(
+    requests[1].messages[1].content,
+    "Draft a message to Ravi on WhatsApp",
+  );
+  assert.match(requests[1].messages[2].content, /interrupted/);
+  assert.equal(requests[1].messages[3].content, "I meant Rani");
+  assert.equal(requests[1].messages.length, 4);
+  assert.deepEqual(actions, []);
+  client.interrupt();
+  assert.equal(client.history.at(-1).content, "Which chat?");
+  client.close();
+  assert.deepEqual(client.history, []);
+});

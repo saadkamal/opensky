@@ -137,6 +137,9 @@ function marker(content, text) {
   ]);
 }
 
+const interrupted =
+  "The user interrupted this request. Some steps may have finished. Use this context only for a direct correction. Never replay an action or infer approval.";
+
 class LocalVision {
   constructor(_, callbacks, request = fetch) {
     Object.assign(this, callbacks);
@@ -299,8 +302,11 @@ class LocalVision {
       if (signal.aborted) return;
       const target = pointTarget(text, this.language, 160)?.label;
       const { studio } = this;
+      this.unfinished = target ? null : text;
       const dialogue =
-        !target && conversation(text, this.history, this.preferences);
+        !target &&
+        this.history.at(-1)?.content !== interrupted &&
+        conversation(text, this.history, this.preferences);
       const messages =
         dialogue ||
         (target
@@ -512,21 +518,28 @@ class LocalVision {
     if (!answer.trim()) throw Error("Missing local model response.");
     this.answer(text, answer.trim());
   }
-  answer(text, answer) {
+  remember(text, answer) {
     this.history = [
       ...this.history,
       { role: "user", content: text },
       { role: "assistant", content: answer },
     ].slice(-8);
+  }
+  answer(text, answer) {
+    this.unfinished = null;
+    this.remember(text, answer);
     this.done(answer || "Done");
   }
   interrupt() {
+    if (this.unfinished) this.remember(this.unfinished, interrupted);
+    this.unfinished = null;
     this.round?.abort();
     this.speech.reset();
     this.cancel();
   }
   close() {
     this.closed = true;
+    this.unfinished = null;
     this.round?.abort();
     this.speech.reset();
     this.history = [];
