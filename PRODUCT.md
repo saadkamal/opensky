@@ -667,7 +667,7 @@ This is how Opensky earns trust. It doesn’t ask about every click, because peo
 
 | Rule | What must stay true |
 | --- | --- |
-| **ASK-1** | Only a person can approve. Time running out, an AI’s answer or something on a page never can. |
+| **ASK-1** | Only a person can approve. Time running out, an AI’s answer or something on a page never can. In this personal Windows fork, a direct WhatsApp send request with an exact recipient and message can count once under **Only when it matters**. See [the verification limits](docs/commands.md#sending-a-whatsapp-message-on-windows). |
 | **ASK-2** | No answer within 24 seconds means no. |
 | **ASK-3** | “Allow” covers one action. The next one asks again. |
 | **ASK-4** | The question names the button or key and the app, and shows the exact words with hidden characters made visible. Key names such as “Page Up” and “Page Down” keep both words, including after a modifier. The question never shows the AI’s own description of its plan. |

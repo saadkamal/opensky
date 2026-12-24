@@ -245,6 +245,7 @@ function createAdapter(
   }
   return {
     close: () => names?.dispose(),
+    whatsapp: (options) => reader?.whatsapp(options),
     snapshot: (options) => run("snapshot", options),
     matches: (options) => run("matches", options),
     press: (options) => run("press", options),
@@ -397,6 +398,15 @@ function createKeys(
       }
       if (!helper && !signal?.aborted) warm();
       return null;
+    },
+    async whatsapp({ window, field, recipient, draft, signal }) {
+      if (!helper?.ready || ![window, field, recipient, draft].every(token))
+        return false;
+      const reply = await ask(
+        { self: process.pid, whatsapp: true, window, field, recipient, draft },
+        signal,
+      );
+      return !signal?.aborted && reply?.matches === true;
     },
     async snapshot(signal) {
       const reply = await ask({ self: process.pid, named: true }, signal);

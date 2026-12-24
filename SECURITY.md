@@ -93,7 +93,7 @@ The action binding stays in memory. A new observation, a cancelled request or a 
 
 Workflows with explicit control states use versioned templates. Existing lists keep their literal labels. A missing or ambiguous state stops a required check. A failed check cannot undo steps already completed.
 
-Opensky can read names, roles, locations and local identifiers for supported controls in the foreground window. On Mac and Windows it can also check visible controls in a background window on the shared display during a request. These checks use macOS Accessibility, Windows UI Automation or Linux AT-SPI on X11. They exclude editable values and password fields. They run during requests, never as a continuous background scan. Opensky drops the map when you stop or finish a task.
+Opensky can read names, roles, locations and local identifiers for supported controls in the foreground window. On Mac and Windows it can also check visible controls in a background window on the shared display during a request. These checks use macOS Accessibility, Windows UI Automation or Linux AT-SPI on X11. The ordinary control map excludes editable values and password fields. See the narrow WhatsApp draft check below. They run during requests, never as a continuous background scan. Opensky drops the map when you stop or finish a task.
 
 On a Mac, the local Accessibility worker gets the bounds of Opensky’s visible windows before each point check so it can skip its own windows. On Windows, the local helper can compare the outside and visible edges of a maximized window. These measurements stay on the computer and aren’t saved.
 
@@ -136,6 +136,10 @@ Each list gets a new random prefix. The system’s window and control identifier
 ### When Opensky asks first
 
 **Only when it matters** is the default for new setups. Opensky asks before a step that could pay, order, send, post, share, delete, move, record, run a command, install something or accept terms. It doesn’t ask for other clicks, typing or shortcuts. An earlier version also had a level called “Clicks and typing”. That level is gone, and anyone who had it now has this one. Version 0.8.0 saved **Every click and keystroke** for everyone, so 0.9.1 moves it to this level once, and a message in the bar says so. If you choose it again, it stays. **Never** isn’t changed.
+
+**Personal Windows fork.** In **Only when it matters**, an explicit, complete direct WhatsApp send instruction can cover a single Enter within two minutes. The bar or on-device transcription supplies the exact text and contact. Model text alone cannot authorize a send. Stop, a new request and a changed draft invalidate that permission. Workflows and **Every click and keystroke** keep their reviews.
+
+Only for this check, the local Windows helper verifies the foreground WhatsApp package, focused field, accessible chat label and draft. It compares the label and editable text with local digests. No field values are returned to Opensky, logged or added to a model request by this check. Normal screen sharing still applies. Matching display names are not verified phone numbers. Unsupported or localized layouts may still require review. See [examples and limits](docs/commands.md#sending-a-whatsapp-message-on-windows).
 
 Opensky decides on this computer, using:
 

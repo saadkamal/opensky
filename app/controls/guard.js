@@ -9,6 +9,7 @@ const {
 } = require("./map");
 const { referenceStep, usesReference } = require("../commands");
 const { unsupported } = require("../window-only");
+const { explicitMessage, drafted, verifyMessage } = require("./whatsapp");
 const { cost, needsHand } = require("./cost");
 
 const uncertain =
@@ -254,9 +255,14 @@ class Guard {
     this.held = null;
     // Words typed for one request must never appear in a question about another.
     this.typed = null;
+    this.message = null;
     this.typedBefore = false;
     this.backgroundWindow = this.backgroundAnchor = null;
     this.concurrent = false;
+  }
+  beginMessage(input) {
+    this.message =
+      this.reviewMode() === "matters" ? explicitMessage(input) : null;
   }
   get signal() {
     return this.controller.signal;
@@ -266,6 +272,7 @@ class Guard {
   // typing twice, because the last words may be only part of the message.
   wrote(text) {
     const app = this.front();
+    drafted(this.message, app, this.aimed, text);
     const again = this.typedBefore;
     this.typedBefore = true;
     this.typed = null;
@@ -302,6 +309,7 @@ class Guard {
   // The work goes on, on another screen. What was seen on the old one says
   // nothing about it. A takeover, or a step that may not have worked, still counts.
   moved() {
+    this.message = null;
     this.observation = this.cached = this.newest = this.capture = null;
     this.hovered = this.aimed = this.placed = null;
     this.backgroundWindow = this.backgroundAnchor = null;
@@ -681,6 +689,16 @@ class Guard {
     { requireReview = false, background = false } = {},
   ) {
     const { signal, observation, capture } = this;
+    // No second attempt after a send, an edit, or a change of focus.
+    const message = this.message;
+    if (
+      message &&
+      (requireReview ||
+        background ||
+        step.effect === "send" ||
+        (message.target && mutates(step)))
+    )
+      this.message = null;
     this.cached = null;
     // What an earlier step knew about the person's clicks is out of date.
     this.aimed = null;
@@ -787,8 +805,16 @@ class Guard {
     const kind = review ? cost(step, { item, app }) : null;
     // Clicking Allow, or pressing its shortcut, is the person's doing too, but
     // it changes nothing else.
+    const verifySend =
+      !background &&
+      !requireReview &&
+      kind === "send" &&
+      verifyMessage(message, this, step, seen);
+    const direct = verifySend && (await verifySend());
+    signal.throwIfAborted();
     let allowed;
-    if (review && (requireReview || this.asks(step, item, kind))) {
+    if (direct) this.answered = true;
+    else if (review && (requireReview || this.asks(step, item, kind))) {
       const typed = this.typed;
       const words = await this.written(app, item);
       signal.throwIfAborted();
@@ -817,6 +843,7 @@ class Guard {
       signal.throwIfAborted();
     }
     const before = { frame, target: item?.target };
+    if (direct) before.verifySend = verifySend;
     before.place = {
       check,
       box: item && { x: item.left, y: item.top, w: item.w, h: item.h },

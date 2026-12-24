@@ -2979,6 +2979,12 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     }
     if (a === "press") {
       await checkKeys();
+      if (before.verifySend) {
+        if (!(await before.verifySend()))
+          throw Error("Paused · The target changed. Ask again.");
+        await checkKeys();
+        signal.throwIfAborted();
+      }
       // Otherwise our global stop shortcut intercepts Escape before it
       // reaches the active app (e.g. leaving a text box in Excalidraw).
       const sendEscape =
@@ -3213,6 +3219,7 @@ function connect() {
       rememberRequest(text);
       acted = false;
       if (!isWorkflow(text)) {
+        if (windows && !lesson && !windowOnly.active) guard.beginMessage(text);
         const app =
           !shortcuts.peek(text, config.language) && installedApp(text);
         if (app) return inPlace(() => launchInstalled(app));
@@ -4065,6 +4072,9 @@ async function run(input, command, direct = false) {
       }
       const client = connect();
       const request = client.ask(input);
+      // A fresh bar submission only. Realtime resets its turn inside ask().
+      if (direct && windows && !lesson && !windowOnly.active)
+        guard.beginMessage(input);
       // Realtime starts its own epoch synchronously inside ask().
       const requestEpoch = epoch;
       await request.catch((e) => {

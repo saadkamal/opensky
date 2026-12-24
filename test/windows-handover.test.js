@@ -288,6 +288,7 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
         async ask(text) { state.question = text; arm(); } };
       return {
         run, act, stop, arm, finish, rested, choose,
+        matters() { config.reviewMode = "matters"; },
         selectScreen(id) {
           settings = () => ({ screens: workScreen.options() });
           return change("workScreen", id);
@@ -2583,4 +2584,48 @@ test("only direct bar input and final local voice can launch a Start Menu match"
   assert.equal(await client.workflow("Open Firefox"), "Done");
   assert.deepEqual(desk.opened, ["firefox.exe", "firefox.exe"]);
   assert.deepEqual(desk.sent, []);
+});
+
+test("the WhatsApp draft is checked again after screen verification before Enter", async (t) => {
+  for (const path of ["bar", "voice", "late change", "unknown", "retry"]) {
+    const desk = desktop(t);
+    desk.api.matters();
+    desk.app = "WhatsApp.exe";
+    desk.api.reads();
+    desk.focused = () => ({
+      window: "a".repeat(64),
+      frame: { x: 0, y: 0, width: 1000, height: 1000 },
+      field: { id: "b".repeat(64), x: 200, y: 800, width: 620, height: 50 },
+    });
+    let reads = 0;
+    desk.whatsapp = () => {
+      reads++;
+      return path !== "unknown" && (path !== "late change" || reads === 1);
+    };
+    desk.onType = () => desk.frame++;
+    const input = "WhatsApp par Ravi ko hi bhejo";
+    if (path === "voice") {
+      desk.front = "editor";
+      desk.barFocused = false;
+      assert.equal(desk.api.localVoice().workflow(input), undefined);
+    } else if (path === "retry") await desk.api.run(input);
+    else await desk.api.command(input);
+    await desk.api.look();
+    await desk.api.act([{ ...type, effect: "none" }]);
+    await desk.api.look();
+    const sending = desk.api.act([{ ...press, effect: "send" }]);
+    if (path === "late change") await assert.rejects(sending, /target changed/);
+    else await sending;
+    assert.equal(!!desk.asked, ["retry", "unknown"].includes(path), path);
+    assert.equal(
+      reads,
+      path === "retry" ? 0 : path === "unknown" ? 1 : 2,
+      path,
+    );
+    assert.equal(
+      desk.sent.filter(([, key]) => key === "enter").length,
+      path === "late change" ? 0 : 1,
+      path,
+    );
+  }
 });

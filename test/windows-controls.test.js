@@ -919,3 +919,37 @@ test("Windows cancels a named walk without replaying it or accepting a late resu
   assert.equal(child.lines.length, 0);
   child.adapter.close();
 });
+
+test("WhatsApp verification only accepts tokens and a fresh boolean from the warm helper", async () => {
+  const { adapter, children } = keys();
+  const options = {
+    window,
+    field: focus.field.id,
+    recipient: "a".repeat(64),
+    draft: "b".repeat(64),
+  };
+  assert.equal(await adapter.whatsapp(options), false);
+  const warm = adapter.warm();
+  const [child] = children;
+  child.answer(null);
+  await warm;
+  assert.equal(
+    await adapter.whatsapp({ ...options, draft: "private text" }),
+    false,
+  );
+  assert.equal(child.asked.length, 1);
+  for (const matches of [true, false, "true", undefined]) {
+    const reply = adapter.whatsapp(options);
+    const id = child.asked.at(-1).id;
+    assert.deepEqual(child.asked.at(-1), {
+      ...options,
+      id,
+      self: process.pid,
+      follow: true,
+      whatsapp: true,
+    });
+    child.stdout.write(JSON.stringify({ id, matches }) + "\n");
+    assert.equal(await reply, matches === true);
+  }
+  adapter.dispose();
+});

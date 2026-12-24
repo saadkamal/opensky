@@ -236,3 +236,16 @@ For a single click, Opensky also checks whether a checkbox or switch toggled, a 
 When a sequence opens a Mac app or directly launches a known Windows executable, Opensky waits for that app to come forward before continuing. For folders, system links and launchers that can hand off to another program, Opensky keeps using the window and screen checks.
 
 **Settings → More → Share button names** is optional. It lets your AI choose a named control from the latest view. For example, ask it to “Click the Search button beside the date”. Opensky checks the same control again before clicking. Your usual approval rules still apply. If the control moves or disappears, Opensky pauses. Check [what gets shared](../SECURITY.md#active-window-controls) before turning it on.
+
+
+## Sending a WhatsApp message on Windows
+
+This personal fork treats a direct request with both the chat name and the message as permission to send that text once in WhatsApp Desktop. Use **Only when it matters**. Type in the bar or use on-device transcription. Try these forms with a unique chat name and a test account you control.
+
+- `WhatsApp par Ravi ko "Kal milte hain" bhejo`
+- `Ravi ko WhatsApp pe hello bhejo`
+- `Send "Hello" to Ravi on WhatsApp`
+
+The assistant still uses the configured model to navigate. The message must be typed exactly in one step. The final action must be Enter marked as a send. A local Windows check compares the chat label and the whole draft twice. It needs a supported English accessibility label such as “Type a message to Ravi”, or “Type a message” inside “Chat with Ravi”. Other layouts, WhatsApp Web, clicks on Send, edited drafts, incomplete requests and retries keep the usual review behavior. Changing the target during the final check pauses the request.
+
+A displayed chat name cannot identify a phone number or distinguish two contacts with the same name. Voice recognition can also mishear words. Use **Every click and keystroke** if you want to review each action. To test the fallback, ask to draft a message without sending it. Never send to a real contact as a test.

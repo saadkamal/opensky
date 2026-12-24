@@ -1,6 +1,6 @@
 // Reads the buttons of the window in front through Windows UI Automation.
 // It runs in its own process, because a single app that doesn't answer can block
-// it for good. Requests carry only a process ID, flags, a window token and a point.
+// it for good. The private WhatsApp check also accepts opaque field and text digests.
 //
 // Releases contain it already built and signed, so nothing is compiled on
 // people's computers. Build it with "npm run windows-helper".
@@ -82,13 +82,74 @@ public sealed class ActiveWindow {
   int remaining = 512;
   AutomationElement target;
 
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+  static extern int GetPackageFamilyName(IntPtr process, ref uint length, StringBuilder name);
+
+  static string Digest(string text) {
+    using (var sha = SHA256.Create()) {
+      return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text)))
+        .Replace("-", "").ToLowerInvariant();
+    }
+  }
+
+  // A title, sidebar contact or message on screen is not the active chat.
+  // Accept only a composer that names its own recipient, or one inside
+  // an explicitly named chat container. Unrecognized layouts need review.
+  bool ForRecipient(AutomationElement element, string recipient) {
+    string label = element.Current.Name ?? "";
+    foreach (string prefix in new [] { "Type a message to ", "Message " }) {
+      if (label.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        return Digest(label.Substring(prefix.Length).ToLowerInvariant()) == recipient;
+    }
+    if (!String.Equals(label, "Type a message", StringComparison.OrdinalIgnoreCase)) return false;
+    for (int i = 0; i < 8; i++) {
+      element = walker.GetParent(element);
+      if (element == null || Automation.Compare(element, root)) break;
+      var info = element.Current;
+      if (info.IsPassword || info.IsOffscreen) return false;
+      if (info.ControlType != ControlType.Group && info.ControlType != ControlType.Pane) continue;
+      const string prefix = "Chat with ";
+      if ((info.Name ?? "").StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        return Digest(info.Name.Substring(prefix.Length).ToLowerInvariant()) == recipient;
+    }
+    return false;
+  }
+
+  // The dedicated check returns a boolean. Never add editable text to the
+  // normal control map, focus replies, diagnostics or model requests.
+  public bool MatchesMessage(string field, string recipient, string draft) {
+    using (var app = Process.GetProcessById(owner)) {
+      uint length = 128;
+      var name = new StringBuilder((int)length);
+      if (!String.Equals(app.ProcessName, "WhatsApp", StringComparison.OrdinalIgnoreCase) ||
+          GetPackageFamilyName(app.Handle, ref length, name) != 0 ||
+          name.ToString() != "5319275A.WhatsAppDesktop_cv1g1gvanyjgm") return false;
+    }
+    var element = AutomationElement.FocusedElement;
+    if (element == null || Identity(element, window) != field) return false;
+    var info = element.Current;
+    if (info.IsPassword || info.IsOffscreen || !info.HasKeyboardFocus || !info.IsEnabled ||
+        (info.ControlType != ControlType.Edit && info.ControlType != ControlType.Document) ||
+        !ForRecipient(element, recipient)) return false;
+    object pattern;
+    string text;
+    if (element.TryGetCurrentPattern(ValuePattern.Pattern, out pattern)) {
+      var value = ((ValuePattern)pattern).Current;
+      if (value.IsReadOnly) return false;
+      text = value.Value;
+    } else if (element.TryGetCurrentPattern(TextPattern.Pattern, out pattern)) {
+      text = ((TextPattern)pattern).DocumentRange.GetText(513);
+    } else return false;
+    return text != null && text.Length <= 512 && Digest(text) == draft &&
+      element.Current.HasKeyboardFocus && !element.Current.IsPassword &&
+      ForRecipient(element, recipient) && Active() &&
+      Automation.Compare(element, AutomationElement.FocusedElement);
+  }
+
   static string Identity(AutomationElement element, string prefix) {
     int[] id = element.GetRuntimeId();
     if (id == null || id.Length == 0) throw new InvalidOperationException();
-    using (var sha = SHA256.Create()) {
-      var bytes = Encoding.UTF8.GetBytes(prefix + ":" + String.Join(".", id));
-      return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
-    }
+    return Digest(prefix + ":" + String.Join(".", id));
   }
 
   public ActiveWindow(int self) : this(self, null) {}
@@ -341,7 +402,12 @@ public static class Helper {
       var window = Get(request, "window") as string;
       var reply = new Dictionary<string, object> { { "id", Get(request, "id") }, { "focus", null } };
       try {
-        if (Flag(request, "named") && self != 0) {
+        if (Flag(request, "whatsapp") && self != 0 && window != null) {
+          var view = new ActiveWindow(self);
+          reply["matches"] = view.window == window && view.MatchesMessage(
+            Get(request, "field") as string, Get(request, "recipient") as string,
+            Get(request, "draft") as string);
+        } else if (Flag(request, "named") && self != 0) {
           // Never cache a previous walk. Only the process is reused.
           var view = new ActiveWindow(self);
           view.Walk(true);
