@@ -1458,8 +1458,16 @@ test("a click that moves focus to another window asks before typing", async () =
   assert.deepEqual(typedInto(allowed), ["dialog"]);
 });
 
-test("a click in the focused window keeps one approval for the typing", async () => {
+test("a click in the focused window keeps one approval for the typing", async (t) => {
+  // Let the simulated terminal hand back focus after 15 ms of polling.
+  // Scheduler delays must not race the 60 ms deadline in the harness.
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
   const d = screenDesk();
+  const focus = d.screen.focus;
+  d.screen.focus = async () => {
+    t.mock.timers.tick(5);
+    return focus();
+  };
   const review = answering(d);
   const run = harness({
     ...d,
@@ -1471,6 +1479,7 @@ test("a click in the focused window keeps one approval for the typing", async ()
     ]),
   });
   assert.equal(await run.code, 0);
+  assert.match(run.stderr(), /Waiting until the target is visible and focused/);
   assert.equal(review.shown.length, 1);
   assert.deepEqual(typedInto(d), ["editor"]);
 });
