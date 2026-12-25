@@ -12,6 +12,9 @@ const { everywhere } = require("./visibility");
 
 const mac = process.platform === "darwin";
 const size = { width: 720, height: 596 };
+// Floor zoom at 80% so setup text and controls stay readable on small or
+// heavily scaled displays.
+const minScale = 0.8;
 const steps = [
   "welcome",
   "mic",
@@ -129,9 +132,10 @@ class Setup {
     }
     this.start = wanted;
     const { workArea } = screen.getPrimaryDisplay();
-    // On a small screen it shrinks, to 80% at most.
+    // On a small screen it shrinks down to minScale (80%) so text stays
+    // readable. Keep the window origin inside workArea if it hits that floor.
     const scale = Math.max(
-      0.8,
+      minScale,
       Math.min(
         1,
         workArea.width / (size.width + 32),
@@ -143,7 +147,7 @@ class Setup {
     const win = (this.window = this.create("setup", {
       width,
       height,
-      x: Math.round(workArea.x + (workArea.width - width) / 2),
+      x: Math.round(workArea.x + Math.max(0, (workArea.width - width) / 2)),
       // A little below the middle leaves room for the bar above it.
       y: Math.round(
         workArea.y + Math.max(0, (workArea.height - height) * 0.55),
