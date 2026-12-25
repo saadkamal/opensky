@@ -59,6 +59,8 @@ To switch, stop the server, run `npm run setup:opensky -- whisper --small`, then
 
 Leave the server running and return to Opensky. On Linux, if setup offers **Turn on microphone**, choose it to try Whisper locally. If you chose **Type for now** or use a build that only offers typing, turn on **Settings → Voice → Voice**.
 
+**If `whisper-server` or `whisper-cli` aborts on Linux with `GGML_ASSERT(device)`**, your `ggml` build loads backends dynamically and did not find one in its default directory. Set `GGML_BACKEND_PATH` to the single CPU backend `.so` file for your processor (for example, `GGML_BACKEND_PATH=/abs/path/to/lib/ggml/libggml-cpu-zen4.so`). Pointing `GGML_BACKEND_PATH` at the `ggml/` directory itself fails with `Is a directory`.
+
 **If you use ChatGPT, check Settings → Voice → Turn speech into text on this computer.** While it’s off, ChatGPT can receive your voice clips even with Whisper running. Set your language under **Settings → Voice → Language**, or use **Automatic**. If Whisper doesn’t know your language, type instead or use a live conversation.
 
 Try “scroll down” in a test window. Requests that need to see the screen go to the AI you chose, as text with a screenshot. [Who receives what](../SECURITY.md#what-leaves-your-computer)
