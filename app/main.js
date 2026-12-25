@@ -2333,6 +2333,7 @@ function doing({ action, text }) {
       right_click: "Clicking",
       type: "Typing",
       press: "Pressing keys",
+      drag: "Dragging",
       scroll: "Scrolling",
       copy_region: "Taking a screenshot",
       record: "Recording",
@@ -2532,7 +2533,10 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     (!!resolveStep ||
       steps.some(
         ({ action }) =>
-          action.includes("click") || action === "move" || action === "scroll",
+          action.includes("click") ||
+          action === "move" ||
+          action === "scroll" ||
+          action === "drag",
       ));
   let inputDisplay = usePixels && shared();
   const area = () =>
@@ -2674,6 +2678,32 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     )
       await check();
     status(doing(s));
+    if (a === "drag") {
+      if (!windows) throw new Error("Drag is only supported on Windows.");
+      if (!driver.drag) throw new Error("Drag is not available in this build.");
+      await check();
+      await pointer.free(check);
+      checkCapture?.();
+      checkDisplay();
+      const home = await position();
+      const start = gridPoint(bounds, s);
+      const end = gridPoint(bounds, { x: s.toX, y: s.toY });
+      if (!contains(bounds, start) || !contains(bounds, end))
+        throw Error(needsFocus);
+      try {
+        await driver.move(start);
+        await driver.drag(start, end, { check });
+      } finally {
+        try {
+          await driver.move(home);
+        } catch {}
+      }
+      last = home;
+      typedIn = null;
+      result = "Dragged.";
+      if (!localOnly) await delay(config.slow ? 250 : 55);
+      continue;
+    }
     // Approval may move the pointer. Preserve the original destination for
     // model clicks that omitted a position. Explicit built-in commands keep
     // their existing behavior, including the local scroll shortcut.

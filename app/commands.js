@@ -283,6 +283,7 @@ const actions = [
   "click",
   "double_click",
   "right_click",
+  "drag",
   "scroll",
   "press",
   "type",
@@ -299,7 +300,7 @@ const maxSteps = 8;
 const tool = {
   type: "function",
   name: "desktop",
-  description: `Perform 1–${maxSteps} ordered actions per call, including waits. All positions and dimensions use 0 to 1000 on each axis. For copy_region give x, y, w and h of the requested image. To copy text, use the app's Copy command. Inspect the new screen before the next batch.`,
+  description: `Perform 1–${maxSteps} ordered actions per call, including waits. All positions and dimensions use 0 to 1000 on each axis. For copy_region give x, y, w and h of the requested image. To copy text, use the app's Copy command. For drag, give start x, y and end toX, toY; drag holds the left button while moving. Inspect the new screen before the next batch.`,
   parameters: {
     type: "object",
     required: ["steps"],
@@ -315,6 +316,14 @@ const tool = {
             action: { type: "string", enum: actions },
             x: number,
             y: number,
+            toX: {
+              ...number,
+              description: "End x for drag, from 0 to 1000.",
+            },
+            toY: {
+              ...number,
+              description: "End y for drag, from 0 to 1000.",
+            },
             w: number,
             h: number,
             text: {
@@ -464,6 +473,11 @@ function validate(steps) {
         "Unsupported action",
         "Use only the actions that the tool lists.",
       );
+    if (s.action === "drag") {
+      // Models sometimes call drag with fromX/fromY instead of x/y.
+      if (s.x == null && Number.isFinite(s.fromX)) s.x = s.fromX;
+      if (s.y == null && Number.isFinite(s.fromY)) s.y = s.fromY;
+    }
     const { action: a, x, y, w, h } = s;
     if (
       ["open", "type", "press", "label"].includes(a) &&
@@ -498,13 +512,21 @@ function validate(steps) {
         "Give seconds as a whole number.",
       );
     if (
-      ["move", "label", "line", "box", "copy_region"].includes(a) ||
+      ["move", "label", "line", "box", "copy_region", "drag"].includes(a) ||
       x != null ||
       y != null
     ) {
       if (![x, y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1000))
         throw new InvalidPosition("Invalid position");
     }
+    if (
+      a === "drag" &&
+      ![s.toX, s.toY].every((n) => Number.isFinite(n) && n >= 0 && n <= 1000)
+    )
+      throw new InvalidPlan(
+        "Invalid drag target",
+        "Give toX and toY from 0 to 1000.",
+      );
     if (
       ["box", "line", "copy_region"].includes(a) &&
       (![w, h].every((n) => Number.isFinite(n) && n > 0) ||

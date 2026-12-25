@@ -399,6 +399,23 @@ function windows() {
       if (send(size, events, 40) !== size)
         throw Error("Windows blocked input to this window.");
     },
+    async drag(from, to, { steps = 24, check } = {}) {
+      if (!move(from.x, from.y))
+        throw Error("Windows could not move the pointer.");
+      try {
+        mouse(2, 0, 0, 0, 0);
+        await new Promise((resolve) => setTimeout(resolve, 12));
+        for (let i = 1; i <= steps; i++) {
+          if (check) await check();
+          const x = Math.round(from.x + ((to.x - from.x) * i) / steps);
+          const y = Math.round(from.y + ((to.y - from.y) * i) / steps);
+          if (!move(x, y)) throw Error("Windows could not move the pointer.");
+          await new Promise((resolve) => setTimeout(resolve, 8));
+        }
+      } finally {
+        mouse(4, 0, 0, 0, 0);
+      }
+    },
     scroll: (dy) => mouse(2048, 0, 0, -dy >>> 0, 0),
     key: (code, down) => key(code, down),
     type(value) {
