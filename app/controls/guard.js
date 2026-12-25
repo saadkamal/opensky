@@ -1409,7 +1409,8 @@ class Guard {
       step.action === "click" &&
       target?.control?.role === "tab" &&
       target.control.state === false;
-    const turned = () => !this.patchMatches(earlier, frame, { action: "wait" });
+    const turned = () =>
+      !this.patchMatches(earlier, frame, { action: "wait" }, windowArea);
     // Keys can take a moment to show, such as the first shortcut after an app
     // starts. Giving up too early would drop the steps that come after them.
     // Where nobody counts the person's clicks, a late change could be theirs.
@@ -1484,14 +1485,18 @@ class Guard {
               last,
               frame,
               { action: "wait" },
-              narrow ? area : null,
+              narrow ? area : windowArea,
             ) &&
               (!local || this.patchMatches(last, frame, step))));
         quiet = calm ? quiet + 1 : 0;
         const done = looking
           ? moved || i > 2
           : !early && ((!same && !waiting) || i > (opening || late ? 4 : 1));
-        if (!switchingTab && done && quiet >= (opening || looking ? 2 : 1))
+        if (
+          remoteFramebuffer
+            ? !same && quiet >= 1
+            : !switchingTab && done && quiet >= (opening || looking ? 2 : 1)
+        )
           break;
         if (performance.now() >= until + (early ? patience : 0)) break;
       }
