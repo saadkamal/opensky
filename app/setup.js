@@ -33,6 +33,7 @@ const heights = {
   voice: 0.12,
   ai: 0.24,
   chatgpt: 0.24,
+  claude: 0.24,
   local: 0.24,
   key: 0.24,
   server: 0.24,
@@ -53,6 +54,7 @@ const path = () => [
 const place = {
   voice: "mic",
   chatgpt: "ai",
+  claude: "ai",
   local: "ai",
   key: "ai",
   server: "ai",
@@ -363,6 +365,13 @@ const screens = {
         ),
         way(
           "",
+          "chat",
+          tr("Use Claude Code"),
+          tr("Uses the Claude sign-in on this computer."),
+          "claude",
+        ),
+        way(
+          "",
           "here",
           tr("Keep it on {computer}", { computer: here() }),
           tr("Private and free. One 1.9 GB download."),
@@ -394,6 +403,41 @@ const screens = {
           : link(tr("Decide later"), after),
       ),
     );
+  },
+  async claude() {
+    const sign = line(
+      "go",
+      tr("Sign in"),
+      tr("Uses the Claude sign-in on this computer."),
+    );
+    const next = primary(tr("Continue"), after, { disabled: true });
+    show(
+      copy(
+        tr("Connecting Claude Code"),
+        tr("Requests count toward your Claude plan."),
+        true,
+      ),
+      h(".card.in.d2", null, sign),
+      foot(
+        link(tr("Choose another way"), () => go("ai")),
+        next,
+      ),
+    );
+    const mine = token;
+    try {
+      const connected = await sky.invoke("connect", {
+        connection: "claude",
+        model: claudeModels[0].id,
+      });
+      if (mine !== token) return;
+      prefs = connected;
+      sign.state("ok", tr("Signed in"));
+      next.disabled = false;
+      next.focus();
+    } catch (error) {
+      if (mine !== token) return;
+      sign.state("no", reason(error));
+    }
   },
   async chatgpt() {
     if (trouble) {

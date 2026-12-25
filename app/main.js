@@ -73,6 +73,7 @@ const {
 } = require("./local-services");
 const { WhisperServer } = require("./whisper");
 const { Subscription, Server } = require("./codex");
+const { ClaudeCode, signedIn: claudeSignedIn } = require("./claude");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
 const { TrustedRouter, trustedRouterModels } = require("./trustedrouter");
@@ -1111,6 +1112,9 @@ handle("connect", async (choice) => {
     address === undefined &&
     localServer(next.customBaseUrl) &&
     model !== config.models?.custom;
+  if (connection === "claude" && !(await claudeSignedIn().catch(() => false)))
+    throw Error(tr("Sign in to Claude Code. Run claude auth login."));
+  if (request !== connectionRequest) return null;
   if (
     checkModel ||
     checkLocal ||
@@ -3117,6 +3121,7 @@ function connect() {
     throw Error("Check your " + serviceName(mode) + " API key.");
   const Client = {
     chatgpt: Subscription,
+    claude: ClaudeCode,
     openai: OpenAI,
     google: Google,
     api: Live,

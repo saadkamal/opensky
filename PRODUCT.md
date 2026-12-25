@@ -267,6 +267,7 @@ Opensky doesn’t have an AI of its own. You choose one, and you can change it w
 | **AI-12** | A slow or busy internet connection can still download the private model and reach the online services. Opensky gives each address of a server up to a second to answer before it tries the next one. |
 | **AI-13** | If the private AI needs more than 30 seconds for a picture of your screen, it gets smaller ones until you restart Opensky. That takes less than half the time, but small print is harder for it to read. |
 | **AI-14** | Downloads and online services use the proxy that’s set on your computer, as your browser does. That includes programs such as V2Ray in “system proxy” mode. Opensky notices when you turn them on or off. A server on this computer is always reached directly, and so is one on your network without a secure connection. |
+| **AI-15** | Claude is reached through the Claude Code that you installed and signed in to. Opensky doesn’t sign you in, read its credentials or download it. It starts with no tools of its own, so it can only answer or propose steps, which Opensky checks like any other model’s. Each step starts the program again, so it is slower than a direct connection. |
 
 ### Screens
 

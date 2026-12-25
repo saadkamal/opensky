@@ -1,4 +1,12 @@
 const korean = {
+  "Sign in to Claude Code. Run claude auth login.":
+    "Claude Code에 로그인하세요. claude auth login을 실행하세요.",
+  "Uses the Claude sign-in on this computer.":
+    "이 컴퓨터의 Claude 로그인을 사용합니다.",
+  "Use Claude Code": "Claude Code 사용",
+  "Connecting Claude Code": "Claude Code 연결 중",
+  "Requests count toward your Claude plan.":
+    "요청은 Claude 요금제 사용량에 포함됩니다.",
   "Paused · Open the app in Wayland mode to type.":
     "일시 정지 · 입력하려면 앱을 Wayland 모드로 여세요.",
   "Opensky checks one picture of your screen on this computer, then discards it.":
@@ -928,6 +936,12 @@ const korean = {
 };
 
 const simplifiedChinese = {
+  "Sign in to Claude Code. Run claude auth login.":
+    "请登录 Claude Code。运行 claude auth login。",
+  "Uses the Claude sign-in on this computer.": "使用此电脑上的 Claude 登录。",
+  "Use Claude Code": "使用 Claude Code",
+  "Connecting Claude Code": "正在连接 Claude Code",
+  "Requests count toward your Claude plan.": "请求会计入你的 Claude 套餐用量。",
   "Paused · Open the app in Wayland mode to type.":
     "已暂停 · 请以 Wayland 模式打开应用以便输入。",
   "Opensky checks one picture of your screen on this computer, then discards it.":
@@ -1853,6 +1867,12 @@ const simplifiedChinese = {
 };
 
 const traditionalChinese = {
+  "Sign in to Claude Code. Run claude auth login.":
+    "請登入 Claude Code。執行 claude auth login。",
+  "Uses the Claude sign-in on this computer.": "使用此電腦上的 Claude 登入。",
+  "Use Claude Code": "使用 Claude Code",
+  "Connecting Claude Code": "正在連接 Claude Code",
+  "Requests count toward your Claude plan.": "要求會計入你的 Claude 方案用量。",
   "Paused · Open the app in Wayland mode to type.":
     "已暫停 · 請以 Wayland 模式開啟應用程式以便輸入。",
   "Opensky checks one picture of your screen on this computer, then discards it.":
