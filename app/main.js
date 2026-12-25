@@ -547,6 +547,7 @@ const guard = new Guard({
   scope: windowOnly,
   scrollChanged: scrollCheck(nativeImage),
   multiple,
+  oneStep: () => ["here", "ollama", "studio"].includes(provider()),
   area: sharedArea,
   windowFrame,
   windowAt: () => driver.windowAt?.(guard.signal).catch(() => null),

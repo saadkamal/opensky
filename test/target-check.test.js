@@ -2041,3 +2041,34 @@ test("no name or text of the control is kept", async () => {
   const seen = await desk.guard.observation.focus;
   assert.doesNotMatch(JSON.stringify(seen), /secret/);
 });
+
+test("a single-step model is told to click first and look again, not send two steps", async () => {
+  for (const [step, expected] of [
+    [
+      type,
+      /Click the box where the text belongs first, then look again before typing/,
+    ],
+    [
+      enter,
+      /click the box they are for first, then look again before pressing them/,
+    ],
+  ]) {
+    const desk = desktop({ focus: null });
+    desk.clicks = desk.strokes = null;
+    desk.quiet = () => true;
+    desk.guard.oneStep = () => true;
+    await desk.look();
+    await desk.guard.before(click, fine);
+    await desk.guard.after(click, undefined, {
+      arrived: true,
+      settle: true,
+      hand: { clicks: null, strokes: null, own: {} },
+    });
+    await desk.look();
+    desk.draw("video", 60);
+    const said = await skip(desk, step, [click]);
+    assert.match(said, expected);
+    assert.match(said, /explain what was skipped instead/);
+    assert.doesNotMatch(said, /in the same call/);
+  }
+});

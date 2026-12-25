@@ -174,10 +174,14 @@ const elsewhereNow = (from, to) =>
 const keys = (step) => step.action === "type" || step.action === "press";
 const kindOf = ({ action, text }) =>
   action === "press" ? "press " + String(text).trim().toLowerCase() : action;
-const clickFirst = (step) =>
+const clickFirst = (step, oneStep = false) =>
   step.action === "press"
-    ? "Which window has the keyboard is not known now, even if one looks active. Use a visible button instead of the keys, or click the box they are for first, in the same call."
-    : "Which box has the keyboard is not known now, even if one looks selected. Click the box where the text belongs first, in the same call as the text.";
+    ? oneStep
+      ? "Which window has the keyboard is not known now, even if one looks active. Use a visible button instead of the keys, or click the box they are for first, then look again before pressing them. If that would repeat the last click that ran, explain what was skipped instead."
+      : "Which window has the keyboard is not known now, even if one looks active. Use a visible button instead of the keys, or click the box they are for first, in the same call."
+    : oneStep
+      ? "Which box has the keyboard is not known now, even if one looks selected. Click the box where the text belongs first, then look again before typing. If that would repeat the last click that ran, explain what was skipped instead."
+      : "Which box has the keyboard is not known now, even if one looks selected. Click the box where the text belongs first, in the same call as the text.";
 
 class Guard {
   constructor({
@@ -199,6 +203,7 @@ class Guard {
     strokes = () => null,
     inFront = () => null,
     multiple = () => false,
+    oneStep = () => false,
     area = bounds,
     windowFrame,
     windowAt,
@@ -224,6 +229,7 @@ class Guard {
       strokes,
       inFront,
       multiple,
+      oneStep,
       area,
       windowFrame,
       windowAt,
@@ -1176,7 +1182,7 @@ class Guard {
     return [
       count && `Only the first ${count > 1 ? count + " steps" : "step"} ran.`,
       "The screen changed before the next step, so it was not sent. Remaining actions were skipped. Inspect the new image and decide again.",
-      this.unplaced && clickFirst(step),
+      this.unplaced && clickFirst(step, this.oneStep()),
       count &&
         `${this.unplaced ? "Apart from that click, do" : "Do"} not repeat a step that ran.`,
     ]
@@ -1622,7 +1628,9 @@ class Guard {
       return (
         elsewhere +
         " Remaining actions were skipped." +
-        (pressed && this.unplaced ? " " + clickFirst(hand.keys) : "")
+        (pressed && this.unplaced
+          ? " " + clickFirst(hand.keys, this.oneStep())
+          : "")
       );
     if (unconfirmed)
       return (
