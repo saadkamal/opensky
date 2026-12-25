@@ -233,7 +233,7 @@ class ChatCompletions {
           if (typeof message.content !== "string" || !message.content.trim())
             throw Error("No answer from this model.");
           this.unfinished = null;
-          this.remember(text, message.content);
+          this.remember(text, message.content, message.reasoning_content);
           let answer = message.content;
           if (!dialogue && desktopAsText(answer)) {
             const hint =
@@ -341,11 +341,17 @@ class ChatCompletions {
       this.tr?.(text, values) ?? text.replace("{provider}", values.provider)
     );
   }
-  remember(text, answer) {
+  remember(text, answer, reasoning) {
     this.history = [
       ...this.history,
       { role: "user", content: text || "Previous spoken request" },
-      { role: "assistant", content: answer },
+      {
+        role: "assistant",
+        content: answer,
+        ...(typeof reasoning === "string" && reasoning
+          ? { reasoning_content: reasoning }
+          : {}),
+      },
     ].slice(-8);
   }
   interrupt() {

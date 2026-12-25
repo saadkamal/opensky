@@ -36,6 +36,44 @@ test("null or non-JSON gateway responses report clean provider errors", async ()
   assert.equal(errors[1], "Invalid response from Custom gateway.");
 });
 
+test("reasoning_content stays in history for the next task", async () => {
+  const sent = [],
+    answers = [];
+  const client = makeClient(async (_, { body }) => {
+    sent.push(JSON.parse(body));
+    if (sent.length === 1)
+      return Response.json({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: "The page is open.",
+              reasoning_content: "I checked the page first.",
+            },
+          },
+        ],
+      });
+    return Response.json({
+      choices: [{ message: { role: "assistant", content: "Done." } }],
+    });
+  }, []);
+  client.done = (text) => answers.push(text);
+  await client.ask("Open the page");
+  assert.deepEqual(answers, ["The page is open."]);
+  const expected = {
+    role: "assistant",
+    content: "The page is open.",
+    reasoning_content: "I checked the page first.",
+  };
+  assert.deepEqual(client.history.at(-1), expected);
+  await client.ask("Now open the settings window");
+  assert.ok(sent[1].tools);
+  assert.deepEqual(
+    sent[1].messages.find((message) => message.role === "assistant"),
+    expected,
+  );
+});
+
 test("a correction arrives with the request it interrupts", async () => {
   const errors = [],
     answers = [],
