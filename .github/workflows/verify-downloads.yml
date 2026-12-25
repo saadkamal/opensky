@@ -262,6 +262,10 @@ jobs:
           for bundle in squashfs-root "$prefix"; do
             test -s "$bundle/resources/packaging/omarchy/opensky.lua"
             test -s "$bundle/resources/app.asar.unpacked/app/gnome-portal.py"
+            # Added after 0.9.12
+            if grep -q pipewire.py "$bundle/resources/app.asar.unpacked/app/gnome-portal.py"; then
+              test -s "$bundle/resources/app.asar.unpacked/app/pipewire.py"
+            fi
             xvfb-run -a bash -euo pipefail -s -- "$PWD/$bundle" <<'LAUNCH'
               "$1/opensky" --user-data-dir="$(mktemp -d)" &
               pid=$!
