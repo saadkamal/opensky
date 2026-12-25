@@ -241,10 +241,25 @@ function keepFront(options) {
     },
   };
 }
+// Remote-framebuffer windows (iPhone Mirroring, Screen Sharing, VNC, RDP,
+// TeamViewer) show a remote device inside one host window with no native child
+// controls, so a click's effect can appear elsewhere in that window.
+const remoteFramebuffers = new Set([
+  "com.apple.screencontinuity",
+  "com.apple.screensharing",
+  "com.realvnc.vncviewer",
+  "com.microsoft.rdc.macos",
+  "com.teamviewer.teamviewer",
+]);
+function isRemoteFramebuffer(app) {
+  const id = app?.id;
+  return typeof id === "string" && remoteFramebuffers.has(id.toLowerCase());
+}
 module.exports = {
   keepFront,
   LastApp,
   frontApp,
   frontWindow,
   settledWindow,
+  isRemoteFramebuffer,
 };
