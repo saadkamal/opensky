@@ -10,6 +10,7 @@ const {
 const { referenceStep, usesReference } = require("../commands");
 const { unsupported } = require("../window-only");
 const { cost, needsHand } = require("./cost");
+const { isRemoteFramebuffer } = require("./front");
 
 const uncertain =
   "No visible change. Inspect the next image. Do not repeat this input or assume it worked.";
@@ -1344,6 +1345,16 @@ class Guard {
       step.action.includes("click") &&
       Number.isFinite(step.x) &&
       Number.isFinite(step.y);
+    const remoteFramebuffer =
+      local && !target && isRemoteFramebuffer(this.front?.());
+    const focus =
+      remoteFramebuffer && observation.focus ? await observation.focus : null;
+    signal.throwIfAborted();
+    const priorFocus = remoteFramebuffer
+      ? (focus ?? (await this.focused()))
+      : null;
+    signal.throwIfAborted();
+    const windowArea = overlap(priorFocus?.frame, everything);
     const scrolling =
       step.action === "scroll" && this.scrollChanged && hand?.scroll;
     let field = step.action === "type" && this.aimed?.field;
@@ -1353,9 +1364,13 @@ class Guard {
       // The text goes on from there, so look for it in the whole window.
       if (tiny(field)) field = overlap(frame, everything);
     }
+    const clickUnchanged = (frame) =>
+      this.patchMatches(earlier, frame, step) &&
+      (!windowArea ||
+        this.patchMatches(earlier, frame, { action: "wait" }, windowArea));
     const unchanged = (frame) =>
       frame === earlier ||
-      (local && this.patchMatches(earlier, frame, step)) ||
+      (local && clickUnchanged(frame)) ||
       (scrolling &&
         !this.scrollChanged(earlier, frame, {
           ...scrolling,
@@ -1431,7 +1446,9 @@ class Guard {
       const [rounds, limit] = opening
         ? [patience ? 45 : 10, 2000]
         : local
-          ? [6, 1200]
+          ? remoteFramebuffer
+            ? [12, 2400]
+            : [6, 1200]
           : looking
             ? [5, 1000]
             : late
@@ -1443,7 +1460,7 @@ class Guard {
       let quiet = 0,
         moved = looking && turned();
       for (let i = 0; i < rounds; i++) {
-        await this.delay(100);
+        await this.delay(remoteFramebuffer ? 200 : 100);
         signal.throwIfAborted();
         const last = frame,
           from = at;
