@@ -1157,3 +1157,168 @@ test("open aliases resolve to listed programs and still run without review", () 
     assert.equal(needsReview(step), false, text);
   }
 });
+
+test("remote-framebuffer click confirms via windowArea pixel diff when click patch is unchanged", async () => {
+  const { isRemoteFramebuffer } = require("../app/controls/front");
+  assert.equal(isRemoteFramebuffer({ id: "com.apple.ScreenContinuity" }), true);
+  assert.equal(isRemoteFramebuffer({ id: "com.google.Chrome" }), false);
+  assert.equal(isRemoteFramebuffer(null), false);
+
+  const phoneFrame = { x: 100, y: 100, width: 300, height: 600 };
+  const { guard } = setup({
+    snapshot: () => view(),
+    screen: ["before", "lcd-updated"],
+  });
+  guard.front = () => ({
+    id: "com.apple.ScreenContinuity",
+    name: "iPhone Mirroring",
+  });
+  guard.access.focus = async () => ({ window: "iphone", frame: phoneFrame });
+  const calls = [];
+  guard.patchMatches = (baseline, current, step, area) => {
+    calls.push({ baseline, current, action: step.action, area });
+    // 240x108 click patch stays unchanged, while windowArea sees the LCD change.
+    if (!area) return true;
+    return current === "before";
+  };
+  await guard.observe("before");
+  const said = await guard.after(click, false, { arrived: true });
+  assert.match(said, /screen changed/);
+  assert.equal(guard.unverified, false);
+  assert.equal(guard.unverifiedClick, false);
+  assert.ok(
+    calls.some(
+      (c) =>
+        c.action === "wait" &&
+        c.area &&
+        Math.abs(c.area.w - 250) < 1 &&
+        Math.abs(c.area.h - 750) < 1,
+    ),
+  );
+});
+
+test("remote-framebuffer click does not confirm from motion outside windowArea or missing windowArea", async () => {
+  const phoneFrame = { x: 100, y: 100, width: 300, height: 600 };
+  const { guard } = setup({
+    snapshot: () => view(),
+    screen: ["clock-tick", "clock-tick"],
+  });
+  guard.front = () => ({
+    id: "com.apple.ScreenContinuity",
+    name: "iPhone Mirroring",
+  });
+  guard.access.focus = async () => ({ window: "iphone", frame: phoneFrame });
+  guard.patchMatches = (_baseline, _current, step, area) => {
+    // Both the click patch and the phone windowArea stayed identical.
+    if (step.action === "click") return true;
+    if (area) return true;
+    return false;
+  };
+  await guard.observe("before");
+  const said = await guard.after(click, true);
+  assert.match(said, /No visible change near the click/);
+  assert.equal(guard.unverified, true);
+  assert.equal(guard.unverifiedClick, true);
+
+  // Even when a final click arrived, motion only outside windowArea keeps unverifiedClick true.
+  const arrivedOutside = setup({
+    snapshot: () => view(),
+    screen: ["clock-tick", "clock-tick"],
+  }).guard;
+  arrivedOutside.front = () => ({ id: "com.apple.ScreenContinuity" });
+  arrivedOutside.access.focus = async () => ({
+    window: "iphone",
+    frame: phoneFrame,
+  });
+  arrivedOutside.patchMatches = (_baseline, _current, step, area) => {
+    if (step.action === "click") return true;
+    return !!area;
+  };
+  await arrivedOutside.observe("before");
+  await arrivedOutside.after(click, false, { arrived: true });
+  assert.equal(arrivedOutside.unverifiedClick, true);
+
+  // Without windowArea, only the click-patch check runs (never a full-screen wait check).
+  const noArea = setup({
+    snapshot: () => view(),
+    screen: ["clock-tick", "clock-tick"],
+  }).guard;
+  noArea.front = () => ({ id: "com.apple.ScreenSharing" });
+  noArea.access.focus = async () => ({ window: "vnc", frame: null });
+  const waitAreas = [];
+  noArea.patchMatches = (_baseline, _current, step, area) => {
+    if (step.action === "wait") waitAreas.push(area);
+    return true;
+  };
+  await noArea.observe("before");
+  await noArea.after(click, true);
+  assert.deepEqual(waitAreas, []);
+  assert.equal(noArea.unverified, true);
+  assert.equal(noArea.unverifiedClick, true);
+});
+
+test("remote-framebuffer click settles delayed response up to 2400 ms while native apps keep 1200 ms budget", async () => {
+  const phoneFrame = { x: 100, y: 100, width: 300, height: 600 };
+  let remoteElapsed = 0;
+  const remote = setup({ snapshot: () => view() }).guard;
+  remote.front = () => ({ id: "com.apple.ScreenContinuity" });
+  remote.access.focus = async () => ({ window: "iphone", frame: phoneFrame });
+  remote.delay = async (ms) => {
+    remoteElapsed += ms;
+  };
+  remote.read = async () => (remoteElapsed < 1500 ? "before" : "lcd-updated");
+  remote.patchMatches = (a, b, step, area) => {
+    if (a === b) return true;
+    if (step.action === "click") return true;
+    return area ? false : true;
+  };
+  await remote.observe("before");
+  const remoteSaid = await remote.after(click, false, {
+    arrived: true,
+    settle: true,
+  });
+  assert.match(remoteSaid, /screen changed/);
+  assert.equal(remote.unverified, false);
+  assert.equal(remote.unverifiedClick, false);
+  assert.ok(
+    remoteElapsed > 1200 && remoteElapsed <= 2400,
+    String(remoteElapsed),
+  );
+
+  // If remote-framebuffer truly never changes after 2400 ms, unverified/retry remains active.
+  let stalledElapsed = 0;
+  const stalled = setup({ snapshot: () => view() }).guard;
+  stalled.front = () => ({ id: "com.apple.ScreenContinuity" });
+  stalled.access.focus = async () => ({ window: "iphone", frame: phoneFrame });
+  stalled.delay = async (ms) => {
+    stalledElapsed += ms;
+  };
+  stalled.read = async () => "before";
+  await stalled.observe("before");
+  await stalled.before(click, noop);
+  const stalledSaid = await stalled.after(click, false, {
+    arrived: true,
+    settle: true,
+  });
+  assert.match(stalledSaid, /No visible change near the click/);
+  assert.equal(stalled.unverifiedClick, true);
+  assert.ok(stalled.retry !== null);
+  assert.ok(stalledElapsed >= 2400, String(stalledElapsed));
+
+  // Standard native app keeps [6, 1200] ms budget and 240x108 click-patch check.
+  let nativeElapsed = 0;
+  const native = setup({ snapshot: () => view() }).guard;
+  native.front = () => ({ id: "com.google.Chrome", name: "Google Chrome" });
+  native.access.focus = async () => ({ window: "browser", frame: phoneFrame });
+  native.delay = async (ms) => {
+    nativeElapsed += ms;
+  };
+  native.read = async () => (nativeElapsed < 1500 ? "before" : "after");
+  await native.observe("before");
+  const nativeSaid = await native.after(click, false, {
+    settle: true,
+  });
+  assert.match(nativeSaid, /No visible change near the click/);
+  assert.equal(native.unverified, true);
+  assert.ok(nativeElapsed <= 1200, String(nativeElapsed));
+});
