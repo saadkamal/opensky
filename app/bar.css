@@ -30,6 +30,11 @@
   text-overflow: ellipsis;
   user-select: text;
 }
+#prompt:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
 #prompt::placeholder {
   color: var(--color-text-3);
   opacity: 1;
