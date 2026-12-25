@@ -674,6 +674,61 @@ app
     }
     assert(!JSON.stringify(google).includes("AIza"));
     assert(!JSON.stringify(saved()).includes("AIza"));
+    // Looking at the ChatGPT screen must not switch to it. The sign-in is
+    // already there, so readiness finishes on its own. Only Continue does.
+    {
+      const codexServer = require("../app/codex").Server;
+      const accountWas = codexServer.prototype.account;
+      const requestWas = codexServer.prototype.request;
+      codexServer.prototype.account = async () => true;
+      codexServer.prototype.request = async () => ({
+        data: [
+          {
+            model: "gpt-6.1-terra",
+            inputModalities: ["text", "image"],
+            isDefault: true,
+          },
+        ],
+      });
+      try {
+        await run(
+          'sky.invoke("connect", { connection: "here", model: "qwen3-vl-2b" })',
+        );
+        assert.equal((await prefs()).provider, "here");
+        await open("switch");
+        await run(row("ChatGPT") + ".click()");
+        await until(() => setupWindow()?.isVisible(), "setup for ChatGPT", 30);
+        await until(
+          () => setup('step === "chatgpt" && single'),
+          "the ChatGPT screen",
+        );
+        await until(
+          () => setup('!$("next").disabled'),
+          "ChatGPT to be ready to choose",
+        );
+        assert.equal(
+          (await prefs()).provider,
+          "here",
+          "Opening the ChatGPT screen switched the AI by itself",
+        );
+        await setup('$("next").click()');
+        await until(
+          () => !setupWindow(),
+          "setup to close after choosing ChatGPT",
+        );
+        await check('prefs.provider === "chatgpt"');
+        assert.equal((await prefs()).model, "gpt-6.1-terra");
+      } finally {
+        codexServer.prototype.account = accountWas;
+        codexServer.prototype.request = requestWas;
+      }
+      // Put Gemini back for the checks that follow.
+      await run(
+        'sky.invoke("connect", { connection: "gemini", model: "gemini-4-live" })',
+      );
+      await check('prefs.provider === "gemini"');
+      console.log("Viewing ChatGPT setup keeps the current AI until Continue");
+    }
     // Moving to a service without a key is refused, and keeps the old one.
     await assert.rejects(
       run(

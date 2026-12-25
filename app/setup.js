@@ -436,6 +436,25 @@ const screens = {
     );
     const mine = token;
     const current = () => mine === token;
+    // The click is the choice. Arriving here only gets ChatGPT ready, so
+    // the AI that already works stays in place until Continue is pressed.
+    const use = async (best) => {
+      if (!current()) return;
+      next.disabled = true;
+      try {
+        prefs = await sky.invoke("connect", {
+          connection: "chatgpt",
+          model: best.id,
+        });
+        if (!current()) return;
+      } catch (error) {
+        if (!current()) return;
+        $("sub").textContent = tr(reason(error));
+        next.disabled = false;
+        return;
+      }
+      after();
+    };
     onConnector = ({ done, total }) => {
       if (!current()) return;
       progress.hidden = false;
@@ -461,17 +480,12 @@ const screens = {
           .find(Boolean) || models[0];
       if (!best)
         throw Error("Your plan has no model that can see the screen yet.");
-      prefs = await sky.invoke("connect", {
-        connection: "chatgpt",
-        model: best.id,
-      });
-      if (!current()) return;
       pick.state("ok", modelName(best.id));
-      view.querySelector("h1").textContent = tr("ChatGPT is connected");
       $("sub").textContent = tr(
         "Opensky picked {model}. You can change it in Settings.",
         { model: modelName(best.id) },
       );
+      next.onclick = () => use(best);
       next.disabled = false;
       next.focus();
     } catch (error) {
