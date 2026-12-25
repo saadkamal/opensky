@@ -46,18 +46,19 @@ function needsReview(step) {
   // A control's name comes from the active app and cannot establish intent.
   if (step.action.includes("click")) return true;
   if (step.action === "press") return !safeKey.test(step.text);
-  return ["record", "copy_region", "type"].includes(step.action);
+  return ["record", "copy_region", "type", "drag"].includes(step.action);
 }
 const mutates = (s) =>
   s.action.includes("click") ||
-  ["type", "press", "scroll", "open"].includes(s.action);
+  ["type", "press", "scroll", "open", "drag"].includes(s.action);
 // The result of a click, scroll or app change cannot be the picture used to
 // choose a subsequent point. So a plan runs up to that click, and the AI looks
 // again before it decides about the rest.
 function upToNextLook(steps) {
   let changes = false;
   const end = steps.findIndex((step) => {
-    if (changes && step.action.includes("click")) return true;
+    if (changes && (step.action.includes("click") || step.action === "drag"))
+      return true;
     changes ||= mutates(step);
     return false;
   });
@@ -67,7 +68,7 @@ function upToNextLook(steps) {
     note: `Step ${end + 1} and later were not sent. A click needs a picture from after the last change. Inspect the new image and decide about the rest again.`,
   };
 }
-function signature({ action, x, y, dy, text }, item) {
+function signature({ action, x, y, toX, toY, dy, text }, item) {
   if (action.includes("click")) {
     if (!item) {
       return Number.isFinite(x) && Number.isFinite(y)
@@ -76,6 +77,7 @@ function signature({ action, x, y, dy, text }, item) {
     }
     return JSON.stringify([action, item.target.window, item.target.control.id]);
   }
+  if (action === "drag") return JSON.stringify([action, x, y, toX, toY]);
   if (action === "scroll") return JSON.stringify([action, dy]);
   return JSON.stringify([action, text]);
 }

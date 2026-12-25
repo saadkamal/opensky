@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { modelTool, validate, InvalidPlan } = require("../app/commands");
 const { View } = require("../app/zoom");
+const { needsReview, mutates, upToNextLook } = require("../app/controls/guard");
 
 test("desktop tool exposes drag and validates start/end coordinates", () => {
   const tool = modelTool({});
@@ -75,4 +76,19 @@ test("zoom resolve maps drag start and end points and checks bounds", () => {
       ]),
     /Invalid drag target|Invalid position/,
   );
+});
+
+test("guard treats drag as mutating, reviewable, and needing a fresh look", () => {
+  const drag = { action: "drag", x: 100, y: 100, toX: 400, toY: 400 };
+  const click = { action: "click", x: 500, y: 500 };
+  assert.equal(needsReview(drag), true);
+  assert.equal(mutates(drag), true);
+
+  const afterDrag = upToNextLook([drag, click]);
+  assert.deepEqual(afterDrag.steps, [drag]);
+  assert.match(afterDrag.note, /not sent/i);
+
+  const afterClick = upToNextLook([click, drag]);
+  assert.deepEqual(afterClick.steps, [click]);
+  assert.match(afterClick.note, /not sent/i);
 });
