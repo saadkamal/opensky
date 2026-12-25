@@ -29,6 +29,7 @@ class TrustedRouter extends WhisperGateway {
   static stream = true;
   static label = "TrustedRouter";
   static endpoint = base + "/chat/completions";
+  static headers = { "X-Title": "Opensky" };
 }
 
 module.exports = { TrustedRouter, trustedRouterModels };

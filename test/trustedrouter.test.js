@@ -126,6 +126,7 @@ test("a TrustedRouter screen request streams using the separate bearer key", asy
         options.headers.Authorization,
         "Bearer synthetic-trustedrouter",
       );
+      assert.equal(options.headers["X-Title"], "Opensky");
       const body = JSON.parse(options.body);
       assert.equal(body.model, model);
       assert.equal(body.stream, true);
