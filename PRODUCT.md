@@ -491,7 +491,7 @@ Opensky understands many short requests by itself. They run at once, don’t nee
 | Rule | What must stay true |
 | --- | --- |
 | **CMD-1** | The whole sentence has to match. “Scroll down and then send it” isn’t a built-in command, so it goes to your AI in one piece. When Gemini Live has heard exactly “open a new tab” before the first action, it can send only the open-tab shortcut, once. The transcript alone sends no keys and the usual reviews still apply. |
-| **CMD-2** | “Hey Opensky”, “can you” and “please” are fine, but not needed. “Hey Opensky” doesn’t turn on the microphone. |
+| **CMD-2** | “Hey Opensky”, “can you” and “please” are fine, but not needed. The greeting can end with a comma, a period or an exclamation mark. “Hey Opensky” doesn’t turn on the microphone. |
 | **CMD-3** | Built-in commands that you say or type run without a question, because you asked for exactly that. |
 | **CMD-4** | What comes after `type` is typed as it is, even if it looks like a command. |
 | **CMD-5** | “A little more” only works within 15 seconds of scrolling, and it scrolls the same way. |
