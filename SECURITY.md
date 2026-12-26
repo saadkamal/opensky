@@ -147,7 +147,7 @@ Opensky decides on this computer, using:
 - the app in front. Return runs a command in a terminal and sends a message in a chat app
 - the key, such as Delete in File Explorer or Command + Delete
 
-A model must also say what each step causes. If any step omits that information or names an unknown effect, Opensky rejects the whole group before acting. ChatGPT, the private AI, an AI behind an API key or your own server can then send one corrected group, which goes through every check again. A declared effect can only add a question. Opensky still checks the app and the control independently.
+A model must also say what each step causes. If any step omits that information or names an unknown effect, Opensky rejects the whole group before acting. The AI can then send a corrected group, never twice in a row, which goes through every check again. A declared effect can only add a question. Opensky still checks the app and the control independently.
 
 **This can still miss something.** A page can give a button a harmless name, or draw one Opensky can’t read. If it can’t read the button, a model that was tricked by the page could call the click harmless. **Every click and keystroke** asks before each click, text entry, recording, copied screen region and most shortcuts. Use it for anything sensitive. **Never** turns the questions off. A misread request or malicious page could then trigger an action you didn’t intend.
 

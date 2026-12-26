@@ -397,6 +397,15 @@ class InvalidCloseup extends InvalidPlan {
   }
 }
 
+// The answer to a call that can't run, for an AI in a live conversation.
+const planAgain = ({ message, hint }) =>
+  [
+    `Nothing ran. ${message.replace(/\.$/, "")}.`,
+    hint,
+    "Do not repeat earlier actions. Send a corrected plan in a new desktop call, or answer if no action is needed.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 // Each call needs its own picture. If several come at once, the first one runs,
 // and the AI hears this about the others.
 const oneAtATime =
@@ -577,6 +586,7 @@ module.exports = {
   repeats,
   referenceStep,
   modelSteps,
+  planAgain,
   modelTool,
   validate,
   validateModel,
