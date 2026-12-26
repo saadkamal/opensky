@@ -118,6 +118,8 @@ const korean = {
   Checking: "확인 중",
   "The download stopped. What’s here is kept. Check your internet connection, then carry on.":
     "다운로드가 중단되었습니다. 받은 내용은 보관됩니다. 인터넷 연결을 확인한 뒤 계속하세요.",
+  "Opensky couldn’t verify the server’s certificate. Check this computer’s clock, or ask whoever runs your network.":
+    "다운로드 서버의 인증서를 확인할 수 없습니다. 이 컴퓨터의 날짜와 시간을 확인하거나 네트워크 관리자에게 문의하세요.",
   "Check again": "다시 확인",
   Resume: "이어받기",
   "This needs the Opensky app for macOS or Windows. Connect Ollama or another server instead.":
@@ -1043,6 +1045,8 @@ const simplifiedChinese = {
   Checking: "正在检查",
   "The download stopped. What’s here is kept. Check your internet connection, then carry on.":
     "下载已停止。已下载的部分会保留。请检查网络连接，然后继续。",
+  "Opensky couldn’t verify the server’s certificate. Check this computer’s clock, or ask whoever runs your network.":
+    "无法验证下载服务器的证书。请检查这台电脑的日期和时间，或联系网络管理员。",
   "Check again": "重新检查",
   Resume: "继续下载",
   "This needs the Opensky app for macOS or Windows. Connect Ollama or another server instead.":
@@ -1988,6 +1992,8 @@ const traditionalChinese = {
   Checking: "正在檢查",
   "The download stopped. What’s here is kept. Check your internet connection, then carry on.":
     "下載已停止。已下載的部分會保留。請檢查網路連線，然後繼續。",
+  "Opensky couldn’t verify the server’s certificate. Check this computer’s clock, or ask whoever runs your network.":
+    "無法驗證下載伺服器的憑證。請檢查這台電腦的日期和時間，或聯絡網路管理員。",
   "Check again": "重新檢查",
   Resume: "繼續下載",
   "This needs the Opensky app for macOS or Windows. Connect Ollama or another server instead.":

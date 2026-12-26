@@ -417,6 +417,24 @@ test("a connection that keeps bringing next to nothing doesn't go on forever", a
   assert.equal(calls, 5);
 });
 
+test("a download whose server can’t be verified says so at once", async (t) => {
+  const file = path.join(folder(t), "model");
+  let calls = 0;
+  await assert.rejects(
+    download(item, file, {
+      delay: async () => {},
+      request: async () => {
+        if (++calls === 1) return reply(body.subarray(0, 100));
+        const cause = { code: "SELF_SIGNED_CERT_IN_CHAIN" };
+        throw Object.assign(TypeError("fetch failed"), { cause });
+      },
+    }),
+    { kind: "certificate" },
+  );
+  assert.equal(calls, 2, "trying again can’t help");
+  assert.equal(fs.statSync(file + ".part").size, 100);
+});
+
 test("cancelling while a download waits to carry on ends it", async (t) => {
   const controller = new AbortController();
   let calls = 0;
@@ -751,6 +769,41 @@ test("every problem names a way forward", () => {
     ["usage limit reached", "chatgpt", "limit", "setup:ai"],
     ["Check your OpenAI API key.", "openai", "key", "setup:key"],
     ["fetch failed", "openai", "offline", "retry"],
+    // The service answered, or took the request and then didn't. Neither the
+    // internet nor the key has to do with it.
+    ["OpenAI returned 503.", "openai", "failed", "retry"],
+    ["Custom gateway returned 500.", "custom", "failed", "retry"],
+    ["{provider} timed out. Try again.", "deepseek", "failed", "retry"],
+    ["{provider} timed out. Try again.", "custom", "server", "retry"],
+    [
+      "OpenAI Realtime is temporarily unavailable. Try again shortly.",
+      "api",
+      "failed",
+      "retry",
+    ],
+    ["OpenAI Realtime refused the connection.", "api", "failed", "retry"],
+    [
+      "Gemini Live is temporarily unavailable. Try again shortly.",
+      "gemini",
+      "failed",
+      "retry",
+    ],
+    ["Gemini Live refused the connection (500).", "gemini", "failed", "retry"],
+    [
+      "Gemini Live timed out. Start again to retry.",
+      "routerlive",
+      "failed",
+      "retry",
+    ],
+    ["Codex timed out during turn/start", "chatgpt", "failed", "retry"],
+    // Here, nothing got through.
+    ["Gemini Live connection timed out.", "gemini", "offline", "retry"],
+    [
+      "OpenAI Realtime connection timed out. Try again.",
+      "api",
+      "offline",
+      "retry",
+    ],
     ["fetch failed", "custom", "server", "retry"],
     ["fetch failed", "here", "onDevice", "retry"],
     ["Local server timed out", "here", "onDevice", "retry"],

@@ -9,6 +9,7 @@ const { once } = require("node:events");
 const WebSocket = require("ws");
 const { trustSystem } = require("../app/certificates");
 const { inspectServer } = require("../app/connections");
+const { download } = require("../app/download");
 
 test("keeps the app's own certificates and adds this computer's once", () => {
   const used = [];
@@ -130,4 +131,8 @@ test("connects through a certificate only this computer trusts", async (t) => {
       inspectServer(`https://${stranger}/v1`, "", fetch, name),
       /^Error: Could not verify the localhost server certificate\./,
     );
+  const model = { url: `https://${stranger}/model`, size: 5, digest: "" };
+  await assert.rejects(download(model, path.join(folder, "model")), {
+    kind: "certificate",
+  });
 });
