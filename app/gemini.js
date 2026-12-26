@@ -15,6 +15,7 @@ const { matchLabel, readWords } = require("./pointing");
 const { isLoud } = require("./speech");
 const { google, router, nextStep, spokenAgain } = require("./gemini-wire");
 const { liveModels } = require("./providers");
+const { untrusted } = require("./certificates");
 const { googleLocationError } = require("./trouble");
 const { ProxiedSocket } = require("./proxy");
 
@@ -38,6 +39,8 @@ function finalReply({ reply, written, splits }) {
 // Before the socket opens, a transport error says nothing about the API key.
 // Match only known codes. The error text can contain a credential or URL.
 function openingFailure(code) {
+  if (untrusted(code))
+    return "Could not verify the Gemini Live server certificate. Check your device clock or contact your network administrator.";
   switch (code) {
     case "ECONNREFUSED":
       return "The Gemini Live connection was refused. Check your network or proxy settings.";
@@ -45,19 +48,6 @@ function openingFailure(code) {
     case "EHOSTUNREACH":
     case "ENETDOWN":
       return "Could not reach Gemini Live. Check your network or proxy settings.";
-    case "CERT_NOT_YET_VALID":
-    case "CERT_HAS_EXPIRED":
-    case "CERT_REVOKED":
-    case "CERT_UNTRUSTED":
-    case "CERT_REJECTED":
-    case "CERT_SIGNATURE_FAILURE":
-    case "DEPTH_ZERO_SELF_SIGNED_CERT":
-    case "SELF_SIGNED_CERT_IN_CHAIN":
-    case "UNABLE_TO_GET_ISSUER_CERT":
-    case "UNABLE_TO_GET_ISSUER_CERT_LOCALLY":
-    case "UNABLE_TO_VERIFY_LEAF_SIGNATURE":
-    case "ERR_TLS_CERT_ALTNAME_INVALID":
-      return "Could not verify the Gemini Live server certificate. Check your device clock or contact your network administrator.";
     default:
       return "Gemini Live connection failed. Try again.";
   }
