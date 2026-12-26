@@ -52,6 +52,10 @@ function kind(message, connection) {
   }
   if (/rate limit|quota|more credits|usage limit/i.test(message))
     return "limit";
+  // Speech has a program of its own, whichever AI answers. Its messages say
+  // what to do.
+  if (/whisper|^Voice (?:couldn’t start|stopped)/i.test(message))
+    return "other";
   if (connection === "here" && /download/i.test(message)) return "missing";
   if (
     /network|DNS|could not (?:reach|resolve)|timed out|refused|disconnected|lost the connection|fetch failed|connection failed/i.test(
