@@ -254,8 +254,8 @@ test("“Press Next” means a button, not the Page Down key", () => {
     "Hey Opensky, please press Next",
     "press prior",
   ])
-    assert.equal(local(input), undefined, input);
-  assert.deepEqual(local("press page down"), {
+    assert.equal(new LocalCommands().match(input), undefined, input);
+  assert.deepEqual(new LocalCommands().match("press page down"), {
     action: "press",
     text: "pagedown",
   });
