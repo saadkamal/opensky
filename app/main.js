@@ -3213,7 +3213,9 @@ function connect() {
       // that out for 0.15 seconds after the bar is gone.
       const named =
         driver.hypr && contains(bar.getBounds(), screen.getCursorScreenPoint());
-      settled = delay(named ? 200 : 55);
+      // Windows still sends pictures with the bar for a moment. Opensky would
+      // take it for a change on the screen and not send the step.
+      settled = delay(named ? 200 : windows ? pictureLag : 55);
     }
   }
   // The image stays bound to its original target while the bar is visible.

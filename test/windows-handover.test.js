@@ -342,6 +342,7 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
         barFocused: () => barFocused(),
         barTyped: (input) => barTyped(input),
         set busy(value) { busy = value; },
+        set asks(value) { config.reviewMode = value; },
         set previous(value) { previous = value; },
         get voice() { return voice; },
       };`,
@@ -2305,6 +2306,26 @@ test("a local reply can act once with the bar out of the way", async (t) => {
   assert.deepEqual(desk.sent, [["click"]]);
   assert.equal(desk.visibleAtClick, false);
   assert.equal(desk.bar.isVisible(), true);
+});
+
+test("the bar has left the late pictures of Windows before a step is checked", async (t) => {
+  const { desk, reply } = await localReply(t);
+  const { hide } = desk.bar;
+  let gone = Infinity;
+  desk.bar.hide = () => {
+    gone = desk.now;
+    return hide();
+  };
+  // What changes on the screen reaches its pictures up to 113 ms later.
+  Object.defineProperty(desk, "frame", {
+    get: () =>
+      "data:image/jpeg;base64," +
+      (desk.now < gone + 113 ? "YmFy" : desk.sent.length ? "ZGVm" : "YWJj"),
+  });
+  desk.api.asks = "never";
+  await reply({ action: "press", text: "ctrl+t", effect: "none" });
+  assert.deepEqual(desk.sent, [["editor", "ctrl+t"]]);
+  assert.equal(desk.ended.at(-1).text, "Done");
 });
 
 test("Stop or new speech during a local reply invalidates the old action", async (t) => {
