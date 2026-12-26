@@ -222,11 +222,12 @@ function cost(step, { item: target, app, platform = process.platform } = {}) {
 }
 
 // A video playing on this computer could say “Allow”. Money, deletion and
-// terminal commands need a hand, and so does a click nobody can name.
-function needsHand(step, kind, item) {
+// terminal commands need a hand, and so do keys nobody knows. For a click that
+// nobody can name, the question shows a picture, and the voice is enough.
+function needsHand(step, kind) {
   return (
-    ["pay", "delete", "run", "unknown"].includes(kind) ||
-    (step.action.includes("click") && !command(item))
+    ["pay", "delete", "run"].includes(kind) ||
+    (kind === "unknown" && !step.action.includes("click"))
   );
 }
 module.exports = { cost, effects, named, needsHand, terminals };
