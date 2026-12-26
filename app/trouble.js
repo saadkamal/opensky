@@ -44,6 +44,8 @@ function kind(message, connection) {
     if (/usage limit|rate limit|quota|limit reached/i.test(message))
       return "limit";
   }
+  // Its advice names the network too, but the server did answer.
+  if (/server certificate/.test(message)) return "other";
   if (/API key|provider key|\bsk-/i.test(message)) {
     // Some services fold a lost connection into their advice about the key.
     if (!/network/i.test(message)) return "key";

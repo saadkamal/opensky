@@ -781,6 +781,23 @@ test("every problem names a way forward", () => {
   assert.equal(unanswered("timeout", "pay", tr).right.act, "carry");
 });
 
+test("a certificate that can’t be verified isn’t shown as a lost connection", () => {
+  const { tables } = require("../app/i18n");
+  const messages = Object.keys(tables.ko).filter((text) =>
+    text.includes("server certificate"),
+  );
+  assert.equal(messages.length, 3);
+  for (const original of messages)
+    for (const connection of ["openai", "gemini", "openrouter", "custom"])
+      for (const text of [original, tables.ko[original]]) {
+        const message = text.replace("{provider}", "Example");
+        const options = { connection, platform: "linux", tr, original };
+        const page = trouble(message, options);
+        assert.equal(page.text, message, connection);
+        assert.equal(page.right.act, "retry");
+      }
+});
+
 test("a window can only store the settings it is meant to change", () => {
   assert.equal(setOption({}, "reviewMode", "all").reviewMode, "all");
   assert.equal(setOption({ a: 1 }, "show", "dock").a, 1);
