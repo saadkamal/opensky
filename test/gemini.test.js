@@ -424,6 +424,10 @@ test("a plan that can't run is answered, stops its whole group and leaves Gemini
         { action: "click", x: 1920, y: 5, effect: "none" },
         /Invalid position\. Give x and y from 0 to 1000/,
       ],
+      [
+        { action: "double_click", text: "Blender", effect: "none" },
+        /Invalid position\. Give x and y from 0 to 1000/,
+      ],
     ]) {
       const { bot, actions, answers, errors } = setup(t, provider);
       const ws = await start(bot);

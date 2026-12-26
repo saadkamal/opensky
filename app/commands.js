@@ -559,6 +559,15 @@ function validateModel(steps) {
   validate(steps);
   if (steps.some((step) => !effects.includes(step.effect)))
     throw new InvalidEffect("The model sent an invalid response.");
+  // A click without a place lands wherever the person's mouse is. If it names
+  // a target, that isn't what the AI meant, unless it moved there itself.
+  let moved = false;
+  for (const { action, x, text } of steps) {
+    const named = typeof text === "string" && text.trim();
+    if (action.includes("click") && x == null && named && !moved)
+      throw new InvalidPosition("Invalid position");
+    moved ||= action === "move";
+  }
   return steps;
 }
 module.exports = {

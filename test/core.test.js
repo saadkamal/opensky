@@ -1,7 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
-const { validate, local, longPause } = require("../app/commands");
+const {
+  validate,
+  validateModel,
+  local,
+  longPause,
+} = require("../app/commands");
 const Live = require("../app/realtime");
 class Socket extends EventEmitter {
   readyState = 0;
@@ -73,6 +78,24 @@ test("reject malformed actions before executing a batch", () => {
   ])
     assert.throws(() => validate([{ action: "click" }, step]));
   validate([local("screenshot"), local("record 3")]);
+});
+test("an AI can't click a named target without saying where it is", () => {
+  const steps = (...list) => list.map((s) => ({ effect: "none", ...s }));
+  for (const action of ["click", "double_click", "right_click"]) {
+    const named = { action, text: "YouTube" };
+    for (const before of [[], [{ action: "press", text: "tab" }]])
+      assert.throws(() => validateModel(steps(...before, named)), {
+        message: "Invalid position",
+        hint: /^Give x and y from 0 to 1000/,
+      });
+    // With a place, right after its own move, or meant for the pointer itself.
+    validateModel(steps({ ...named, x: 50, y: 60 }));
+    validateModel(steps({ action: "move", x: 50, y: 60 }, named));
+    validateModel(steps({ action }));
+    validateModel(steps({ action, text: "" }));
+  }
+  // What a person says or learned stays as it is.
+  validate([{ action: "click", text: "YouTube" }]);
 });
 test("cold request queues behind configuration and batches feedback on same socket", async () => {
   const { client, events, ws } = setup();
