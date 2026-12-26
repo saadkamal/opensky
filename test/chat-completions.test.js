@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { CustomGateway } = require("../app/vercel");
 const { translate } = require("../app/i18n");
 const { longPause } = require("../app/commands");
+const { trouble } = require("../app/trouble");
 
 function makeClient(request, errors) {
   return new CustomGateway(
@@ -468,13 +469,15 @@ test("an unknown tool or a repeated call stops all calls that came with it", asy
     [[null], /Unsupported tool request/],
   ]) {
     const errors = [];
-    await makeClient(
-      async () =>
-        Response.json({
-          choices: [{ message: { tool_calls: [good, ...others] } }],
-        }),
-      errors,
-    ).ask("Scroll down");
+    let calls = 0;
+    await makeClient(async () => {
+      // A correction needs a new ID.
+      const fresh = (call) =>
+        call?.id ? { ...call, id: call.id + calls } : call;
+      const tool_calls = [good, ...others].map(fresh);
+      calls++;
+      return Response.json({ choices: [{ message: { tool_calls } }] });
+    }, errors).ask("Scroll down");
     assert.equal(errors.length, 1);
     assert.match(errors[0], expected);
   }
@@ -636,4 +639,260 @@ test("remembered history without reasoning_content keeps its exact shape", async
   );
   assert.ok(remembered, "the first answer is remembered");
   assert.deepEqual(remembered, { role: "assistant", content: "Done." });
+});
+
+// Replies that Opensky can’t use, each in one piece and as a stream.
+const click = (x) => ({ action: "click", x, y: 250, effect: "none" });
+const desktop = (id, steps, more) => ({
+  id,
+  type: "function",
+  function: { name: "desktop", arguments: JSON.stringify({ steps }) },
+  ...more,
+});
+const inOnePiece = (message, finish_reason = "stop") =>
+  Response.json({ choices: [{ index: 0, message, finish_reason }] });
+const streamed = (message, finish_reason = "stop") => {
+  const tool_calls = message.tool_calls?.map(
+    (call, index) => call && { ...call, index },
+  );
+  const delta = { ...message, tool_calls };
+  return new Response(
+    "data: " +
+      JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] }) +
+      "\n\n",
+    { headers: { "content-type": "text/event-stream" } },
+  );
+};
+const called = (...tool_calls) => ({ role: "assistant", tool_calls });
+const broken = (args) =>
+  desktop("bad", [], { function: { name: "desktop", arguments: args } });
+const good = desktop("bad-1", [click(5)]);
+const secret = "private words";
+const slips = {
+  "a cut-off answer": [{ content: secret }, "length"],
+  "a cut-off plan": [called(good), "length"],
+  "a busy server": [{ content: secret }, "insufficient_system_resource"],
+  "a stopped server": [called(good), "aborted"],
+  "a plan that finishes like an answer": [called(good), "stop"],
+  "an answer that finishes like a plan": [{ content: secret }, "tool_calls"],
+  "broken arguments": [called(broken('{"steps":[' + secret)), "tool_calls"],
+  "arguments that are a list": [called(broken("[]")), "tool_calls"],
+  "an unknown tool": [
+    called({ ...good, function: { name: "shell", arguments: "{}" } }),
+    "tool_calls",
+  ],
+  "a tool without a name": [
+    called({ ...good, function: { arguments: "{}" } }),
+    "tool_calls",
+  ],
+  "a call without an ID": [called({ ...good, id: "" }), "tool_calls"],
+  "a second call with an unknown tool": [
+    called(
+      good,
+      desktop("b", [], { function: { name: "x", arguments: "{}" } }),
+    ),
+    "tool_calls",
+  ],
+  "a second call with broken arguments": [
+    called(good, broken("null")),
+    "tool_calls",
+  ],
+  "a last step outside the screen": [
+    called(desktop("bad-1", [click(5), click(1920)])),
+    "tool_calls",
+  ],
+  "an empty answer": [{ content: "" }],
+  "a blank answer": [{ content: " \n" }],
+};
+async function ask(replies, overrides = {}, text = "Click Save") {
+  const log = { errors: [], actions: [], answers: [], sent: [], frames: 0 };
+  const client = makeClient(async (_, { body }) => {
+    log.sent.push(JSON.parse(body));
+    const next = replies.shift();
+    return typeof next === "function" ? next() : next;
+  }, log.errors);
+  Object.assign(client, {
+    frame: async () => "screen-" + ++log.frames,
+    act: async (steps) => void log.actions.push(steps),
+    done: (answer) => log.answers.push(answer),
+    ...overrides,
+  });
+  log.client = client;
+  await client.ask(text);
+  return log;
+}
+const popup = (message) =>
+  trouble(message, { connection: "custom", platform: "win32", tr: (s) => s })
+    .id;
+
+for (const [way, reply] of Object.entries({ inOnePiece, streamed })) {
+  for (const [name, slip] of Object.entries(slips)) {
+    test(`the AI can correct ${name} once (${way})`, async () => {
+      const plan = () =>
+        reply(called(desktop("ok", [click(125)])), "tool_calls");
+      const log = await ask([
+        reply(...slip),
+        plan(),
+        reply({ content: "Saved" }),
+      ]);
+      assert.deepEqual(log.errors, []);
+      assert.deepEqual(log.actions, [[click(125)]]);
+      assert.deepEqual(log.answers, ["Saved"]);
+      assert.equal(log.sent.length, 3);
+      // The same screen, with the reason and nothing the AI said.
+      const [first, second] = log.sent.map((m) => m.messages.at(-1).content);
+      assert.deepEqual(second.slice(0, -1), first);
+      assert.match(second.at(-1).text, /^Nothing ran in your last call\./);
+      assert.doesNotMatch(JSON.stringify(log.sent), /private words|"bad/);
+      assert.deepEqual(log.client.history, [
+        { role: "user", content: "Click Save" },
+        { role: "assistant", content: "Saved" },
+      ]);
+
+      const twice = await ask([
+        reply(...slip),
+        () => {
+          const [message, finish] = structuredClone(slip);
+          for (const call of message.tool_calls ?? [])
+            if (call.id) call.id += "-again";
+          return reply(message, finish);
+        },
+      ]);
+      assert.equal(twice.sent.length, 2);
+      assert.deepEqual([twice.actions, twice.answers], [[], []]);
+      assert.equal(twice.errors.length, 1);
+      assert.equal(popup(twice.errors[0]), "unusable");
+    });
+  }
+
+  test(`an empty reply after a step is the end, but not after a slip (${way})`, async () => {
+    const plan = (x) =>
+      reply(called(desktop("call-" + x, [click(x)])), "tool_calls");
+    const done = await ask([plan(5), reply({ content: "" })]);
+    assert.deepEqual(done.errors, []);
+    assert.deepEqual([done.actions, done.answers], [[[click(5)]], ["Done"]]);
+
+    for (const before of [[], [plan(5)]]) {
+      const steps = before.length;
+      const log = await ask([...before, plan(1920), reply({ content: "" })]);
+      assert.deepEqual([log.actions.length, log.answers], [steps, []]);
+      assert.deepEqual(log.errors.map(popup), ["unusable"]);
+    }
+  });
+
+  test(`a filtered reply or a used call ID is never corrected (${way})`, async () => {
+    for (const bad of [
+      () => reply({ content: secret }, "content_filter"),
+      () => reply(called(good), "content_filter"),
+      () => reply({ content: "", refusal: secret }),
+      () => reply(called(desktop("call-5", [click(9)])), "length"),
+      () => reply(called(desktop("call-5", [click(1920)])), "tool_calls"),
+      () =>
+        reply(
+          called(desktop("new", [{ action: "click_control", ref: "c1" }])),
+          "length",
+        ),
+    ]) {
+      const plan = reply(called(desktop("call-5", [click(5)])), "tool_calls");
+      const log = await ask([plan, bad()]);
+      assert.equal(log.sent.length, 2);
+      assert.deepEqual([log.actions, log.answers], [[[click(5)]], []]);
+      assert.equal(log.errors.length, 1);
+      assert.doesNotMatch(log.errors[0], /private/);
+    }
+  });
+}
+
+test("a reply without a message gets one correction", async () => {
+  const log = await ask([
+    Response.json({ choices: [] }),
+    inOnePiece({ content: "A page" }),
+  ]);
+  assert.deepEqual([log.errors, log.answers], [[], ["A page"]]);
+});
+
+test("looking closely isn’t a step, so an empty reply after it is asked again", async () => {
+  const image = "data:image/jpeg;base64,";
+  const region = { x: 300, y: 200, w: 150, h: 100 };
+  const zoom = { action: "zoom", ...region, effect: "none" };
+  const log = await ask(
+    [
+      inOnePiece(called(desktop("look", [zoom])), "tool_calls"),
+      inOnePiece({ content: "" }),
+      inOnePiece({ content: "It says Save." }),
+    ],
+    {
+      frame: async () => image + "Ymx1ZQ==",
+      zoom: async () => ({
+        frame: image + "cmVk",
+        image: image + "Z3JlZW4=",
+        region,
+      }),
+    },
+  );
+  assert.deepEqual([log.errors, log.answers], [[], ["It says Save."]]);
+  assert.deepEqual(log.actions, []);
+});
+
+test("a reply about the conversation gets one correction too", async () => {
+  for (const slip of [
+    inOnePiece({ content: secret }, "length"),
+    inOnePiece({ content: "" }),
+    inOnePiece(called(good), "tool_calls"),
+  ]) {
+    const log = await ask([inOnePiece({ content: "Blue" })], {}, "Which one?");
+    const before = structuredClone(log.client.history);
+    const replies = [slip, inOnePiece({ content: "You asked which one." })];
+    const sent = [];
+    log.client.request = async (_, { body }) => {
+      sent.push(JSON.parse(body));
+      return replies.shift();
+    };
+    await log.client.ask("What did I just ask?");
+    assert.deepEqual(log.errors, []);
+    assert.equal(log.answers.at(-1), "You asked which one.");
+    assert.equal(sent.length, 2);
+    assert.ok(sent.every(({ tools }) => tools === undefined));
+    assert.match(sent[1].messages.at(-1).content, /^What did I just ask\?\n/);
+    assert.doesNotMatch(JSON.stringify(sent), /private|image_url/);
+    assert.deepEqual(log.client.history, [
+      ...before,
+      { role: "user", content: "What did I just ask?" },
+      { role: "assistant", content: "You asked which one." },
+    ]);
+    assert.deepEqual(log.actions, []);
+  }
+});
+
+test("a click at the edge of a close-up, or without a position, gets one correction", async () => {
+  const image = "data:image/jpeg;base64,";
+  const region = { x: 300, y: 200, w: 150, h: 100 };
+  const look = {
+    frame: async () => image + "Ymx1ZQ==",
+    zoom: async () => ({
+      frame: image + "cmVk",
+      image: image + "Z3JlZW4=",
+      region,
+    }),
+  };
+  const call = (id, step) =>
+    inOnePiece(called(desktop(id, [step])), "tool_calls");
+  const zoom = () =>
+    call("look", { action: "zoom", ...region, effect: "none" });
+  for (const bad of [click(1000), { action: "click", effect: "none" }]) {
+    const log = await ask(
+      [
+        zoom(),
+        call("a", bad),
+        call("b", click(400)),
+        inOnePiece({ content: "Saved" }),
+      ],
+      look,
+    );
+    assert.deepEqual([log.errors, log.answers], [[], ["Saved"]]);
+    assert.deepEqual(log.actions, [[{ ...click(360), y: 225 }]]);
+    const twice = await ask([zoom(), call("a", bad), call("b", bad)], look);
+    assert.deepEqual([twice.actions, twice.answers], [[], []]);
+    assert.deepEqual(twice.errors, ["Invalid position"]);
+  }
 });

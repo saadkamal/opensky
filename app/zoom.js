@@ -4,6 +4,7 @@ const {
   validate,
   modelTool,
   modelSteps,
+  InvalidPlan,
   InvalidCloseup,
 } = require("./commands");
 
@@ -21,6 +22,16 @@ const wrongCloseup = {
     "This already is a close-up. Act at one point in it, or wait to return to the full screen.",
   used: "There are no close-ups left for this request. Decide from the full screen.",
 };
+const oneInCloseup = () =>
+  new InvalidPlan(
+    "Unsupported action",
+    "In a close-up, send one move, click, double_click, right_click, label, box or line at a point in it, or one wait to return to the full screen. Everything else needs the full screen.",
+  );
+const outsideCloseup = () =>
+  new InvalidPlan(
+    "Invalid position",
+    "Give x and y of a point well inside the close-up, away from its edges. If the target is cut off, send one wait to return to the full screen.",
+  );
 const desktopTool = (client) =>
   modelTool(client, typeof client.zoom === "function" ? zoomInstructions : "");
 
@@ -91,8 +102,8 @@ function translate(step, crop, bounds) {
       step.action,
     )
   )
-    throw Error("Unsupported action");
-  if (![step.x, step.y].every(Number.isFinite)) throw Error("Invalid position");
+    throw oneInCloseup();
+  if (![step.x, step.y].every(Number.isFinite)) throw outsideCloseup();
   const point = {
     ...step,
     x: x + (step.x * w) / 1000,
@@ -105,7 +116,7 @@ function translate(step, crop, bounds) {
     !inside(point.x, x, w, bounds?.width) ||
     !inside(point.y, y, h, bounds?.height)
   ) {
-    throw Error("Invalid position");
+    throw outsideCloseup();
   }
   return point;
 }
@@ -206,7 +217,7 @@ class View {
       this.region ? null : this.#run,
     );
     if (!this.region) return { steps: checked };
-    if (checked.length !== 1) throw Error("Unsupported action");
+    if (checked.length !== 1) throw oneInCloseup();
     return {
       steps: validate([translate(checked[0], this.region, this.#bounds)]),
     };

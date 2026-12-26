@@ -345,6 +345,48 @@ test("DeepSeek counts the correction toward the 20-round limit", async () => {
   assert.equal(actions, 19);
 });
 
+test("DeepSeek can correct every rejected plan that follows a usable one", async () => {
+  const click = (x) => [{ action: "click", x, y: 10, effect: "none" }];
+  const plans = [1920, 100, 300, 1920, 500].map(click);
+  const actions = [],
+    answers = [];
+  let calls = 0;
+  await client(
+    async () =>
+      calls < plans.length
+        ? desktop("call-" + calls, plans[calls++])
+        : reply({ content: "Saved" }),
+    {
+      act: async (steps) => void actions.push(steps),
+      done: (answer) => answers.push(answer),
+    },
+  ).ask("Click Save");
+  assert.deepEqual(actions, [100, 300, 500].map(click));
+  assert.deepEqual(answers, ["Saved"]);
+});
+
+test("corrections in turns with good plans still pause after 20 rounds", async () => {
+  let calls = 0,
+    actions = 0;
+  const errors = [],
+    urls = new Set();
+  await client(
+    async (url) => {
+      urls.add(url);
+      const x = calls % 2 ? calls * 40 : 1920;
+      return desktop("call-" + calls++, [
+        { action: "click", x, y: 10, effect: "none" },
+      ]);
+    },
+    {
+      act: async () => void actions++,
+      error: (message) => errors.push(message),
+    },
+  ).ask("Play the game");
+  assert.deepEqual([calls, actions, errors], [20, 10, [longPause]]);
+  assert.deepEqual([...urls], [base + "/chat/completions"]);
+});
+
 test("DeepSeek failures name DeepSeek", async () => {
   const errors = [];
   for (const status of [401, 402, 429, 500])

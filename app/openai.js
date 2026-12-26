@@ -1,5 +1,5 @@
 const { WhisperGateway } = require("./vercel");
-const { events } = require("./chat-stream");
+const { events, slip, hints } = require("./chat-stream");
 const { desktopTool } = require("./zoom");
 
 // OpenAI's current models only call tools through the Responses API. The rest
@@ -31,6 +31,14 @@ function input(messages) {
   });
 }
 
+const toolCalls = (items) =>
+  items.map((call) => ({
+    id: call.call_id,
+    type: "function",
+    function: { name: call.name, arguments: call.arguments },
+  }));
+
+const invalidReply = "The model sent an invalid response.";
 async function readResponse(response, signal, onText) {
   let text = "";
   for await (const event of events(response.body, signal)) {
@@ -39,15 +47,27 @@ async function readResponse(response, signal, onText) {
       text += event.delta;
       onText?.(text);
     }
+    const output = event?.response?.output;
+    if (
+      event?.type === "response.incomplete" &&
+      event.response?.incomplete_details?.reason === "max_output_tokens"
+    ) {
+      const cut = Array.isArray(output) ? output : [];
+      throw slip(
+        "The model stream failed.",
+        hints.cutOff,
+        toolCalls(cut.filter((item) => item?.type === "function_call")),
+      );
+    }
     if (
       ["response.failed", "response.incomplete", "error"].includes(event?.type)
     )
       throw Error("The model stream failed.");
     if (event?.type !== "response.completed") continue;
-    const output = event.response?.output;
     if (event.response?.status !== "completed" || !Array.isArray(output)) break;
     const calls = output.filter((item) => item?.type === "function_call");
-    if (calls.some((call) => call.status && call.status !== "completed")) break;
+    if (calls.some((call) => call.status && call.status !== "completed"))
+      throw slip(invalidReply, hints.cutOff, toolCalls(calls));
     const parts = output
       .filter((item) => item?.type === "message")
       .flatMap((item) => (Array.isArray(item.content) ? item.content : []));
@@ -60,19 +80,11 @@ async function readResponse(response, signal, onText) {
       role: "assistant",
       content: content || refusal || null,
       output,
-      ...(calls.length
-        ? {
-            tool_calls: calls.map((call) => ({
-              id: call.call_id,
-              type: "function",
-              function: { name: call.name, arguments: call.arguments },
-            })),
-          }
-        : {}),
+      ...(calls.length ? { tool_calls: toolCalls(calls) } : {}),
     };
   }
   // The stream ended early. Never act on part of a reply.
-  throw Error("The model sent an invalid response.");
+  throw Error(invalidReply);
 }
 
 class OpenAI extends WhisperGateway {

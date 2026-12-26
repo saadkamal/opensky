@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { OpenAI, Google } = require("../app/openai");
 const { endpoint } = require("../app/local-services");
 const { defaults } = require("../app/providers");
+const { trouble } = require("../app/trouble");
 
 const stream = (...events) =>
   new Response(
@@ -121,6 +122,60 @@ test("OpenAI replies that stop early, fail or ask for two actions never act", as
     assert(!log.errors[0].includes("secret"));
     assert.deepEqual(log.done, []);
   }
+});
+
+test("OpenAI can correct a reply that was cut off or empty once", async () => {
+  const click = (x) => [{ action: "click", x, y: 5, effect: "none" }];
+  const cutOff = (reason) => ({
+    type: "response.incomplete",
+    response: {
+      status: "incomplete",
+      incomplete_details: { reason },
+      output: [call(click(1), "cut")],
+    },
+  });
+  const run = async (...replies) => {
+    let sent = 0;
+    const { bot, log } = client(async () => stream(replies[sent++]));
+    await bot.ask("Click Save");
+    return { ...log, sent };
+  };
+  const good = completed(call(click(7), "good"));
+  const saved = completed(message("Saved"));
+  for (const slip of [
+    cutOff("max_output_tokens"),
+    completed({ ...call(click(1), "cut"), status: "incomplete" }),
+    completed(),
+    completed(reasoning),
+    completed({ ...call([], "cut"), arguments: "{" }),
+    completed({ ...call(click(1), "cut"), name: "shell" }),
+  ]) {
+    const fixed = await run(slip, good, saved);
+    assert.deepEqual(fixed.errors, []);
+    assert.deepEqual([fixed.acts, fixed.done], [[click(7)], ["Saved"]]);
+    assert.equal(fixed.sent, 3);
+    const again = structuredClone(slip);
+    for (const item of again.response.output) item.call_id += "-again";
+    const twice = await run(slip, again);
+    assert.deepEqual([twice.sent, twice.acts, twice.done], [2, [], []]);
+    const tr = (text) => text;
+    const options = { connection: "openai", platform: "win32", tr };
+    assert.equal(trouble(twice.errors[0], options).id, "unusable");
+  }
+  const filtered = await run(cutOff("content_filter"));
+  assert.deepEqual([filtered.sent, filtered.errors.length], [1, 1]);
+  const done = await run(good, completed());
+  assert.deepEqual([done.done, done.errors], [["Done"], []]);
+  const mixed = await run(
+    completed(call(click(1920), "a")),
+    good,
+    completed(call(click(300), "b")),
+    completed(call(click(1920), "c")),
+    completed(call(click(500), "d")),
+    saved,
+  );
+  assert.deepEqual(mixed.acts, [7, 300, 500].map(click));
+  assert.deepEqual([mixed.done, mixed.errors], [["Saved"], []]);
 });
 
 test("Stop during an OpenAI reply drops the action", async () => {

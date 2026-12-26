@@ -363,8 +363,8 @@ const tool = {
   },
 };
 // Only these validation errors may request a new plan before dispatch. The hint
-// tells the model what to change. A reference to a control, a view boundary or a
-// driver failure must never request another click.
+// tells the model what to change. A reference to a control or a driver failure
+// must never request another click.
 class InvalidPlan extends Error {
   constructor(message, hint) {
     super(message);

@@ -3,6 +3,8 @@ const assert = require("node:assert/strict");
 const { Guard } = require("../app/controls/guard");
 const { bindScreen, compositorDetail } = require("../app/controls/detail");
 const { CustomGateway } = require("../app/vercel");
+const { View } = require("../app/zoom");
+const { InvalidPlan } = require("../app/commands");
 
 const box = { x: 601, y: 251, w: 200, h: 150 };
 const click = { action: "click", x: 500, y: 500, effect: "none" };
@@ -228,4 +230,44 @@ test("the gateway and the guard agree on the pixel selected on a scaled secondar
     Math.round((543 + 323 / 2) / 2),
   );
   bot.close();
+});
+
+test("a plan that a close-up doesn’t allow can be corrected, but not a control reference", async () => {
+  const region = { x: 300, y: 200, w: 150, h: 100 };
+  const source = frame;
+  const view = new View({
+    frame: async () => source,
+    zoom: async () => ({ frame: source, image: source + "AAAA", region }),
+    act: assert.fail,
+  });
+  await view.read(() => true);
+  const { box } = view.resolve([{ action: "zoom", ...region, effect: "none" }]);
+  await view.read(() => true, box);
+  const scroll = { action: "scroll", dy: 90, effect: "none" };
+  for (const steps of [[click, click], [scroll]])
+    assert.throws(
+      () => view.resolve(steps),
+      (error) => {
+        assert.ok(error instanceof InvalidPlan);
+        assert.equal(error.message, "Unsupported action");
+        assert.match(error.hint, /close-up.*one/i);
+        return true;
+      },
+    );
+  const { x: _x, y: _y, ...nowhere } = click;
+  for (const step of [{ ...click, x: 1000 }, { ...click, y: 1000 }, nowhere])
+    assert.throws(
+      () => view.resolve([step]),
+      (error) => {
+        assert.ok(error instanceof InvalidPlan);
+        assert.equal(error.message, "Invalid position");
+        assert.match(error.hint, /inside the close-up/);
+        return true;
+      },
+    );
+  const ref = { action: "click_control", ref: "c111111111111-1" };
+  assert.throws(
+    () => view.resolve([{ ...ref, effect: "none" }]),
+    (error) => !(error instanceof InvalidPlan),
+  );
 });
