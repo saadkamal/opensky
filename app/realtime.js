@@ -2,6 +2,8 @@ const { ProxiedSocket } = require("./proxy");
 const {
   modelTool,
   modelSteps,
+  planAgain,
+  InvalidPlan,
   shortcutHint,
   openHint,
   oneAtATime,
@@ -379,6 +381,7 @@ class Live {
         )
           throw Error("Paused · The completed call changed.");
         const ids = new Set();
+        let wrong;
         for (const call of calls) {
           if (
             call.name !== "desktop" ||
@@ -393,18 +396,32 @@ class Live {
           if (this.seen.has(call.call_id) && call.call_id !== this.started?.id)
             throw Error("Paused · Duplicate or missing tool ID.");
           ids.add(call.call_id);
-          toolSteps(call, this);
+          try {
+            toolSteps(call, this);
+          } catch (error) {
+            // Nothing ran yet, so it can hear why and plan again, not twice in a row.
+            if (
+              this.started ||
+              this.corrected === g ||
+              !(error instanceof InvalidPlan)
+            )
+              throw error;
+            wrong ??= error;
+          }
         }
         if (!calls.length) {
           this.invoke = null;
-          this.done(this.reply || "Done");
+          // Silence after a plan that didn't run doesn't mean that it's done.
+          const paused = this.corrected === g && !this.reply.trim();
+          this.done(paused ? "Paused. Ask to continue." : this.reply || "Done");
           return;
         }
+        this.corrected = wrong && g;
         if (++this.rounds > maxRounds) throw Error(longPause);
         for (const [i, call] of calls.entries()) {
-          if (this.bind && i > 0) {
+          if (wrong || (this.bind && i > 0)) {
             this.seen.add(call.call_id);
-            this.report(call, oneAtATime);
+            this.report(call, wrong ? planAgain(wrong) : oneAtATime);
           } else if (call.call_id === this.started?.id && this.started)
             await this.started.work;
           else await this.perform(call, g);

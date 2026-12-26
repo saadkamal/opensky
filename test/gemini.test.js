@@ -411,40 +411,51 @@ test("OpenRouter uses a bearer key, 24 kHz and one tool reply per completed call
   assert.deepEqual(answers, ["Done."]);
   assert.deepEqual(errors, []);
 });
-test("an invalid later call prevents the entire group from running", async (t) => {
-  const { bot, actions, errors } = setup(t);
-  const ws = await start(bot);
-  await bot.ask("test");
-  ws.message({
-    toolCall: {
-      functionCalls: [
-        call,
-        {
-          ...call,
-          id: "two",
-          args: { steps: [{ action: "unknown", effect: "none" }] },
-        },
+test("a plan that can't run is answered, stops its whole group and leaves Gemini Live open", async (t) => {
+  for (const provider of ["gemini", "routerlive"])
+    for (const [step, why] of [
+      [{ action: "unknown", effect: "none" }, /Unsupported action\. Use only/],
+      [{ action: "click", effect: "unknown" }, /Give every step an effect/],
+      [
+        { action: "open", text: "Blender", effect: "none" },
+        /Unsupported app\. Use open only for listed/,
       ],
-    },
-  });
-  await flush();
-  assert.deepEqual(actions, []);
-  assert.match(errors[0], /Unsupported action/);
-  assert.equal(ws.readyState, 3);
+      [
+        { action: "click", x: 1920, y: 5, effect: "none" },
+        /Invalid position\. Give x and y from 0 to 1000/,
+      ],
+    ]) {
+      const { bot, actions, answers, errors } = setup(t, provider);
+      const ws = await start(bot);
+      await bot.ask("test");
+      const before = ws.sent.length;
+      const wrong = (name) =>
+        bot.receive({
+          calls: [
+            { ...call, id: name + "-1" },
+            { ...call, id: name + "-2", args: { steps: [step] } },
+          ],
+        });
+      await wrong("first");
+      const sent = JSON.stringify(ws.sent.slice(before));
+      assert.match(sent, /Nothing ran\./);
+      assert.match(sent, why);
+      assert.doesNotMatch(sent, /Blender|1920|Executed/);
+      assert.deepEqual([actions, answers, errors], [[], [], []]);
+      assert.equal(ws.readyState, 1);
+      // Two in a row end it, as before.
+      await assert.rejects(wrong("second"));
+      assert.deepEqual(actions, []);
+    }
 });
-test("Gemini rejects an unknown effect before the first action", async (t) => {
-  const { bot, actions, errors } = setup(t);
-  const ws = await start(bot);
-  await bot.ask("test");
-  const steps = [{ action: "click", effect: "unknown" }];
-  ws.message({
-    toolCall: {
-      functionCalls: [call, { ...call, id: "two", args: { steps } }],
-    },
-  });
-  await flush();
-  assert.deepEqual(actions, []);
-  assert.match(errors[0], /invalid response/);
+test("silence after a plan that didn't run is never called done", async (t) => {
+  const { bot, answers, errors } = setup(t, "routerlive");
+  await start(bot);
+  await bot.ask("Open Blender");
+  const steps = [{ action: "open", text: "Blender", effect: "none" }];
+  await bot.receive({ calls: [{ ...call, args: { steps } }] });
+  await bot.receive({ done: true });
+  assert.deepEqual([answers, errors], [["Paused. Ask to continue."], []]);
 });
 test("Windows typing pauses spare the live deadline only during input", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -1438,6 +1449,40 @@ test("Gemini hears which part of a repeated plan is still missing", async (t) =>
   // Now all of it ran.
   assert.match(await call("four", [click(900)]), /already ran.* Stop/);
   assert.deepEqual([ran.length, answers, errors], [2, [], []]);
+});
+
+test("every plan that Gemini can use earns another chance, and nothing goes out twice", async (t) => {
+  const click = (x) => [{ action: "click", x, y: 100, effect: "none" }];
+  const ran = [];
+  const { bot, answers, errors } = setup(t, "gemini", {
+    bind: () => async (steps) => void ran.push(steps[0].x),
+  });
+  const ws = await start(bot);
+  await bot.ask("Tick the boxes");
+  let id = 0;
+  const send = async (steps) => {
+    const from = ws.sent.length;
+    ws.message({
+      toolCall: {
+        functionCalls: [{ id: "c" + ++id, name: "desktop", args: { steps } }],
+      },
+    });
+    for (let i = 0; i < 20; i++) await flush();
+    if (ws.sent.length > from) return results(ws)[0].response.output;
+  };
+  const wrong = [{ action: "open", text: "Blender", effect: "none" }];
+  for (const x of [100, 300, 500]) {
+    assert.match(await send(wrong), /^Nothing ran\. Unsupported app\./);
+    assert.equal(await send(click(x)), "Executed");
+  }
+  // It still knows what ran before the mistake.
+  await send(wrong);
+  assert.match(await send(click(500)), /already ran/);
+  assert.deepEqual([ran, answers, errors], [[100, 300, 500], [], []]);
+  await send(wrong);
+  await send(wrong);
+  assert.deepEqual([ran.length, errors], [3, ["Unsupported app"]]);
+  assert.equal(ws.readyState, 3);
 });
 
 test("a call that Gemini sends while another one runs is answered, not sent", async (t) => {
