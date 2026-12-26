@@ -936,6 +936,8 @@ const korean = {
   "OpenAI Realtime refused the connection.":
     "OpenAI Realtime이 연결을 거부했습니다.",
 
+  "Local Whisper disconnected. Restart whisper-server and try again.":
+    "로컬 Whisper와의 연결이 끊겼습니다. whisper-server를 다시 시작한 다음 다시 시도하세요.",
   "Local Whisper took more than {seconds} seconds. Try a shorter command or a smaller Whisper model.":
     "로컬 Whisper가 {seconds}초 안에 응답하지 않았습니다. 더 짧은 명령이나 더 작은 Whisper 모델을 사용하세요.",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
@@ -1877,6 +1879,8 @@ const simplifiedChinese = {
   "Choose a connection in Settings and save before sharing your screen.":
     "请先在设置中选择连接方式并保存，再共享屏幕。",
 
+  "Local Whisper disconnected. Restart whisper-server and try again.":
+    "与本地 Whisper 的连接已断开。请重新启动 whisper-server，然后重试。",
   "Local Whisper took more than {seconds} seconds. Try a shorter command or a smaller Whisper model.":
     "本地 Whisper 超过 {seconds} 秒未完成识别。请缩短指令或换用更小的 Whisper 模型。",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
@@ -2819,6 +2823,8 @@ const traditionalChinese = {
   "Choose a connection in Settings and save before sharing your screen.":
     "請先在設定中選擇連線方式並儲存，再分享螢幕。",
 
+  "Local Whisper disconnected. Restart whisper-server and try again.":
+    "與本機 Whisper 的連線已中斷。請重新啟動 whisper-server，然後再試一次。",
   "Local Whisper took more than {seconds} seconds. Try a shorter command or a smaller Whisper model.":
     "本機 Whisper 超過 {seconds} 秒仍未完成辨識。請縮短指令或改用較小的 Whisper 模型。",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":

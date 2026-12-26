@@ -52,6 +52,12 @@ function kind(message, connection) {
   }
   if (/rate limit|quota|more credits|usage limit/i.test(message))
     return "limit";
+  // Speech has a server of its own, whichever AI answers.
+  if (
+    message ===
+    "Local Whisper disconnected. Restart whisper-server and try again."
+  )
+    return "other";
   if (connection === "here" && /download/i.test(message)) return "missing";
   if (
     /network|DNS|could not (?:reach|resolve)|timed out|refused|disconnected|lost the connection|fetch failed|connection failed/i.test(
