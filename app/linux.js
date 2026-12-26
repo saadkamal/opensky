@@ -1,7 +1,7 @@
 // Linux input is deliberately unprivileged. Never interpolate a prompt into a shell.
 const { execFile, spawn } = require("node:child_process");
 const { homedir } = require("node:os");
-const { gnome, isGnomeWayland } = require("./gnome");
+const { gnome, isCosmic, isGnomeWayland } = require("./gnome");
 const { normalizeShortcut } = require("./commands");
 const { waylandCommands, scrollSteps } = require("./wayland");
 const { spareKeys } = require("./x11-keys");
@@ -109,6 +109,7 @@ const apps = {
 };
 const gnomeApps = { ...apps, settings: ["gnome-control-center"] };
 const desktopSettings = {
+  COSMIC: "cosmic-settings",
   KDE: "systemsettings",
   "X-Cinnamon": "cinnamon-settings",
   XFCE: "xfce4-settings-manager",
@@ -188,10 +189,10 @@ end`;
 
 function linux(env = process.env, exec = run, keys = spareKeys({ env })) {
   if (isGnomeWayland(env)) {
-    const driver = gnome();
+    const driver = gnome({ cosmic: isCosmic(env) });
     return {
       ...driver,
-      launch: (name) => launch(name, gnomeApps),
+      launch: (name) => launch(name, desktopApps(env)),
       async press(value) {
         const names = normalizeShortcut(value).split("+");
         chord(names.join("+"));
@@ -206,7 +207,7 @@ function linux(env = process.env, exec = run, keys = spareKeys({ env })) {
     !env.WAYLAND_DISPLAY &&
     (!env.XDG_SESSION_TYPE || env.XDG_SESSION_TYPE === "x11"),
   );
-  // KDE Plasma, COSMIC and others on Wayland.
+  // KDE Plasma and others on Wayland.
   const unsupported = !hypr && Boolean(env.WAYLAND_DISPLAY);
   function supported() {
     if (unsupported)

@@ -1,5 +1,6 @@
-// GNOME Wayland only lets an app see the screen or send input through the
-// desktop portal. One helper holds that session, so the person approves once.
+// GNOME and COSMIC on Wayland only let an app see the screen or send input
+// through the desktop portal. One helper holds that session, so the person
+// approves once.
 const { spawn: start } = require("node:child_process");
 const path = require("node:path");
 
@@ -27,15 +28,19 @@ const symbols = {
   meta: 0xffeb,
 };
 
-function isGnomeWayland(env) {
-  return Boolean(
+const runs = (env, name) =>
+  Boolean(
     env.WAYLAND_DISPLAY &&
     !env.HYPRLAND_INSTANCE_SIGNATURE &&
-    (env.XDG_CURRENT_DESKTOP || "").split(":").includes("GNOME"),
+    (env.XDG_CURRENT_DESKTOP || "").split(":").includes(name),
   );
+const isCosmic = (env) => runs(env, "COSMIC");
+// COSMIC serves the same portal, so it shares GNOME's driver.
+function isGnomeWayland(env) {
+  return runs(env, "GNOME") || isCosmic(env);
 }
 
-// GNOME and Hyprland both position Opensky's windows through XWayland.
+// GNOME, COSMIC and Hyprland all position Opensky's windows through XWayland.
 function usesX11Overlay(env, platform = process.platform) {
   return (
     platform === "linux" &&
@@ -139,8 +144,9 @@ function portalSource(sources, displays, selected) {
 }
 
 class Portal {
-  constructor({ spawn = start, silent = SILENT } = {}) {
+  constructor({ spawn = start, silent = SILENT, cosmic = false } = {}) {
     this.spawn = spawn;
+    this.cosmic = cosmic;
     this.silent = silent;
     this.requests = new Map();
     this.id = 0;
@@ -317,7 +323,11 @@ class Portal {
     this.requests.delete(message.id);
     if (message.error === "Unknown keyboard layout")
       request.reject(
-        Error("Paused · GNOME couldn’t confirm your keyboard layout."),
+        Error(
+          this.cosmic
+            ? "Paused · COSMIC couldn’t confirm your keyboard layout."
+            : "Paused · GNOME couldn’t confirm your keyboard layout.",
+        ),
       );
     else if (message.error) request.reject(Error(message.error));
     else request.resolve(image ? { ...message, image } : message);
@@ -425,6 +435,7 @@ function gnome(options) {
 }
 module.exports = {
   gnome,
+  isCosmic,
   isGnomeWayland,
   usesX11Overlay,
   needsX11Relaunch,

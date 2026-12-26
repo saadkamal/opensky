@@ -4,6 +4,8 @@ Opensky starts this helper and talks to it over stdin and stdout. Each line is
 one JSON message. A reply with "bytes" is followed by that many raw bytes.
 GNOME asks the person before a session starts and shows an indicator while it is
 open. Nothing here needs root, a uinput device or a shell extension.
+
+COSMIC serves the same portal. cosmic.py covers what it does differently.
 """
 
 import ctypes
@@ -11,18 +13,26 @@ import importlib.util
 import json
 import os
 import re
+import socket
 import sys
 import time
 
 from gi.repository import Gio, GLib
 
-# Python runs this file on its own, so it can't look for others next to it.
-spec = importlib.util.spec_from_file_location(
-    "opensky_pipewire",
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "pipewire.py"),
-)
-pipewire = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(pipewire)
+
+def beside(name):
+    """Python runs this file on its own, so it can't look for others next to it."""
+    spec = importlib.util.spec_from_file_location(
+        "opensky_" + name,
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"),
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+pipewire = beside("pipewire")
+cosmic = beside("cosmic")
 
 PORTAL = "org.freedesktop.portal.Desktop"
 PATH = "/org/freedesktop/portal/desktop"
@@ -172,6 +182,12 @@ class Keyboard:
         # Apps match Ctrl + C by position when the layout has no Latin letters.
         return self.layout("us")[char][1], True
 
+    def chord(self, keys):
+        """Key symbols and keycodes to hold down together, in this order."""
+        return [
+            self.shortcut(key) if isinstance(key, str) else (key, False) for key in keys
+        ]
+
 
 class Activity:
     """Tell the person's input apart from ours.
@@ -233,9 +249,10 @@ def can_share(results):
 
 
 class Desktop:
-    def __init__(self, loop, emit):
+    def __init__(self, loop, emit, on_cosmic=False):
         self.loop = loop
         self.emit = emit
+        self.on_cosmic, self.presence, self.input = on_cosmic, None, None
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         self.activity = Activity()
         self.keyboard = Keyboard()
@@ -341,7 +358,46 @@ class Desktop:
         self.loop.quit()
         return False
 
+    def watch(self, wire):
+        """Keep listening to COSMIC. Without its answers, sharing has to end."""
+
+        def heard(_fd, _condition):
+            try:
+                wire.receive()
+            except Exception:
+                self.closed()
+                return False
+            return True
+
+        GLib.io_add_watch(
+            wire.socket.fileno(),
+            GLib.PRIORITY_DEFAULT,
+            GLib.IOCondition.IN | GLib.IOCondition.HUP,
+            heard,
+        )
+        return wire
+
+    def connect(self):
+        """Send input straight to COSMIC, where it stays in order."""
+        try:
+            reply, fds = self.call(
+                REMOTE, "ConnectToEIS", V("(oa{sv})", (self.session, {})), fds=True
+            )
+        except GLib.Error as error:
+            raise RuntimeError(cosmic.TOO_OLD) from error
+        connection = socket.socket(fileno=fds.get(reply.unpack()[0]))
+        self.input = self.watch(cosmic.Input(connection))
+        self.input.origin = self.origin
+        self.keyboard = cosmic.Keyboard(
+            self.input, lambda char: layout_keys("us")[char][1]
+        )
+
     def start(self, restore, done, fail):
+        if self.on_cosmic:
+            # Ask before sharing. Opensky must not start if it couldn't tell when
+            # the person takes over.
+            self.presence = self.watch(cosmic.Activity())
+
         def created(results):
             self.session = results["session_handle"]
             self.bus.signal_subscribe(
@@ -400,6 +456,8 @@ class Desktop:
             self.origin = properties.get("position", (0, 0))
             self.size = properties["size"]
             self.play()
+            if self.on_cosmic:
+                self.connect()
             self.first_frame(
                 time.monotonic() + 5,
                 lambda: done({"monitor": self.monitor()}),
@@ -435,6 +493,7 @@ class Desktop:
             self.node,
             lambda *update: GLib.idle_add(self.update, *update),
             lambda: GLib.idle_add(self.closed),
+            rgba=self.on_cosmic,
         )
 
     def update(self, picture, size, point, received):
@@ -494,6 +553,8 @@ class Desktop:
         GLib.timeout_add(15, ready)
 
     def idle(self):
+        if self.presence:
+            return self.presence.idle()
         reply = self.bus.call_sync(
             IDLE,
             "/org/gnome/Mutter/IdleMonitor/Core",
@@ -519,7 +580,10 @@ class Desktop:
             self.stop()
 
     def notify(self, method, signature, *args):
-        self.call(REMOTE, method, V(signature, (self.session, {}, *args)))
+        if self.input:
+            self.input.notify(method, *args)
+        else:
+            self.call(REMOTE, method, V(signature, (self.session, {}, *args)))
         self.activity.sent = time.monotonic()
 
     # Commands
@@ -596,6 +660,10 @@ class Desktop:
             payload = b"".join(
                 payload[y * stride : y * stride + width * 4] for y in range(height)
             )
+        if shown.rgba:
+            swapped = bytearray(payload)
+            swapped[0::4], swapped[2::4] = payload[2::4], payload[0::4]
+            payload = swapped
         return {"width": width, "height": height, "format": "BGRA"}, payload
 
     def pointer(self, _message):
@@ -743,12 +811,7 @@ class Desktop:
         )
 
     def press(self, message):
-        self.chord(
-            [
-                self.keyboard.shortcut(key) if isinstance(key, str) else (key, False)
-                for key in message["keys"]
-            ]
-        )
+        self.chord(self.keyboard.chord(message["keys"]))
 
     def chord(self, keys):
         held = []
@@ -768,14 +831,14 @@ class Desktop:
         if codes is None:
             raise ValueError("The active keyboard layout can't type this text.")
         for code in codes:
-            self.key(code, 1)
-            self.key(code, 0)
+            # One key symbol on GNOME, or the keys to hold together on COSMIC.
+            self.chord(code if isinstance(code, list) else [(code, False)])
 
     def paste(self, _message):
         # The source may have disappeared while Opensky saved the clipboard.
         self.keyboard.active()
         # Terminals don't paste with Ctrl + V. This works in both.
-        self.chord([(SHIFT, False), (INSERT, False)])
+        self.chord(self.keyboard.chord([SHIFT, INSERT]))
 
 
 COMMANDS = (
@@ -825,7 +888,8 @@ def main():
         out.write(payload)
         out.flush()
 
-    desktop = Desktop(loop, emit)
+    on_cosmic = "COSMIC" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")
+    desktop = Desktop(loop, emit, on_cosmic)
 
     def handle(message):
         number, name = message["id"], message["op"]
@@ -833,6 +897,8 @@ def main():
             return
 
         def fail(text):
+            if on_cosmic:
+                text = text.replace("GNOME", "COSMIC").replace("-gnome", "-cosmic")
             emit({"id": number, "error": text})
 
         try:

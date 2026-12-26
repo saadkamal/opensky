@@ -1150,7 +1150,7 @@ Opensky keeps these in its own folder.
 | Download | Apple Silicon | x64 | x64 |
 | Comes as | Installer (DMG) or ZIP | Installer or ZIP | AppImage or archive |
 | Signed | Yes, and checked by Apple | Yes | No, use the checksums |
-| Sends clicks and keys with | macOS itself | Windows itself | `xdotool` on X11, `wlrctl` and `wtype` on Hyprland, the system’s portal on GNOME |
+| Sends clicks and keys with | macOS itself | Windows itself | `xdotool` on X11, `wlrctl` and `wtype` on Hyprland, the system’s portal on GNOME and COSMIC |
 | Reads button names with | Accessibility | UI Automation | AT-SPI, on X11 |
 
 On Windows, a small signed program inside Opensky reads and presses other apps’ buttons. It’s ready when the app is, so nothing has to be put together on the person’s computer first.
@@ -1167,11 +1167,12 @@ The [Windows ARM check](.github/workflows/windows-arm.yml) builds a separate dev
 | Hyprland and Omarchy | Opensky starts its windows on X11, while native Wayland tools handle input and capture. One display. No numbers, and people set their own shortcuts |
 | GNOME with Wayland | Opensky starts its windows on X11 and uses the system portal for sharing. It reads the picture and the pointer’s place straight from PipeWire, which GNOME shares them with. The AppImage starts its replacement before exiting so the app can open after the first mount goes away. GNOME asks before sharing and shows an indicator. No numbers |
 | niri and Sway | An experiment with four commands: `scroll`, `screenshot`, `open` and `label` |
-| Others with Wayland, such as KDE Plasma and COSMIC | Not supported yet. A request that would pause there says so instead, because **Carry on** would only lead to the same pause again. If the login screen offers an X11 session, that works |
+| COSMIC with Wayland | New. It shares GNOME’s way of working, with COSMIC’s portal. Input goes to COSMIC over a direct connection that the portal hands over, because the portal itself can mix up the order of keys. COSMIC says which keyboard layout is active and when input arrived, so Opensky notices when you take over. If it can’t, sharing never starts. No numbers |
+| Others with Wayland, such as KDE Plasma | Not supported yet. A request that would pause there says so instead, because **Carry on** would only lead to the same pause again. If the login screen offers an X11 session, that works |
 
 [How to set up each Linux desktop](docs/linux.md)
 
-**Code and tests.** [native.js](app/native.js), [linux.js](app/linux.js) with [its connection to X11](app/x11.js) and [the keys it borrows](app/x11-keys.js), [gnome.js](app/gnome.js) with [its helper](app/gnome-portal.py) and [the screen it reads](app/pipewire.py), and [wayland.js](app/wayland.js) for niri and Sway. Tests: [Linux](test/linux.test.js), [X11 keys](test/x11-keys.test.js), [GNOME](test/gnome.test.js), [Wayland](test/wayland.test.js), [Windows keys](test/windows-extended-keys.test.js).
+**Code and tests.** [native.js](app/native.js), [linux.js](app/linux.js) with [its connection to X11](app/x11.js) and [the keys it borrows](app/x11-keys.js), [gnome.js](app/gnome.js) with [its helper](app/gnome-portal.py), [the screen it reads](app/pipewire.py) and [what COSMIC does differently](app/cosmic.py), and [wayland.js](app/wayland.js) for niri and Sway. Tests: [Linux](test/linux.test.js), [X11 keys](test/x11-keys.test.js), [GNOME](test/gnome.test.js), [COSMIC](test/cosmic.test.js), [Wayland](test/wayland.test.js), [Windows keys](test/windows-extended-keys.test.js).
 
 ## How the app is put together
 
