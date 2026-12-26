@@ -10,6 +10,7 @@ const { Access } = require("../app/controls/platform");
 const { createKeys } = require("../app/controls/windows");
 const visibility = require("../app/visibility");
 const { Subscription } = require("../app/codex");
+const { Gemini } = require("../app/gemini");
 const { windowsApps, openWindowsApp } = require("../app/windows-apps");
 
 // Run the real request, review and input code on a simulated Windows desktop.
@@ -422,8 +423,8 @@ test("Windows distinguishes listening from a Live request on the same screen str
   ]);
 });
 
+const lost = "Gemini Live disconnected. Start again to reconnect.";
 test("a connection that drops after the answer doesn’t replace it with a problem", async (t) => {
-  const lost = "Gemini Live disconnected. Start again to reconnect.";
   const desk = desktop(t);
   const connected = () => {
     const client = desk.api.liveVideo();
@@ -435,8 +436,8 @@ test("a connection that drops after the answer doesn’t replace it with a probl
   assert.equal(desk.api.connected, false, "the next request connects again");
   // During a request or a conversation, people have to know.
   const working = connected();
-  desk.api.busy = true;
-  working.fail(lost);
+  working.ask = async () => working.fail(lost);
+  await submit(desk, "What is on my screen?");
   assert.deepEqual(ends(desk), ["notice"]);
   const listening = connected();
   await desk.api.listen();
@@ -444,6 +445,36 @@ test("a connection that drops after the answer doesn’t replace it with a probl
   listening.fail(lost);
   assert.equal(desk.api.voice, false);
   assert.deepEqual(ends(desk), ["notice", "notice"]);
+});
+
+test("a connection that drops just after Enter doesn’t take the new request along", async (t) => {
+  const asked = [];
+  t.mock.method(Gemini.prototype, "ask", async (text) => asked.push(text));
+  for (const text of ["What is on my screen?", "scroll down"]) {
+    const desk = desktop(t);
+    const client = desk.api.liveVideo();
+    desk.driver.scroll = (dy) => desk.sent.push(["scroll", dy]);
+    desk.later(40, () => client.fail(lost));
+    await submit(desk, text);
+    assert(!ends(desk).includes("notice"), text);
+    // Quick commands need no AI. Everything else connects again.
+    if (text === "scroll down") assert.equal(desk.sent[0]?.[0], "scroll");
+    else assert.equal(desk.api.connected, true);
+  }
+  assert.deepEqual(asked, ["What is on my screen?"]);
+});
+
+test("a connection that drops while Opensky looks for a late result keeps the answer", async (t) => {
+  const desk = working(t);
+  const client = desk.api.localVoice();
+  await desk.api.look();
+  await desk.api.act([{ ...click, action: "double_click" }]);
+  await desk.api.look();
+  desk.api.busy = true;
+  desk.later(300, () => client.fail(lost));
+  desk.later(500, () => desk.frame++);
+  await client.done("Opened it");
+  assert.deepEqual(ends(desk), ["done"]);
 });
 
 test("voice doesn’t start listening on a connection that just dropped", async (t) => {

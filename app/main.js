@@ -262,7 +262,7 @@ let bar,
   escapeTime = 0,
   escapeTimer,
   idleTimer,
-  dropped, // Why the last connection ended while nothing was going on.
+  waiting = false, // Somebody needs the AI's answer.
   clearMarks,
   stopActiveWatch;
 // A custom port means someone runs their own speech server.
@@ -1938,7 +1938,7 @@ function stop(message = "") {
   driver.close?.();
   // Release the OCR pool with the session; a new one is built on demand.
   closeLabelWorker();
-  voice = busy = holding = false;
+  voice = busy = waiting = holding = false;
   visibility?.cancelFocus?.();
   visibility?.restore(false);
   presence?.setToolTip("Opensky");
@@ -1996,7 +1996,7 @@ function finish(message, kind = "done") {
   disarm();
   voiceHandoff = undefined;
   placed = undefined;
-  busy = false;
+  busy = waiting = false;
   if (holding === "interrupted") holding = "clicked";
   end(kind, message);
   ui("busy", false);
@@ -3361,6 +3361,7 @@ function connect() {
       return act(steps);
     },
     done: (message) => {
+      waiting = false;
       if (message.startsWith("Paused · ")) return stop(message);
       // It ended without a word although a step is still missing.
       if (guard.unfinished && /^done[.!]?$/i.test(message))
@@ -3393,10 +3394,9 @@ function connect() {
       return hide ?? showStop();
     },
     error: (message) => {
-      if (busy || voice) return stop(message);
-      // Nobody asked for anything. An answer stays, and the next request
+      if (waiting || voice) return stop(message);
+      // Nothing was asked of it. An answer stays, and the next request
       // connects again.
-      dropped = message;
       if (live === client) live = null;
     },
     status: (text) => {
@@ -3407,7 +3407,7 @@ function connect() {
         visibility?.restore();
         hearing = true;
       }
-      busy = true;
+      busy = waiting = true;
       ui("busy", true);
       watchEscape();
       progress(text);
@@ -3563,6 +3563,7 @@ async function startListening(requested, automatic) {
   request = undefined;
   driver.beginInput?.();
   guard.access.warm?.();
+  waiting = true;
   const client = connect();
   if (requested !== epoch) return;
   if (!client.speech?.recognize) numbers.clear();
@@ -3610,11 +3611,6 @@ async function startListening(requested, automatic) {
   // people came from has the keyboard. A later refocus still interrupts.
   if (!released) {
     stop("Paused · Click the window you want to use, then try again.");
-    return;
-  }
-  // The connection can drop while the window gets the keyboard back.
-  if (live !== client) {
-    stop(dropped);
     return;
   }
   voice = true;
@@ -4061,6 +4057,7 @@ async function run(input, command) {
   clearTimeout(idleTimer);
   const token = epoch;
   busy = true;
+  waiting = false;
   ui("busy", true);
   try {
     // Only grant a release window to Enter already held at submission.
@@ -4139,6 +4136,7 @@ async function run(input, command) {
         return;
       }
       const client = connect();
+      waiting = true;
       const request = client.ask(input);
       // Realtime starts its own epoch synchronously inside ask().
       const requestEpoch = epoch;
