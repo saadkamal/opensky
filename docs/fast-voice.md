@@ -8,37 +8,40 @@ When I say “scroll down”, my computer already knows which window has focus. 
 
 ## Choose a setup
 
-[Opensky 0.8.0](../README.md#download) includes the setup guide and local speech with ChatGPT. If you have an older version, choose **Check for Updates** in the tray.
-
-Open **Settings → Connection → Help me choose**. Pick a goal, review the suggested model, then choose **Review setup**. You can change the model before saving. The guide checks connection details without using your camera, microphone or desktop. It won’t install a model or enable automatic listening.
+[Opensky 0.9.17](../README.md#download) turns speech into text on your Mac or Windows PC, with nothing to install. If you have an older version, choose **Check for updates** in the menu bar or tray.
 
 <p align="center">
-  <img src="screenshots/choose.png" width="46%" alt="Choose live screen sharing, a ChatGPT plan or local processing">
-  <img src="screenshots/suggestion.png" width="46%" alt="Example recommendation with Terra selected and Whisper ready">
+  <img src="screenshots/setup-ai.png" width="60%" alt="Choose your AI: ChatGPT, this computer, an API key or your own server">
 </p>
 
 ### I want it to follow my screen as I talk
 
-Choose **Live screen sharing → Google Gemini**. Paste a [Google AI Studio key](https://aistudio.google.com/apikey) and start with **Gemini 4 Live**. Already have OpenRouter credits? Choose **OpenRouter** for **Gemini 3.8 Live**. Both routes stream microphone audio and sample your primary screen while listening, including quiet moments. Close private windows first. Press **Stop** to end sharing. [What leaves your computer](../SECURITY.md) · [API costs](costs.md)
+In setup, choose **Use an API key** and paste a [Google AI Studio key](https://aistudio.google.com/apikey). It starts with **Gemini 4 Live**. Already have OpenRouter credits? Paste that key, then turn on **Live conversation** for **Gemini 3.8 Live**. Both stream microphone audio and sample the selected screen while listening, even during silence. Close private windows on that screen before you start. Press **Stop** to end sharing. [What leaves your computer](../SECURITY.md) · [API costs](costs.md)
+
+On Mac, Windows and X11, switching windows while listening can share another entire screen, even while you’re quiet. To keep another display private, choose a screen in **Settings → More → Screen to share until you quit** before listening. Changing the setting ends the current session.
 
 In my [changing-screen test](latency.md), Gemini 4 Live took a median **1.31 seconds** after the voice clip ended to request a label for the new background color. That clock stops before the label appears.
 
 ### I have a ChatGPT subscription and want quick commands
 
-1. [Sign in to Codex with ChatGPT](https://developers.openai.com/codex/auth/) or choose **ChatGPT subscription · Codex → Sign in** in Opensky.
-2. [Start Whisper](#start-whisper) and leave it running. In the guide choose **Quick commands with my ChatGPT plan** and check for **Whisper ready**.
-3. Review **Use local Whisper for voice** and the suggested model. I used [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra). If it’s missing, use a vision model in your account’s list. Whisper provides the transcript, so the model can work without audio input.
-4. Choose your spoken language, save, then allow microphone and desktop access. With a long page open, try “scroll down” and “a little more”. For a visual request try “what does this warning mean?”
+1. In setup, choose **Use ChatGPT** and sign in.
+2. Check the model under **Settings → Your AI**. I used [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra). If it’s missing, use another one from your account’s list.
+3. Choose your spoken language under **Settings → Voice → Language**, or leave it on **Automatic**.
+4. With a long page open, try “scroll down” and “a little more”. For something it has to see, try “what does this warning mean?”
 
-Audio stays local. A built-in scroll uses no model allowance. For the warning, ChatGPT gets the transcript and a screenshot. Plan limits apply. Changing the processing tier can affect model requests. It won’t shorten the local pause. If Whisper stops, you can still type.
+Audio stays on your computer while **Settings → Voice → Turn speech into text on this computer** is on. If it’s off, ChatGPT gets a voice clip and even a scroll takes a model call. With it on, a built-in scroll uses none of your plan. For the warning, ChatGPT gets the text and a screenshot. Plan limits apply. Choosing **Fast** can affect requests to ChatGPT. You can always type instead.
 
 ### I want speech and vision to stay on my computer
 
-[Start Whisper](#start-whisper). In [Ollama](local.md#ollama), disable cloud features and run `ollama pull qwen3-vl:2b-instruct`. Or [load a vision model in MonstarX Studio](local.md#monstarx-studio). For Qwen4 35B in Studio, choose the 10 GB Memory Saver setting or leave it off to retain vision. Then select **Keep speech and screenshots on this computer → Refresh**.
+On Mac or Windows, choose **Keep it on this Mac** or **this PC** in setup. It downloads Qwen3-VL 2B once, 1.9 GB, and uses it with the speech recognition that’s already included. To keep everything offline after that, turn off **Settings → More → Updates → Check every day**.
 
-I’d try Qwen3-VL 2B first. In my [seven-control test](latency.md#pointing-at-controls), it located all seven controls with a median of **1.14 seconds** from an image already in memory to a checked location. Qwen3-VL 4B also found all seven and took **2.33 seconds**. Seven controls are a small sample. Try pointing before you let a new model click. To keep the entire session offline, download the weights first and turn off automatic update checks.
+On Linux, or to use your own model, set up [Ollama](local.md#ollama) or [MonstarX Studio](local.md#monstarx-studio) and choose **Connect your own server**.
+
+In my [seven-control test](latency.md#pointing-at-controls), Qwen3-VL 2B in Ollama located all seven controls with a median of **1.14 seconds** from an image already in memory to a checked location. Qwen3-VL 4B also found all seven and took **2.33 seconds**. Seven controls are a small sample. Try pointing before you let a new model click.
 
 ### Start Whisper
+
+You only need this on Linux, for the [scroll test](#run-the-test), or to try a larger speech model.
 
 Use Node.js 24, CMake, a C++ toolchain, curl and tar. The [Studio helper](https://github.com/saadkamal/monstarx-studio/blob/main/docs/opensky.md) runs independently of the Studio app. I tested this on Apple silicon. The Windows and Linux helper builds still need testing on those platforms.
 
@@ -49,15 +52,23 @@ npm run setup:opensky -- whisper
 npm run opensky -- whisper
 ```
 
-Setup builds whisper.cpp and downloads the multilingual `base` weights (148 MB). The default address is `127.0.0.1:8178`. If your server uses another port, set `OPENSKY_WHISPER_PORT` for Opensky too. If you see **Text only**, check the server and your language, then click **Refresh**. [More local setup help](local.md#add-voice-with-whisper)
+Setup builds whisper.cpp and downloads the multilingual `base` weights (148 MB). The default address is `127.0.0.1:8178`. If your server uses another port, set `OPENSKY_WHISPER_PORT` for Opensky too. [More local setup help](local.md#add-voice-with-whisper)
 
 ## What happens during the pause?
 
 ![Two routes through Opensky. Local speech recognition starts during the pause and either runs a built-in action or asks a model. Gemini Live streams audio and samples the screen while acting.](voice-paths.svg)
 
-The [speech detector](../app/speech.js) works in 20 ms blocks. On the local speech path it needs 13 quiet blocks to end a command. Six blocks in, it can start Whisper. That gives transcription **140 ms** to run while the detector waits for the rest of the pause.
+The [speech detector](../app/speech.js) works in 20 ms blocks. On the local speech path it needs 13 quiet blocks, 260 ms, to end a command. Six blocks in, it can start Whisper. That gives transcription **140 ms** to run while the detector waits for the rest of the pause.
 
-If you keep talking, Opensky discards that early attempt. It tries at most twice per utterance, only on clips up to three seconds long. Stop cancels pending work. Once the pause ends, a [recognized command](commands.md) goes straight to the desktop controller. Anything else takes the model route. Whisper can still mishear a command, so stay at the keyboard.
+**What you’ve said so far decides how long it waits.** If the words are a whole command that runs on this computer, such as “scroll down”, “open Chrome” or “new tab”, it goes straight to the desktop controller after those 260 ms. Anything else could be half a sentence, so Opensky waits for **1.2 seconds** of quiet before it takes the model route. Go on within that time and it stays one request. That includes “click”, typing and keys such as Return, because “click” is often followed by what to click. The bar keeps listening during the pause, with **Stop** in reach, and nothing goes to an AI until it’s over.
+
+If you keep talking, Opensky discards the early transcript. It starts one ahead of the 260 ms at most twice per utterance, only on clips up to three seconds long. Otherwise it starts when they’re over. If your computer needs 0.3 seconds or more for a clip, Opensky shows no previews, so nothing holds up the final transcript. Above 0.6 seconds it also starts early only once. A short noise doesn’t restart the wait. Stop cancels pending work. Whisper can still mishear a command, so stay at the keyboard.
+
+**A quiet block is quiet compared with the room.** The detector keeps the last three seconds of sound levels. A block counts as speech if it’s above a fixed level and at least three times as loud as the quietest moments in those three seconds. It never asks for more than clear speech, so a spoken “stop” still gets through in a very loud room. Only a room about as loud as speech itself needs more, 1.7 times its own level. Without that, a steady fan above the fixed level never lets a request end.
+
+**A sound during a request only stops it if there are words in it.** Transcription starts about 0.25 seconds after the sound does. Until there’s an answer, the running request doesn’t start another step.
+
+If the AI gets a voice clip directly, Opensky has no words to look at. It waits for 1.2 seconds of quiet, or 0.9 seconds with ChatGPT’s **Fast** mode.
 
 [OpenAI’s Skydive](https://openai.com/index/meet-skydive/) streams voice and screen video while it acts. In Opensky, [Gemini Live](../app/gemini.js) comes closest. The microphone stays live, background samples go out about once a second when the screen changes, and tool feedback can include a fresh image. The [ChatGPT route](../app/codex.js) uses a screenshot when the model needs one. A change between samples can cost time. The local scrolling shortcut avoids that wait entirely.
 
@@ -77,6 +88,45 @@ Both medians fall in my **200–300 ms** target range for a familiar voice short
 - **Limits** include repeated synthetic clips, a warm server and a single machine. The test skips microphone hardware, OS input injection, other applications and physical display scanout. It fails on a screenshot request or a remote model turn. The signed-in test includes an account check and session setup outside the timed section.
 
 [OpenAI’s visual reaction test](https://openai.com/index/meet-skydive/) starts when new information appears on screen and ends at a click. A full desktop task can require many such decisions. The scroll timings above answer a different question and can’t establish a speed advantage over [Skydive](https://learn.chatgpt.com/docs/features/skydive).
+
+## How well it hears
+
+On a Mac, [this test](../scripts/check-voice.js) streams 16 spoken requests in two macOS voices through the voice pipeline and the packaged speech server, at the speed of a microphone. It adds room noise to the audio and plays noises while a request is under way. Nothing is recorded or sent. Pass the folder with the speech server, such as the one in an installed app.
+
+```sh
+npm run test:voice -- /Applications/Opensky.app/Contents/Resources/whisper
+```
+
+| Room | 0.9.9, requests that ended | 0.9.10, requests that ended | 0.9.10, every word right | From the end of speech |
+| --- | ---: | ---: | ---: | ---: |
+| Quiet | 32 of 32 | 32 of 32 | 25 | 0.91 s |
+| Fan | 0 of 32 | 32 of 32 | 21 | 0.80 s |
+| Loud fan | 0 of 32 | 32 of 32 | 15 | 0.69 s |
+| Hum | 0 of 32 | 32 of 32 | 25 | 0.72 s |
+
+While Opensky worked on a request, 12 of 15 doors, coughs and similar noises stopped it in 0.9.9. In 0.9.10, 1 or 2 of 15 do, when Whisper hears a word in one. All 32 spoken corrections still interrupted. These are synthetic voices and noises on one Mac, measured on 22 December 2026. The Mac was busy with other work during the last run. A wrong word doesn’t always matter, because the AI is told that words can be misheard.
+
+### Which language you speak
+
+On **Automatic**, the small speech model has to find out the language first. For a short request it often gets that wrong: it took “Abre Chrome” for Polish and “Baja un poco” for Korean. Since 0.9.13, Opensky expects the languages your computer is set to, and gives the model common computer words in five languages.
+
+I had 40 macOS voices say four built-in examples each, or up to nine in English, once in a quiet room and once with a fan. The table shows how many letters were wrong in the text, on a computer set to that language.
+
+| Language | 0.9.12 | 0.9.13 |
+| --- | ---: | ---: |
+| Spanish | 22% | 14% |
+| Portuguese | 32% | 22% |
+| German | 48% | 34% |
+| Hungarian | 50% | 22% |
+| Japanese | 16% | 7% |
+| Korean | 67% | 37% |
+| Hindi | 100% | 46% |
+| All 26 languages without English | 42% | 32% |
+| English | 11% | 8% |
+
+French, Arabic and Turkish got 2 to 4 points worse, and Bengali stayed unusable. On an English computer the other languages came to 41%. English requests with a fan in five accents had 12% wrong words instead of 18%, and 6% instead of 8% in a quiet room. English took no longer than before. Another language takes one more reading when you switch to it.
+
+These are synthetic voices on one Mac on 24 December 2026. If Opensky often mishears you, choose your language under **Settings → Voice → Language**.
 
 ## Run the test
 

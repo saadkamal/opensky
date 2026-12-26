@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
-const { LabelPool } = require("../app/pointing");
+const { LabelPool, matchLabel, readWords } = require("../app/pointing");
 const { run, getEngine, resetEngine } = require("../app/label-worker");
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -38,6 +38,86 @@ function poolWith(worker, options = {}) {
     ...options,
   });
 }
+
+test("a label needs a complete, unique match with a center on the image", () => {
+  const word = (text, left, right, top = 30, bottom = 50) => ({
+    text,
+    confidence: 0.9,
+    flags: 3,
+    rect: { left, right, top, bottom },
+  });
+  const find = (words, name) => matchLabel(words, name, 100, 200);
+  const ok = word("OK", 20, 40);
+  assert.deepEqual(find([ok], "the OK button"), { x: 300, y: 200 });
+  assert.equal(find([ok, ok], "OK"), null);
+  for (const label of ["X", "café", "保存"])
+    assert.equal(find([word(label, 20, 40)], label), null);
+  for (const outside of [
+    word("OK", -30, -10),
+    word("OK", 110, 130),
+    word("OK", 20, 40, -30, -10),
+    word("OK", 20, 40, 210, 230),
+  ])
+    assert.equal(find([outside], "OK"), null);
+
+  // An empty token should not widen the box. The tall middle word should.
+  const line = [
+    { ...word("---", 0, 5, 0, 2), flags: 1 },
+    { ...word("Save", 10, 20), flags: 1 },
+    { ...word("all", 22, 35, 10, 110), flags: 1 },
+    word("changes", 37, 50),
+  ];
+  assert.deepEqual(find(line, "Save all changes"), { x: 300, y: 300 });
+});
+
+test("only a low confidence bullet at the start can be dropped from a label", () => {
+  const find = (text, confidence) =>
+    matchLabel(
+      [
+        {
+          text,
+          confidence,
+          flags: 1,
+          rect: { left: 0, right: 10, top: 30, bottom: 50 },
+        },
+        {
+          text: "Save",
+          confidence: 0.9,
+          flags: 3,
+          rect: { left: 20, right: 40, top: 30, bottom: 50 },
+        },
+      ],
+      "Save",
+      100,
+      200,
+    );
+  for (const bullet of ["ii", "ll", "il", "li", "1"])
+    assert.deepEqual(find(bullet, 0.4), { x: 300, y: 200 });
+  assert.equal(find("ii", 0.65), null);
+  assert.equal(find("xx", 0.4), null);
+});
+
+test("empty, unreadable and cancelled frames never reach the OCR worker", async (t) => {
+  const read = t.mock.method(LabelPool.prototype, "read");
+  assert.equal(await readWords(""), null);
+  assert.equal(await readWords("frame", AbortSignal.abort()), null);
+  assert.equal(read.mock.callCount(), 0);
+  const pool = new LabelPool({
+    decode(frame) {
+      if (frame === "broken") throw Error("Bad image");
+      return frame;
+    },
+    createWorker: assert.fail,
+  });
+  for (const frame of [
+    null,
+    "broken",
+    { width: 0, height: 1 },
+    { width: 1, height: 0 },
+  ])
+    assert.equal(await pool.read(frame), null);
+  assert.equal(pool.worker, null);
+});
 
 test("reuses one worker across sequential pointing requests", async () => {
   const worker = new FakeWorker();
@@ -79,11 +159,18 @@ test("reuses one worker across sequential pointing requests", async () => {
   pool.close();
 });
 
-test("drops a late response after timeout without polluting the next request", async () => {
+test("drops a late response after timeout without polluting the next request", async (t) => {
+  // Advance the two deadlines independently. A busy event loop can use up
+  // the second 20 ms budget before a zero-delay timer gets to run.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const worker = new FakeWorker();
   const pool = poolWith(worker, { timeout: 20, idleMs: 10000 });
-  const first = await pool.read("frame-one");
-  assert.equal(first, null);
+  const first = pool.read("frame-one");
+  t.mock.timers.tick(19);
+  assert.equal(worker.terminated, false);
+  t.mock.timers.tick(1);
+  assert.equal(await first, null);
+  assert.equal(worker.terminated, true);
   assert.equal(worker.jobs.length, 1);
   const second = pool.read("frame-two");
   assert.equal(worker.jobs.length, 2);
@@ -93,7 +180,8 @@ test("drops a late response after timeout without polluting the next request", a
   second.then(() => {
     settled = true;
   });
-  await wait(0);
+  t.mock.timers.tick(19);
+  await Promise.resolve();
   assert.equal(settled, false);
   worker.emit("message", { id: 2, words: [{ text: "Fresh" }] });
   assert.deepEqual(await second, {

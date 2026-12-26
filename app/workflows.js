@@ -3,17 +3,21 @@ const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 const { setTimeout: delay } = require("node:timers/promises");
 const {
+  cleanTranscript,
   local,
   maxSteps,
   validate,
   withoutCommandPrefix,
 } = require("./commands");
+const { withoutTrailingPunctuation } = require("./languages");
 const { findLabel, hit } = require("./controls/map");
+const { learningCommand } = require("./workflow-learning");
 
 // Reserve these prefixes even on a typo in the arguments. Never forward a
 // malformed definition or a missing workflow's inputs to the model.
 const request = (text) => withoutCommandPrefix(text.trim());
 const managesWorkflows = (text) =>
+  !!learningCommand(text) ||
   /^(?:(?:save|delete)\s+workflow|list\s+workflows)\b/i.test(request(text));
 const isWorkflow = (text) =>
   managesWorkflows(text) || /^run\s+workflow\b/i.test(request(text));
@@ -26,10 +30,22 @@ function json(text) {
   }
 }
 
-function compile(lines) {
+// States come from a native control. A label that says "checked" and an
+// absent state both tell us nothing about whether the box is ticked.
+const conditions = new Map([
+  ["selected", { roles: ["tab", "radio"], value: true }],
+  ["unselected", { roles: ["tab", "radio"], value: false }],
+  ["checked", { roles: ["checkbox", "switch"], value: true }],
+  ["unchecked", { roles: ["checkbox", "switch"], value: false }],
+  ["expanded", { roles: ["menuitem"], value: true }],
+  ["collapsed", { roles: ["menuitem"], value: false }],
+]);
+
+function compile(lines, allowStates) {
   if (!Array.isArray(lines) || !lines.length || lines.length > maxSteps)
     throw Error("Expected 1–" + maxSteps + " workflow steps.");
   const fields = new Set();
+  let usesStates = false;
   const steps = lines.map((line) => {
     if (typeof line !== "string" || line.length > 5000)
       throw Error("Expected a local command.");
@@ -40,6 +56,17 @@ function compile(lines) {
       ? { action: target[1].toLowerCase(), text: target[2].trim() }
       : local(command, "auto");
     if (!step) throw Error("Unknown workflow step.");
+    if (allowStates && target && step.action !== "click") {
+      // Parse only the saved template. A runtime label never becomes syntax.
+      const word = step.text.split(/\s/, 1)[0].toLowerCase();
+      if (conditions.has(word) || word === "named") {
+        usesStates = true;
+        step.text = step.text.slice(word.length).trim();
+        if (word !== "named") step.condition = conditions.get(word);
+      }
+    }
+    if (target && (!step.text || step.text.length > 96))
+      throw Error("Expected a control name up to 96 characters.");
     const field = /^\{\{([a-z][a-z0-9_]{0,31})\}\}$/i.exec(step.text || "");
     if (field && (target || step.action === "type")) {
       fields.add(field[1]);
@@ -50,7 +77,7 @@ function compile(lines) {
     if (!target) validate([step]);
     return step;
   });
-  return { steps, fields: [...fields] };
+  return { steps, fields: [...fields], usesStates };
 }
 
 function bind({ steps, fields }, argument, single) {
@@ -120,12 +147,47 @@ async function pause(ms, signal, check) {
 async function replay(steps, { guard, run }) {
   const { signal } = guard;
   let expectedWindow;
+  let pending = [];
   function sameWindow(items) {
     if (
       expectedWindow &&
       items.some((item) => item.target.window !== expectedWindow)
     )
       throw Error("The active window changed.");
+  }
+  function satisfied(item, condition) {
+    return (
+      condition.roles.includes(item.role) &&
+      item.target.control.state === condition.value
+    );
+  }
+  async function confirm(item, check) {
+    signal.throwIfAborted();
+    if ((await guard.access.run("matches", item.target)) !== true)
+      throw Error("The workflow target changed.");
+    signal.throwIfAborted();
+    await check();
+    signal.throwIfAborted();
+  }
+  // Bind a condition to the original control, not just its label. A moving
+  // tab can still be the right one. A new tab named the same is a new target.
+  function requireConditions(items, required) {
+    const states = [];
+    for (const { step, original } of required) {
+      const item = findLabel(items, { label: step.text });
+      if (
+        !item ||
+        item.target.window !== original.target.window ||
+        item.target.control.id !== original.target.control.id ||
+        item.role !== original.role ||
+        (step.condition
+          ? !satisfied(item, step.condition)
+          : hit(items, original.x, original.y) !== item)
+      )
+        throw Error("The workflow target changed.");
+      if (step.condition) states.push(item);
+    }
+    return states;
   }
   await run(steps, async (step, check) => {
     signal.throwIfAborted();
@@ -138,16 +200,25 @@ async function replay(steps, { guard, run }) {
     if (waiting || step.action === "expect") {
       const until = performance.now() + 4000;
       for (;;) {
-        const items = await guard.map();
+        const items = await guard.map({ named: true });
         signal.throwIfAborted();
         await check();
-        sameWindow(items);
-        const item = findLabel(items, { label: step.text });
-        if (item) {
-          if (!(await guard.access.run("matches", item.target)))
-            throw Error("The workflow target changed.");
+        signal.throwIfAborted();
+        if (step.condition) {
+          // A window can be identifiable before its controls have loaded.
+          const window = items[0]?.target.window || (await guard.looked);
           signal.throwIfAborted();
+          if (window && expectedWindow && window !== expectedWindow)
+            throw Error("The active window changed.");
+          expectedWindow ||= window;
+        }
+        sameWindow(items);
+        requireConditions(items, pending);
+        const item = findLabel(items, { label: step.text });
+        if (item && (!step.condition || satisfied(item, step.condition))) {
+          await confirm(item, check);
           expectedWindow ??= item.target.window;
+          if (step.condition) pending.push({ step, original: item });
           return;
         }
         if (!waiting || performance.now() >= until)
@@ -159,7 +230,8 @@ async function replay(steps, { guard, run }) {
     const frame = await guard.read();
     signal.throwIfAborted();
     if (!frame) throw Error("No current screen. Paused.");
-    await guard.observe(frame);
+    guard.saw?.(frame);
+    await guard.observe(frame, false, { named: !!named || pending.length > 0 });
     signal.throwIfAborted();
     if (named || expectedWindow) {
       const items = await guard.observation.map;
@@ -168,43 +240,69 @@ async function replay(steps, { guard, run }) {
       if (expectedWindow && !items.length)
         throw Error("The active window changed.");
       expectedWindow = undefined;
+      const required = pending;
+      pending = [];
+      requireConditions(items, required);
+      let item;
       if (named) {
-        const item = findLabel(items, { label: step.text });
+        item = findLabel(items, { label: step.text });
         if (!item || hit(items, item.x, item.y) !== item)
           throw Error("Expected one matching control in the active window.");
-        if (!(await guard.access.run("matches", item.target)))
-          throw Error("The workflow target changed.");
-        signal.throwIfAborted();
-        return { action: "click", x: item.x, y: item.y };
+        await confirm(item, check);
+        required.push({ step, original: item });
       }
+      if (required.length) {
+        // A person can spend time reading an approval. Keep a read-only
+        // check for the Guard to repeat after that question, before input.
+        guard.observation.recheckConditions = async () => {
+          signal.throwIfAborted();
+          const current = await guard.map({ named: true });
+          signal.throwIfAborted();
+          await check();
+          signal.throwIfAborted();
+          // A snapshot establishes uniqueness. The helper must still be
+          // able to confirm the state on each of those live controls.
+          for (const control of requireConditions(current, required))
+            await confirm(control, check);
+        };
+      }
+      if (item) return { action: "click", x: item.x, y: item.y };
     }
     return step;
   });
   signal.throwIfAborted();
   return guard.unverified
-    ? "No visible change. Workflow paused."
+    ? "Couldn’t confirm the result. Workflow paused."
     : "Workflow complete";
 }
 
 async function workflow(text, options) {
   const { directory, voice } = options;
-  const line = voice
-    ? request(text)
-        .replace(/[.?!。]+$/u, "")
-        .trimEnd()
-    : request(text);
+  if (learningCommand(text))
+    throw Error("Type workflow learning commands in the bar.");
+  const raw = request(text);
+  const line = voice ? cleanTranscript(raw) : raw;
+  const command = withoutTrailingPunctuation(line).trimEnd();
+  // A submitted draft is only ever a save. A changed verb must not run,
+  // delete or list anything, even if another workflow has that name.
+  if (options.draft && !/^save\s+workflow\s+/i.test(line))
+    throw Error("Check the workflow name and arguments.");
   const file = path.join(directory, "workflows.json");
   const workflows = fs.existsSync(file)
     ? json(fs.readFileSync(file, "utf8"))
     : {};
   if (!workflows || typeof workflows !== "object" || Array.isArray(workflows))
     throw Error("Check the saved workflows.");
-  if (/^list\s+workflows(?:,?\s+please)?$/i.test(line))
+  if (/^list\s+workflows(?:,?\s+please)?$/i.test(command))
     return Object.keys(workflows).sort().join(", ") || "No saved workflows";
+  // Parse literal values first. Only retry a bare name, and never turn
+  // an incomplete "with..." argument into part of the workflow name.
   const match =
     /^(save|delete|run)\s+workflow\s+([a-z][a-z0-9 -]*?)(?: (?:with (.+)|([\[{].*)))?$/i.exec(
       line,
-    );
+    ) ||
+    (!/\swith(?:\s|$)/i.test(command) &&
+      /^(run|delete)\s+workflow\s+([a-z][a-z0-9 -]*)$/i.exec(command));
   if (!match) throw Error("Check the workflow name and arguments.");
   const [, operation, words, single, argument] = match;
   const verb = operation.toLowerCase();
@@ -217,10 +315,15 @@ async function workflow(text, options) {
   if (verb === "save") {
     if (exists) throw Error("This workflow already exists.");
     const lines = json(argument);
-    const { fields } = compile(lines);
-    workflows[name] = lines;
+    const { fields, usesStates } = compile(lines, true);
+    // An older workflow could already have a literal label such as
+    // "Selected photos". Never reinterpret it, even after a restart.
+    workflows[name] = usesStates ? { version: 2, steps: lines } : lines;
     save(file, workflows);
-    return "Saved " + [name, ...fields].join(" · ");
+    const title = [name, ...fields].join(" · ");
+    return options.tr
+      ? options.tr("Saved {workflow}", { workflow: title })
+      : "Saved " + title;
   }
   if (!exists) throw Error("Workflow not found.");
   if (verb === "delete") {
@@ -229,7 +332,10 @@ async function workflow(text, options) {
     save(file, workflows);
     return "Deleted " + name;
   }
-  return replay(bind(compile(workflows[name]), argument, single), options);
+  const saved = workflows[name];
+  const template =
+    saved?.version === 2 ? compile(saved.steps, true) : compile(saved, false);
+  return replay(bind(template, argument, single), options);
 }
 
 module.exports = { isWorkflow, managesWorkflows, workflow };

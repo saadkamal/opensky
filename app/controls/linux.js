@@ -1,10 +1,11 @@
 const { execFile } = require("node:child_process");
+const { focusData } = require("./map");
 
 // Optional system bindings (python3-dbus and python3-xlib). Use the AT-SPI
 // wire protocol directly so an object is identified by its unique bus owner
 // and path across calls. Never request the text, value, or title of a window.
 const helper = String.raw`
-import dbus, hashlib, json, os, re, sys
+import dbus, hashlib, json, os, re, sys, time
 from collections import deque
 from Xlib import Xatom, display
 
@@ -18,9 +19,17 @@ ROLES = {7: 'checkbox', 35: 'menuitem', 37: 'tab', 43: 'button',
 WINDOWS = {16, 23, 69}  # dialog, frame, window
 INPUTS = {11, 40, 51, 52, 61, 79}  # combo, password, slider, spin, text, entry
 ACTIVE = 1 << 1
+CHECKED = 1 << 4
+EXPANDABLE = 1 << 9
+EXPANDED = 1 << 10
+SELECTED = 1 << 23
+INDETERMINATE = 1 << 32
+EDITABLE = 1 << 7
+FOCUSED = 1 << 12
 VISIBLE = (1 << 25) | (1 << 30)  # showing and visible
 ENABLED = (1 << 8) | (1 << 24)   # enabled and sensitive
-EXCLUDED = (1 << 6) | (1 << 7) | (1 << 15) | (1 << 27)  # defunct, editable, iconified, stale
+DEAD = (1 << 6) | (1 << 15) | (1 << 27)  # defunct, iconified, stale
+EXCLUDED = DEAD | EDITABLE
 PRIVATE = re.compile(r'@|://|www\.|(?:\d[ -]?){6}|[\w+=/-]{24}|\b(?:sk-|gh[pousr]_|xox[baprs]-)|'
                      r'\b(?:bearer|otp|password|passcode|secret|token|api[ _-]?key|verification code)\b', re.I)
 
@@ -65,7 +74,8 @@ def prop(obj, name, interface=ACCESSIBLE):
     return call(obj, 'Get', 'ss', interface, name, interface='org.freedesktop.DBus.Properties')
 
 def state(obj):
-    bits = call(obj, 'GetState')[0]
+    low, high = call(obj, 'GetState')
+    bits = int(low) | (int(high) << 32)
     return bits if bits & VISIBLE == VISIBLE and not bits & EXCLUDED else 0
 
 def children(obj):
@@ -124,14 +134,23 @@ def describe(obj, role, bits, frame, wid):
     name = prop(obj, 'Name')
     if not (0 < len(name) <= 96 and name.strip() and name.isprintable()) or PRIVATE.search(name):
         return None
-    return dict(id=identity(obj), role=ROLES[role], name=name,
-                x=left, y=top, width=width, height=height)
+    kind = ROLES[role]
+    control = dict(id=identity(obj), role=kind, name=name,
+                   x=left, y=top, width=width, height=height)
+    if not bits & INDETERMINATE:
+        if kind in ('checkbox', 'radio', 'switch'):
+            control['state'] = bool(bits & CHECKED)
+        elif kind == 'tab':
+            control['state'] = bool(bits & SELECTED)
+        elif kind == 'menuitem' and bits & EXPANDABLE:
+            control['state'] = bool(bits & EXPANDED)
+    return control
 
-def snapshot(win, frame, wid):
+def snapshot(win, frame, wid, named):
     controls = []
     pending = deque([(win, 0)])
     seen = set()
-    while pending and len(controls) < 64:
+    while pending and (named or len(controls) < 64):
         obj, depth = pending.popleft()
         if obj in seen:
             continue
@@ -145,12 +164,14 @@ def snapshot(win, frame, wid):
         control = describe(obj, role, bits, frame, wid)
         if control and hit(win, control) == obj:
             controls.append(control)
-        room = 256 - len(seen) - len(pending)
-        if depth < 32 and room > 0:
-            for child in children(obj)[:room]:
-                if child[0] == win[0]:
-                    pending.append((child, depth + 1))
-    return controls
+        room = 256 - len(seen) - len(pending) if depth < 32 else 0
+        if room > 0 or named:
+            branch = [child for child in children(obj) if child[0] == win[0]]
+            if named and len(branch) > room:
+                return [], True
+            for child in branch[:room]:
+                pending.append((child, depth + 1))
+    return controls, bool(pending)
 
 def verify(win, frame, owner, target, press):
     obj = hit(win, target)
@@ -170,6 +191,40 @@ def verify(win, frame, owner, target, press):
         return False
     return not press or bool(call(obj, 'DoAction', 'i', 0, interface=ACTION))
 
+def keyboard(win):
+    # The control that gets the keys, as an opaque ID and a place. Never ask for
+    # its name or text. The outermost match also covers what is inside it.
+    until = time.monotonic() + 0.4
+    pending = deque([win])
+    seen = {win}
+    field = None
+    while pending:
+        if time.monotonic() > until:
+            return None
+        obj = pending.popleft()
+        bits = call(obj, 'GetState')[0]
+        if bits & VISIBLE != VISIBLE or bits & DEAD:
+            continue
+        if bits & FOCUSED and obj != win:
+            # Two live candidates cannot identify which would receive the keys.
+            if field is not None:
+                return None
+            left, top, width, height = extents(obj)
+            if width <= 0 or height <= 0:
+                return None
+            field = dict(id=identity(obj), x=left, y=top, width=width, height=height)
+            continue
+        # Never look inside a text box or a password field.
+        if not bits & EDITABLE and call(obj, 'GetRole') != 40:
+            for child in children(obj):
+                if child[0] != win[0] or child in seen:
+                    continue
+                if len(seen) >= 400:
+                    return None
+                seen.add(child)
+                pending.append(child)
+    return field if time.monotonic() <= until else None
+
 def main(request):
     global x, root, screen, bus
     x = display.Display()
@@ -186,10 +241,20 @@ def main(request):
         return None
     token, frame = identity(owner, win), extents(win)
     if request['op'] == 'snapshot':
-        controls = snapshot(win, frame, owner[0])
+        controls, truncated = snapshot(win, frame, owner[0], request.get('named', False))
         if state(win) & ACTIVE and focused() == owner:
-            return dict(window=token, controls=controls)
+            return dict(window=token, controls=controls, truncated=truncated)
         return None
+    if request['op'] == 'focus':
+        try:
+            field = keyboard(win)
+        except Exception:
+            field = None
+        if not state(win) & ACTIVE or focused() != owner:
+            return None
+        left, top, width, height = frame
+        return dict(window=token, field=field, source=int(owner[0]),
+                    frame=dict(x=left, y=top, width=width, height=height))
     if token != request['window']:
         return False
     return verify(win, frame, owner, request['control'], request['op'] == 'press')
@@ -275,11 +340,27 @@ function createAdapter({
     )
       return false;
     const expected = { id, role, name, x, y, width, height };
+    if (typeof control.state === "boolean") expected.state = control.state;
     return (await run({ op, window, control: expected }, signal)) === true;
   }
 
+  async function focus({ signal } = {}) {
+    const reply = await run({ op: "focus" }, signal);
+    const result = focusData(reply, token);
+    if (
+      result &&
+      Number.isSafeInteger(reply.source) &&
+      reply.source > 1 &&
+      reply.source <= 0xffffffff
+    )
+      result.source = String(reply.source);
+    return result;
+  }
+
   return {
-    snapshot: ({ signal } = {}) => run({ op: "snapshot" }, signal),
+    focus,
+    snapshot: ({ signal, named } = {}) =>
+      run({ op: "snapshot", named }, signal),
     matches: (target) => check("matches", target),
     press: (target) => check("press", target),
   };

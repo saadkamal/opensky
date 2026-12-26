@@ -6,7 +6,9 @@ const {
   pointerMode,
   movedDuringAction,
   typeWindowsText,
+  macText,
 } = require("../input-guard");
+const { wheelRest } = require("../pointer");
 const { createOpen } = require("./open");
 
 // Both need Electron (desktop capture and the image clipboard).
@@ -154,10 +156,13 @@ function createRunner({
           if (frames > 1) await pause(12);
         }
         if (a.includes("click")) await pause(15);
-        if (a.includes("click") || (a === "scroll" && windows))
-          observed = await check();
+        else if (windows && a === "scroll") await pause(wheelRest);
+        if (pointerInput) observed = await check();
       }
-      if (pointerInput && windows) await align(last, observed, { send, read });
+      // A wheel event always uses the real cursor. Correct a small landing
+      // error here, before send() verifies the exact point one last time.
+      if ((windows && pointerInput) || (a === "scroll" && s.x != null))
+        await align(last, observed, { send, read });
       if (a.includes("click")) {
         const current = await check();
         if (exactClick) await align(last, current, { send, read });
@@ -187,7 +192,14 @@ function createRunner({
         // One code point per helper on Linux, so focus, takeover and cancel
         // are checked before each one, and a cancel stops the running helper.
         const linux = platform === "linux";
-        for (const chunk of linux ? [...s.text] : s.text.match(/.{1,60}/gsu)) {
+        // A Mac gets the same key events as in the app, in parts of at most 60
+        // characters. A line break never goes out alone.
+        const chunks = linux
+          ? [...s.text]
+          : platform === "darwin"
+            ? macText(s.text)
+            : s.text.match(/.{1,60}/gsu);
+        for (const chunk of chunks) {
           await check();
           await send("type", chunk, signal);
           await pause(12);

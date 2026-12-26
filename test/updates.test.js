@@ -1,6 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { Updates, findUpdate, verifyManifest } = require("../app/updates");
+const {
+  Updates,
+  findUpdate,
+  installsItself,
+  verifyManifest,
+} = require("../app/updates");
 const { translate } = require("../app/i18n");
 const release = (version, ...names) => ({
   tag_name: "v" + version,
@@ -93,21 +98,20 @@ function fixture(answers, overrides = {}) {
       );
       return Response.json([mac]);
     },
-    dialog: {
-      showMessageBox: async (opts) => {
-        events.push(opts.buttons[0]);
-        return { response: answers.shift() };
-      },
+    ask: async ({ action }) => {
+      events.push(action || "OK");
+      return answers.shift();
     },
     engine: () => engine,
     busy: () => false,
+    installs: () => true,
     beforeRestart: () => events.push("stop"),
     ...overrides,
   });
   return { client, events, engine };
 }
 test("download and restart are separate user choices", async () => {
-  const { client, events, engine } = fixture([1, 0, 1, 0]);
+  const { client, events, engine } = fixture([false, true, false, true]);
   await client.check();
   assert.deepEqual(events, ["Download update"]);
   await client.check();
@@ -124,37 +128,34 @@ test("download and restart are separate user choices", async () => {
   assert.deepEqual(events.slice(-2), ["stop", "install"]);
 });
 test("Chinese update prompts preserve version numbers and the choice to defer", async () => {
-  for (const [locale, download, later] of [
-    ["zh-Hans", "下载更新", "稍后"],
-    ["zh-Hant", "下載更新", "稍後"],
+  for (const [locale, download] of [
+    ["zh-Hans", "下载更新"],
+    ["zh-Hant", "下載更新"],
   ]) {
     let prompt;
     const { client, events } = fixture([], {
       tr: (text, values) => translate(locale, text, values),
-      dialog: {
-        showMessageBox: async (options) => {
-          prompt = options;
-          return { response: 1 };
-        },
+      ask: async (options) => {
+        prompt = options;
+        return false;
       },
     });
     await client.check();
-    assert.deepEqual(prompt.buttons, [download, later]);
-    assert.match(prompt.message, /Opensky 0\.10\.1/);
-    assert.match(prompt.detail, /0\.6\.2/);
-    assert.equal(prompt.cancelId, 1);
+    assert.equal(prompt.action, download);
+    assert.match(prompt.title, /Opensky 0\.10\.1/);
+    assert.match(prompt.text, /0\.6\.2/);
     assert.deepEqual(events, []);
   }
 });
 test("an active task blocks installation even if it starts inside the confirmation dialog", async () => {
   let n = 0;
-  const { client, events } = fixture([0, 0], { busy: () => ++n > 1 });
+  const { client, events } = fixture([true, true], { busy: () => ++n > 1 });
   await client.check();
   assert.ok(!events.includes("install"));
 });
 test("a source build only opens the official release page", async () => {
   let target;
-  const { client, events } = fixture([0], {
+  const { client, events } = fixture([true], {
     app: { getVersion: () => "0.6.2", isPackaged: false },
     shell: {
       openExternal: async (url) => {
@@ -171,27 +172,259 @@ test("a source build only opens the official release page", async () => {
   );
   assert.deepEqual(events, ["View release"]);
 });
-test("daily checks notify once and never trigger a download or modal", async () => {
-  let shown = 0;
-  class Notification {
-    static isSupported() {
-      return true;
-    }
-    on() {}
-    show() {
-      shown++;
-    }
-  }
-  const { client, events } = fixture([], { Notification });
-  client.schedule(true);
-  try {
-    await client.check(false);
-    await client.check(false);
-  } finally {
+async function daily(answers = [], overrides = {}) {
+  const offers = [];
+  const all = fixture(answers, {
+    offered: () => offers.push(all.client.offer?.version),
+    ...overrides,
+  });
+  all.client.schedule(true);
+  clearTimeout(all.client.launchTimer);
+  clearInterval(all.client.timer);
+  return { ...all, offers };
+}
+const address =
+  "https://github.com/saadkamal/opensky/releases/download/v0.10.1/";
+test("a daily check downloads quietly and then offers a restart", async () => {
+  const shown = [];
+  const { client, events, engine, offers } = await daily([], {
+    progress: (text, percent) => percent !== undefined && shown.push(percent),
+  });
+  await client.check(false);
+  // No question and no window. Quitting installs it, and nothing restarts.
+  assert.deepEqual(events, [address, "download"]);
+  assert.deepEqual(shown, []);
+  assert.deepEqual(offers, ["0.10.1"]);
+  assert.equal(engine.autoInstallOnAppQuit, true);
+  // Later means until the next check, which doesn't download it again.
+  client.later();
+  assert.equal(client.offer, null);
+  await client.check(false);
+  assert.deepEqual(events, [address, "download"]);
+  assert.equal(client.offer.version, "0.10.1");
+  await client.restart();
+  assert.deepEqual(events.slice(2), ["stop", "install"]);
+});
+test("quitting still installs the update after the timers stop", async () => {
+  const { client, engine } = await daily();
+  await client.check(false);
+  client.close();
+  assert.equal(engine.autoInstallOnAppQuit, true);
+  client.schedule(false);
+  assert.equal(engine.autoInstallOnAppQuit, false);
+});
+test("a restart waits until Opensky has nothing to do", async () => {
+  let busy = true;
+  const { client, events } = await daily([true], { busy: () => busy });
+  await client.check(false);
+  await client.restart();
+  assert.deepEqual(events, [address, "download", "OK"]);
+  busy = false;
+  await client.restart();
+  assert.deepEqual(events.slice(-2), ["stop", "install"]);
+});
+test("a copy that can’t replace itself gets a link and no download", async () => {
+  let opened;
+  const { client, events, offers } = await daily([], {
+    installs: () => false,
+    shell: { openExternal: async (url) => void (opened = url) },
+  });
+  await client.check(false);
+  assert.deepEqual(events, []);
+  assert.deepEqual(offers, ["0.10.1"]);
+  assert.equal(client.ready, undefined);
+  await client.restart();
+  assert.deepEqual(events, []);
+  await client.page();
+  assert.equal(
+    opened,
+    "https://github.com/saadkamal/opensky/releases/tag/v0.10.1",
+  );
+});
+test("Check now on a packaged copy that can’t install offers only the release page", async () => {
+  const opened = [];
+  const { client, events } = fixture([false, true], {
+    installs: () => false,
+    shell: { openExternal: async (url) => opened.push(url) },
+  });
+  await client.check();
+  assert.deepEqual(events, ["View release"]);
+  assert.deepEqual(opened, []);
+  await client.check();
+  assert.deepEqual(events, ["View release", "View release"]);
+  assert.deepEqual(opened, [
+    "https://github.com/saadkamal/opensky/releases/tag/v0.10.1",
+  ]);
+  assert.equal(client.ready, undefined);
+});
+test("a daily check that fails says nothing and tries again", async () => {
+  const { client, events, engine, offers } = await daily();
+  const { downloadUpdate } = engine;
+  engine.downloadUpdate = async () => {
+    throw Error("offline");
+  };
+  await client.check(false);
+  assert.deepEqual(events, [address]);
+  assert.deepEqual(offers, []);
+  engine.downloadUpdate = downloadUpdate;
+  await client.check(false);
+  assert.deepEqual(offers, ["0.10.1"]);
+});
+test("Check now joins a download that already started", async () => {
+  const shown = [];
+  const file = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const { client, events, engine } = await daily([true], {
+    progress: (text, percent) => shown.push([text, percent]),
+  });
+  engine.downloadUpdate = () => {
+    started.resolve();
+    return file.promise;
+  };
+  const check = client.check(false);
+  await started.promise;
+  shown.length = 0;
+  await client.check();
+  assert.deepEqual(shown, [["Getting Opensky 0.10.1", 0]]);
+  file.resolve();
+  await check;
+  assert.deepEqual(events, [address, "Restart", "stop", "install"]);
+});
+test("Check now preserves progress when joining an in-progress download", async () => {
+  const shown = [];
+  const file = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  let onProgress;
+  const { client, events, engine } = await daily([true], {
+    progress: (text, percent) => shown.push([text, percent]),
+  });
+  engine.on = (event, listener) => {
+    if (event === "download-progress") onProgress = listener;
+  };
+  engine.downloadUpdate = () => {
+    started.resolve();
+    return file.promise;
+  };
+  const check = client.check(false);
+  await started.promise;
+  onProgress({ percent: 65 });
+  shown.length = 0;
+  await client.check();
+  assert.equal(client.percent, 65);
+  assert.deepEqual(shown, [
+    ["Getting Opensky 0.10.1", 0],
+    ["Getting Opensky 0.10.1", 65],
+  ]);
+  file.resolve();
+  await check;
+  assert.deepEqual(events, [address, "Restart", "stop", "install"]);
+});
+test("a rejected update takes its offer back", async () => {
+  let fail;
+  const { client, engine, events, offers } = await daily();
+  engine.on = (event, listener) => {
+    if (event === "error") fail = listener;
+  };
+  await client.check(false);
+  fail(Error("The signature doesn’t match"));
+  assert.equal(client.ready, null);
+  assert.equal(client.offer, null);
+  assert.deepEqual(offers, ["0.10.1", undefined]);
+  await client.restart();
+  assert.deepEqual(events, [address, "download"]);
+});
+test("an update that gets a new file name on Linux says so", async () => {
+  const names = [];
+  let renamed;
+  const { client, engine } = await daily([], {
+    renamed: (file) => names.push(file),
+  });
+  engine.on = (event, listener) => {
+    if (event === "appimage-filename-updated") renamed = listener;
+  };
+  await client.check(false);
+  renamed("/apps/Opensky-0.10.1-linux-x64.AppImage");
+  assert.deepEqual(names, ["/apps/Opensky-0.10.1-linux-x64.AppImage"]);
+});
+test("turning it off during the check stops before the download", async () => {
+  const { client, events, offers } = await daily([], {
+    request: async () => {
+      client.schedule(false);
+      return Response.json([mac]);
+    },
+  });
+  await client.check(false);
+  assert.deepEqual(events, []);
+  assert.deepEqual(offers, []);
+});
+test("only an installed copy replaces itself", () => {
+  const files = new Set([
+    "/Programs/Opensky/Uninstall Opensky.exe",
+    "/home/sam/Apps",
+  ]);
+  const installs = (platform, execPath, env = {}) =>
+    installsItself({
+      platform,
+      execPath,
+      env,
+      exists: (file) => files.has(file.replaceAll("\\", "/")),
+      writable: (folder) => files.has(folder),
+    });
+  const app = "Opensky.app/Contents/MacOS/Opensky";
+  assert.ok(installs("darwin", "/Applications/" + app));
+  // A disk image, or a download macOS runs from a read-only copy.
+  assert.ok(!installs("darwin", "/Volumes/Opensky/" + app));
+  assert.ok(!installs("darwin", "/private/var/x/AppTranslocation/1/d/" + app));
+  assert.ok(installs("win32", "/Programs/Opensky/Opensky.exe"));
+  assert.ok(!installs("win32", "/Downloads/Opensky/Opensky.exe"));
+  const image = (folder) =>
+    installs("linux", "/tmp/opensky", { APPIMAGE: folder + "/Opensky" });
+  assert.ok(image("/home/sam/Apps"));
+  assert.ok(!image("/opt"));
+  assert.ok(!installs("linux", "/opt/opensky/opensky"));
+});
+
+test("GitHub hears nothing until Opensky has said it checks", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const asked = (choice, packaged = true) => {
+    let requests = 0;
+    const { client } = fixture([], {
+      app: { getVersion: () => "0.8.0", isPackaged: packaged },
+      request: async () => {
+        requests++;
+        return Response.json([]);
+      },
+    });
+    return {
+      client,
+      start: () => client.schedule(choice),
+      count: () => requests,
+    };
+  };
+  // A missing value is someone who was never told. It starts the same way
+  // from a click and at login, so neither may send anything.
+  for (const [choice, first, tell] of [
+    [undefined, 0, true],
+    ["true", 0, true],
+    [false, 0, false],
+    [true, 1, false],
+  ]) {
+    const { client, start, count } = asked(choice);
+    start();
+    t.mock.timers.tick(30000);
+    await new Promise(setImmediate);
+    assert.equal(count(), first, String(choice));
+    t.mock.timers.tick(24 * 60 * 60 * 1000);
+    await new Promise(setImmediate);
+    assert.equal(count(), first * 2, String(choice));
+    assert.equal(client.shouldTell(choice), tell, String(choice));
     client.schedule(false);
   }
-  assert.equal(shown, 1);
-  assert.deepEqual(events, []);
+  const { client, start, count } = asked(true, false);
+  start();
+  t.mock.timers.tick(30000);
+  assert.equal(count(), 0);
+  assert.equal(client.shouldTell(undefined), false);
 });
 
 test("findUpdate skips malformed releases without aborting the check", () => {
@@ -226,8 +459,9 @@ test("verifyManifest throws a manifest error for non-array or null-entry files",
 test("download progress ignores non-finite percentages and clamps valid ones", async () => {
   const listeners = new Map();
   const progress = [];
-  const { client } = fixture([0, 1], {
-    progress: (text) => progress.push(text),
+  const { client } = fixture([true, false], {
+    progress: (text, percent) =>
+      percent !== undefined && progress.push([text, percent]),
     engine: () => ({
       on(event, fn) {
         listeners.set(event, fn);
@@ -251,18 +485,18 @@ test("download progress ignores non-finite percentages and clamps valid ones", a
     }),
   });
   await client.check();
-  assert.deepEqual(
-    progress.filter((t) => t.startsWith("Downloading update")),
-    [
-      "Downloading update · 0%",
-      "Downloading update · 43%",
-      "Downloading update · 100%",
-    ],
-  );
+  // Once when the download starts, then for every valid number.
+  const text = "Getting Opensky 0.10.1";
+  assert.deepEqual(progress, [
+    [text, 0],
+    [text, 0],
+    [text, 43],
+    [text, 100],
+  ]);
 });
 
 test("an updater error while the restart prompt is open invalidates its confirmation", async () => {
-  const { client, engine, events } = fixture([0, 1, 1]);
+  const { client, engine, events } = fixture([true, false, false]);
   let fail;
   engine.on = (event, listener) => {
     if (event === "error") fail = listener;
@@ -271,14 +505,12 @@ test("an updater error while the restart prompt is open invalidates its confirma
   assert.ok(client.ready);
 
   const prompt = Promise.withResolvers();
-  const show = client.dialog.showMessageBox;
-  client.dialog.showMessageBox = (options) =>
-    options.buttons[0] === "Restart and install"
-      ? prompt.promise
-      : show(options);
+  const { ask } = client;
+  client.ask = (options) =>
+    options.action === "Restart" ? prompt.promise : ask(options);
   const restart = client.check();
   fail(Error("Update unavailable"));
-  prompt.resolve({ response: 0 });
+  prompt.resolve(true);
   await restart;
 
   assert.equal(client.ready, null);

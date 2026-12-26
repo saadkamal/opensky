@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { Subscription } = require("../app/codex");
+const { longPause } = require("../app/commands");
 const { Speech } = require("../app/speech");
 const { endpoint } = require("../app/local-services");
 const { setImmediate: tick } = require("node:timers/promises");
@@ -12,6 +13,7 @@ class Mock {
     return true;
   }
   async request(method, p) {
+    if (method === "config/read") return { config: {} };
     this.messages.push({ method, p });
     if (method === "model/list")
       return { data: [{ model: "mock", inputModalities: ["audio", "image"] }] };
@@ -54,7 +56,9 @@ const tool = {
     threadId: "test",
     turnId: "turn",
     tool: "desktop",
-    arguments: { steps: [{ action: "label", x: 123, y: 456, text: "Hi" }] },
+    arguments: {
+      steps: [{ action: "label", effect: "none", x: 123, y: 456, text: "Hi" }],
+    },
   },
 };
 const screenshot = (name) =>
@@ -72,6 +76,118 @@ test("no account means no screen capture or API fallback", async () => {
   await assert.rejects(bot.ask("hello"), /Sign in/);
   assert(!events.includes("frame"));
   assert(bot.closed);
+});
+function catalog(data) {
+  return class extends Mock {
+    async request(method, p) {
+      if (method === "model/list") return { data };
+      return super.request(method, p);
+    }
+  };
+}
+test("the person's own Codex servers and instructions stay out of Opensky", async () => {
+  const mcp_servers = { notes: { command: "notes" }, "with.dot": {} };
+  let asked;
+  const { bot } = client(
+    class extends Mock {
+      async request(method, p) {
+        if (method !== "config/read") return super.request(method, p);
+        asked = p;
+        return { config: { mcp_servers } };
+      }
+    },
+  );
+  await bot.ready;
+  const { p } = bot.server.messages.find((m) => m.method === "thread/start");
+  // The same folder, so both see the same settings.
+  assert.equal(asked.cwd, p.cwd);
+  assert.deepEqual(p.config, {
+    agents: { enabled: false },
+    mcp_servers: { notes: { enabled: false }, "with.dot": { enabled: false } },
+  });
+  // null would bring back the ones in their settings.
+  assert.equal(p.developerInstructions, "");
+  bot.close();
+});
+test("an older Codex starts without the setting it doesn't know", async () => {
+  const { bot } = client(
+    class extends Mock {
+      async request(method, p) {
+        const result = await super.request(method, p);
+        if (method === "thread/start" && p.config.agents)
+          throw Error("invalid type: boolean `false`");
+        return result;
+      }
+    },
+  );
+  await bot.ready;
+  const starts = bot.server.messages.filter((m) => m.method === "thread/start");
+  assert.deepEqual(
+    starts.map(({ p }) => p.config),
+    [{ agents: { enabled: false }, mcp_servers: {} }, { mcp_servers: {} }],
+  );
+  assert.deepEqual(
+    { ...starts[0].p, config: 0 },
+    { ...starts[1].p, config: 0 },
+  );
+  assert.equal(bot.threadId, "test");
+  bot.close();
+});
+test("ChatGPT doesn't start while the person's own servers are unknown", async () => {
+  for (const reply of [
+    async () => undefined,
+    async () => {
+      throw Error("Unknown method");
+    },
+  ]) {
+    const { bot, events } = client(
+      class extends Mock {
+        request(method, p) {
+          return method === "config/read" ? reply() : super.request(method, p);
+        }
+      },
+    );
+    await assert.rejects(bot.ask("hello"), /Update the Codex CLI/);
+    assert(!bot.server.messages.some((m) => m.method === "thread/start"));
+    assert(!events.includes("frame"));
+    assert(bot.closed);
+  }
+});
+test("a malformed ChatGPT entry cannot hide a usable vision model", async () => {
+  const vision = { model: "vision", inputModalities: ["image"] };
+  for (const [serviceTiers, expected] of [
+    [undefined, undefined],
+    [{ id: "priority" }, undefined],
+    [[null, { id: "priority", name: "Fast" }], "priority"],
+  ]) {
+    const { bot } = client(catalog([null, { ...vision, serviceTiers }]), {
+      model: "vision",
+      speed: "priority",
+    });
+    await bot.ready;
+    assert.equal(bot.server.messages[0].method, "thread/start");
+    assert.equal(bot.server.messages[0].p.model, "vision");
+    assert.equal(bot.tier, expected);
+    bot.close();
+  }
+});
+test("a ChatGPT catalog without a usable vision model never starts a thread", async () => {
+  for (const data of [
+    null,
+    [
+      null,
+      { inputModalities: ["image"] },
+      { model: "bad id", inputModalities: ["image"] },
+      { model: "hidden", inputModalities: ["image"], hidden: true },
+      { model: "wrong", inputModalities: "image" },
+      { model: "text-only", inputModalities: ["text"] },
+    ],
+  ]) {
+    const { bot, events } = client(catalog(data));
+    await assert.rejects(bot.ready, /available ChatGPT vision model/);
+    assert.deepEqual(bot.server.messages, []);
+    assert(!events.includes("frame"));
+  }
 });
 test("one ephemeral ChatGPT thread handles screen, tools, feedback and audio", async () => {
   const { bot, events } = client();
@@ -160,11 +276,112 @@ function desktopCall(id, ...steps) {
   return { ...tool, id, params: { ...tool.params, arguments: { steps } } };
 }
 
+test("ChatGPT binds a shared reference and never replans an invalid batch that contains one", async () => {
+  const sent = [];
+  const step = {
+    action: "click_control",
+    ref: "c111111111111-1",
+    effect: "none",
+  };
+  const { bot, events } = client(Mock, {
+    controlRefs: true,
+    observe: async () => "Latest control",
+    bind: () => async (steps) => sent.push(steps),
+  });
+  await bot.ask("Select the menu");
+  const { messages } = bot.server;
+  const schema = messages.find((m) => m.method === "thread/start").p
+    .dynamicTools;
+  assert.match(JSON.stringify(schema), /"click_control"/);
+  await bot.receive(desktopCall(1, step));
+  assert.deepEqual(sent, [[step]]);
+  const replies = messages.length;
+  await assert.rejects(
+    bot.receive(desktopCall(2, ...Array(8).fill({ action: "wait" }), step)),
+    /Unsupported action/,
+  );
+  assert.equal(messages.length, replies);
+  assert.deepEqual(sent, [[step]]);
+  assert.deepEqual(events, ["frame", "frame"]);
+  bot.close();
+});
+
+test("ChatGPT can inspect a region without input and acts on the new full frame", async () => {
+  const full = screenshot("blue");
+  const detail = screenshot("red");
+  const mapped = [];
+  const region = { x: 300, y: 200, w: 150, h: 100 };
+  const { bot, events } = client(Mock, {
+    frame: async () => full,
+    observe: async () => "Whole screen",
+    bind: (frame) => (steps) => void mapped.push({ frame, steps }),
+    zoom: async (box, source) => {
+      assert.deepEqual(box, region);
+      assert.equal(source, full);
+      return { frame: full, image: detail, region };
+    },
+  });
+  await bot.ask("Find and mark the icon");
+  const { messages } = bot.server;
+  const schema = messages.find((m) => m.method === "thread/start").p
+    .dynamicTools;
+  assert.match(JSON.stringify(schema), /"zoom"/);
+  await bot.receive(
+    desktopCall(101, { action: "zoom", ...region, effect: "none" }),
+  );
+  const [read, crop] = messages.at(-1).result.contentItems;
+  assert.match(read.text, /close-up/i);
+  assert.doesNotMatch(read.text, /Whole screen/);
+  assert.equal(crop.imageUrl, detail);
+  assert.deepEqual(mapped, []);
+  const label = {
+    action: "label",
+    effect: "none",
+    x: 400,
+    y: 250,
+    text: "Here",
+  };
+  await bot.receive(desktopCall(102, label));
+  assert.deepEqual(mapped, [
+    { frame: full, steps: [{ ...label, x: 360, y: 225 }] },
+  ]);
+  const [returned, image] = messages.at(-1).result.contentItems;
+  assert.match(returned.text, /full screen/i);
+  assert.equal(image.imageUrl, full);
+  assert.deepEqual(events, []);
+  bot.close();
+});
+
+test("ChatGPT can correct a close-up that isn’t possible once", async () => {
+  const full = screenshot("blue");
+  const region = { x: 300, y: 200, w: 150, h: 100 };
+  const zoom = { action: "zoom", ...region, effect: "none" };
+  const zooms = [];
+  const { bot, events } = client(Mock, {
+    frame: async () => full,
+    zoom: async (box) => {
+      zooms.push(box);
+      return { frame: full, image: screenshot("red"), region };
+    },
+  });
+  await bot.ask("Find the icon");
+  await bot.receive(desktopCall(1, { ...zoom, x: 900 }));
+  const { result } = bot.server.messages.at(-1);
+  assert.equal(result.success, false);
+  assert.match(result.contentItems[0].text, /Nothing ran.*at most 1000/);
+  assert.deepEqual(zooms, []);
+  await bot.receive(desktopCall(2, zoom));
+  assert.deepEqual(zooms, [region]);
+  await assert.rejects(bot.receive(desktopCall(3, zoom)), /Invalid region/);
+  assert.deepEqual(events, []);
+  bot.close();
+});
+
 test("ChatGPT shows a changed screen again on the first unchanged wait only", async () => {
   const blue = screenshot("blue");
   const red = screenshot("red");
-  const wait = { action: "wait" };
-  const click = { action: "click", x: 800, y: 200 };
+  const wait = { action: "wait", effect: "none" };
+  const click = { action: "click", effect: "none", x: 800, y: 200 };
   const frames = [blue, blue, red, red, red, blue, blue, blue];
   const { bot, events } = client(Mock, {
     frame: async () => frames.shift(),
@@ -202,9 +419,11 @@ test("ChatGPT drops a pending wait image on Stop and starts the next turn fresh"
   const red = screenshot("red");
   const frames = [screenshot("blue"), red, late.promise, red, red];
   const { bot } = client(Mock, { frame: async () => frames.shift() });
-  const wait = { action: "wait" };
+  const wait = { action: "wait", effect: "none" };
   await bot.ask("open the next view");
-  await bot.receive(desktopCall(1, { action: "click", x: 800, y: 200 }));
+  await bot.receive(
+    desktopCall(1, { action: "click", effect: "none", x: 800, y: 200 }),
+  );
   const pending = bot.receive(desktopCall(2, wait));
   await tick();
   bot.interrupt();
@@ -236,7 +455,7 @@ test("ChatGPT never deduplicates remote URLs or malformed data URLs", async () =
   }
 });
 
-test("ChatGPT drops interrupted control lookups and blocks overlapping tool calls", async () => {
+test("ChatGPT drops interrupted control lookups and sends no overlapping tool calls", async () => {
   for (const postAction of [false, true]) {
     const late = Promise.withResolvers();
     let observations = 0;
@@ -250,7 +469,11 @@ test("ChatGPT drops interrupted control lookups and blocks overlapping tool call
     await tick();
     assert.equal(observations, postAction ? 2 : 1);
     if (postAction) {
-      await assert.rejects(bot.receive({ ...tool, id: 2 }), /overlapping/);
+      await bot.receive({ ...tool, id: 2 });
+      const { id, result } = bot.server.messages.at(-1);
+      assert.deepEqual([id, result.success], [2, false]);
+      assert.match(result.contentItems[0].text, /^Not sent\. /);
+      await assert.rejects(bot.receive({ ...tool, id: 2 }), /Duplicate/);
       assert.deepEqual(events.filter(Array.isArray), [
         tool.params.arguments.steps,
       ]);
@@ -278,6 +501,14 @@ class VisionOnly extends Mock {
   async request(method, p) {
     const result = await super.request(method, p);
     if (method === "model/list") result.data[0].inputModalities = ["image"];
+    return result;
+  }
+}
+class Fast extends Mock {
+  async request(method, p) {
+    const result = await super.request(method, p);
+    if (method === "model/list")
+      result.data[0].serviceTiers = [{ id: "priority", name: "Fast" }];
     return result;
   }
 }
@@ -381,6 +612,24 @@ test("a vision-only ChatGPT connection can navigate by voice without a screensho
   assert(!events.includes("frame"));
   assert(!bot.server.messages.some((m) => m.method === "turn/start"));
 });
+test("an exact screenshot request from Whisper stays on the computer", async () => {
+  const { bot, events, push } = withWhisper(() => "Take a screenshot.");
+  await bot.voiceReady();
+  push(10, true);
+  push(59);
+  await tick();
+  // The speaker might still add “of this panel”.
+  assert.deepEqual(events, []);
+  push(1);
+  await tick();
+  assert.deepEqual(events[0], [
+    { action: "copy_region", x: 0, y: 0, w: 1000, h: 1000 },
+  ]);
+  assert(!events.includes("frame"));
+  assert(!bot.server.messages.some((m) => m.method === "turn/start"));
+  bot.close();
+});
+
 test("other Whisper commands go to ChatGPT as text with a fresh frame, even on audio-capable models", async () => {
   for (const text of [
     "Click",
@@ -389,11 +638,15 @@ test("other Whisper commands go to ChatGPT as text with a fresh frame, even on a
     "Press shift+up",
     "Press the left arrow twice",
     "Scroll down and stop at the map",
+    "Take a screenshot of this panel",
+    "Take a screenshot and send it",
   ]) {
     const { bot, events, push } = withWhisper(() => text, Mock);
     await bot.voiceReady();
     push(8, true);
-    push(12);
+    // They may be thinking about the rest, so it waits longer than for a
+    // command that can run here.
+    push(59);
     await tick();
     assert.deepEqual(events, []);
     push(1);
@@ -405,6 +658,56 @@ test("other Whisper commands go to ChatGPT as text with a fresh frame, even on a
     ]);
   }
 });
+test("a one-second pause inside a spoken instruction keeps both halves together", async () => {
+  const { bot, events, push, signals } = withWhisper((n) =>
+    n === 1 ? "Type the words" : "Type the words sample text.",
+  );
+  await bot.voiceReady();
+  push(10, true);
+  push(50);
+  await tick();
+  assert.equal(signals.length, 1);
+  assert.deepEqual(events, []);
+  push(10, true);
+  assert(signals[0].aborted);
+  push(60);
+  await tick();
+  const turns = bot.server.messages.filter((m) => m.method === "turn/start");
+  assert.deepEqual(events, ["frame"]);
+  assert.equal(turns.length, 1);
+  assert.equal(turns[0].p.input[1].text, "Type the words sample text");
+  bot.close();
+});
+
+for (const [speed, pause, limit] of [
+  ["", 50, 60],
+  ["priority", 40, 45],
+])
+  test(`direct ChatGPT audio (${speed || "standard"}) sends one clip after a pause`, async () => {
+    const { bot, events } = client(Fast, { speed });
+    await bot.voiceReady();
+    const push = (count, sample) => {
+      for (let i = 0; i < count; i++) bot.audio(Buffer.alloc(960, sample));
+    };
+    push(10, 20);
+    push(pause, 0);
+    await tick();
+    assert.deepEqual(events, []);
+    push(10, 30);
+    push(limit - 1, 0);
+    await tick();
+    assert.deepEqual(events, []);
+    push(1, 0);
+    await tick();
+    const turns = bot.server.messages.filter((m) => m.method === "turn/start");
+    assert.deepEqual(events, ["frame"]);
+    assert.equal(turns.length, 1);
+    const clip = Buffer.from(turns[0].p.input[1].url.split(",")[1], "base64");
+    assert.equal(clip[44], 20);
+    assert.equal(clip[44 + (10 + pause) * 960], 30);
+    bot.close();
+  });
+
 test("ChatGPT drops paused, corrected and stopped Whisper requests", async () => {
   for (const action of ["close", "interrupt"]) {
     for (const quiet of [6, 13]) {
@@ -444,18 +747,379 @@ test("an unavailable local server cannot switch ChatGPT back to uploading microp
   await bot.ask("What is on my screen?");
   assert.deepEqual(events, ["frame"]);
 });
+test("ChatGPT gets the launch and shortcut limits before the first call", async () => {
+  const { bot } = client();
+  await bot.ready;
+  const { baseInstructions } = bot.server.messages.find(
+    (m) => m.method === "thread/start",
+  ).p;
+  assert.doesNotMatch(baseInstructions, /otherwise use OS search/i);
+  assert.match(baseInstructions, /open only.*listed app/i);
+  assert.match(baseInstructions, /modifiers.*alone/i);
+  bot.close();
+});
+
+for (const [bad, hint] of [
+  [{ action: "open", effect: "none", text: "Firefox" }, /listed app/i],
+  [{ action: "press", effect: "none", text: "Win" }, /modifiers/i],
+]) {
+  test(`ChatGPT can replace a rejected first ${bad.action} batch before input`, async () => {
+    const { bot, events } = client();
+    await bot.ask("Use the visible Firefox icon");
+    const click = { action: "click", effect: "none", x: 140, y: 400 };
+    await bot.receive(
+      desktopCall(
+        1,
+        { action: "press", effect: "none", text: "tab" },
+        { ...bad },
+      ),
+    );
+    assert.deepEqual(events, ["frame"]);
+    const { result } = bot.server.messages.at(-1);
+    assert.equal(result.success, false);
+    assert.match(result.contentItems[0].text, hint);
+    await bot.receive(desktopCall(2, click));
+    assert.deepEqual(events, ["frame", [click], "frame"]);
+  });
+}
+
+test("a rejected app and shortcut share one correction, only on the first call", async () => {
+  const app = { action: "open", effect: "none", text: "Firefox" };
+  const key = { action: "press", effect: "none", text: "meta" };
+  const click = { action: "click", effect: "none", x: 110, y: 450 };
+  for (const first of [app, click]) {
+    const { bot, events } = client();
+    await bot.ask("Find Firefox");
+    await bot.receive(desktopCall(1, first));
+    await assert.rejects(
+      bot.receive(desktopCall(2, key)),
+      /Unsupported shortcut/,
+    );
+    assert.deepEqual(
+      events,
+      first === click ? ["frame", [click], "frame"] : ["frame"],
+    );
+  }
+  const { bot, events } = client();
+  await bot.ask("Find Firefox");
+  await bot.receive(desktopCall(1, key));
+  await assert.rejects(
+    bot.receive(desktopCall(2, { action: "copy_region", effect: "none" })),
+    /Invalid position/,
+  );
+  assert.deepEqual(events, ["frame"]);
+});
+
+test("a corrected launch cannot survive Stop or repeat a failed action", async () => {
+  const { bot, events } = client();
+  await bot.ask("Open the visible app");
+  await bot.receive(
+    desktopCall(1, { action: "open", effect: "none", text: "Firefox" }),
+  );
+  bot.interrupt();
+  await bot.receive(
+    desktopCall(2, { action: "click", effect: "none", x: 110, y: 450 }),
+  );
+  assert.deepEqual(events, ["frame"]);
+
+  let calls = 0;
+  const failing = client(Mock, {
+    act() {
+      calls++;
+      throw Error("Unsupported shortcut");
+    },
+  }).bot;
+  await failing.ask("Go down");
+  await assert.rejects(
+    failing.receive(
+      desktopCall(1, { action: "press", effect: "none", text: "down" }),
+    ),
+    /Unsupported shortcut/,
+  );
+  assert.equal(calls, 1);
+  assert.equal(failing.server.messages.at(-1).method, "turn/start");
+});
+
+test("a later oversized call preserves the first successful shortcut", async () => {
+  const { bot, events } = client();
+  const down = { action: "press", effect: "none", text: "down" };
+  await bot.ask("Go down and mark the icon");
+  await bot.receive(desktopCall(1, down));
+  await bot.receive(
+    desktopCall(2, ...Array(8).fill(down), {
+      action: "press",
+      effect: "none",
+      text: "win",
+    }),
+  );
+  const { result } = bot.server.messages.at(-1);
+  assert.match(
+    result.contentItems[0].text,
+    /this call.*Do not repeat earlier actions/,
+  );
+  const label = {
+    action: "label",
+    effect: "none",
+    x: 110,
+    y: 450,
+    text: "Here",
+  };
+  await bot.receive(desktopCall(3, label));
+  assert.deepEqual(events, ["frame", [down], "frame", [label], "frame"]);
+});
+
+test("a correction needs a new call ID and a current target", async () => {
+  for (const id of [1, 2]) {
+    const { bot, events } = client(Mock, {
+      bind: () => () => {
+        throw Error("The target changed");
+      },
+    });
+    await bot.ask("Open the visible app");
+    await bot.receive(
+      desktopCall(1, { action: "open", effect: "none", text: "Firefox" }),
+    );
+    await assert.rejects(
+      bot.receive(
+        desktopCall(id, { action: "click", effect: "none", x: 110, y: 450 }),
+      ),
+      id === 1 ? /Duplicate/ : /target changed/,
+    );
+    assert.deepEqual(events, ["frame"]);
+  }
+});
+
+test("ChatGPT must specify the image region before anything can be copied", async () => {
+  const region = {
+    action: "copy_region",
+    effect: "none",
+    x: 30,
+    y: 40,
+    w: 200,
+    h: 150,
+  };
+  for (const fields of [{}, { w: 200 }, { x: 30, y: 40, h: 150 }]) {
+    const { bot, events } = client();
+    await bot.ask("Copy just the diagram");
+    const incomplete = { action: "copy_region", effect: "none", ...fields };
+    await bot.receive(
+      desktopCall(
+        1,
+        { action: "press", effect: "none", text: "tab" },
+        incomplete,
+      ),
+    );
+    assert.deepEqual(events, ["frame"]);
+    const { id, result } = bot.server.messages.at(-1);
+    assert.equal(id, 1);
+    assert.equal(result.success, false);
+    assert.match(result.contentItems[0].text, /copy_region.*x, y, w.*h/);
+    assert.deepEqual(incomplete, {
+      action: "copy_region",
+      effect: "none",
+      ...fields,
+    });
+    await bot.receive(desktopCall(2, region));
+    assert.deepEqual(events, ["frame", [region], "frame"]);
+    await assert.rejects(
+      bot.receive(desktopCall(3, incomplete)),
+      /Invalid (position|region)/,
+    );
+    assert.deepEqual(events, ["frame", [region], "frame"]);
+  }
+});
+test("an out-of-range ChatGPT click can be corrected before dispatch only", async () => {
+  const { bot, events } = client();
+  const bad = { action: "click", effect: "none", x: 1250, y: 615 };
+  const fixed = { action: "click", effect: "none", x: 475, y: 380 };
+  await bot.ask("Use the Copy button");
+  await bot.receive(desktopCall(1, bad));
+  const { result } = bot.server.messages.at(-1);
+  assert.equal(result.success, false);
+  assert.match(result.contentItems[0].text, /0 to 1000/);
+  assert.equal(bad.x, 1250);
+  assert.deepEqual(events, ["frame"]);
+  await bot.receive(desktopCall(2, fixed));
+  assert.deepEqual(events, ["frame", [fixed], "frame"]);
+  await assert.rejects(bot.receive(desktopCall(3, bad)), /Invalid position/);
+
+  let dispatched = 0;
+  const failing = client(Mock, {
+    act: async () => {
+      dispatched++;
+      throw Error("Invalid position");
+    },
+  }).bot;
+  await failing.ask("Use the Copy button");
+  await assert.rejects(
+    failing.receive(desktopCall(1, fixed)),
+    /Invalid position/,
+  );
+  assert.equal(dispatched, 1);
+  assert.equal(failing.server.messages.at(-1).method, "turn/start");
+});
+test("a failed correction keeps overlapping ChatGPT actions blocked", async () => {
+  const { bot, events } = client();
+  const incomplete = { action: "copy_region", effect: "none" };
+  await bot.ask("Copy the image");
+  await bot.receive(desktopCall(1, incomplete));
+  // More than one event can arrive before the caller handles the failure.
+  const failed = bot.receive(desktopCall(2, incomplete));
+  const overlap = bot.receive(
+    desktopCall(3, { action: "click", effect: "none", x: 10, y: 10 }),
+  );
+  await assert.rejects(failed, /Invalid position/);
+  await overlap;
+  assert.match(
+    bot.server.messages.at(-1).result.contentItems[0].text,
+    /^Not sent\. /,
+  );
+  assert.deepEqual(events, ["frame"]);
+});
+test("a corrected text copy leaves earlier steps alone", async () => {
+  const { bot, events } = client();
+  const select = { action: "press", effect: "none", text: "primary+a" };
+  const copy = { action: "press", effect: "none", text: "primary+c" };
+  await bot.ask("Select the sample text and copy it");
+  await bot.receive(desktopCall(1, select));
+  await bot.receive(desktopCall(2, { action: "copy_region", effect: "none" }));
+  const { result } = bot.server.messages.at(-1);
+  assert.equal(result.success, false);
+  assert.match(
+    result.contentItems[0].text,
+    /this call.*earlier actions.*copy text/,
+  );
+  await bot.receive(desktopCall(3, copy));
+  assert.deepEqual(events, ["frame", [select], "frame", [copy], "frame"]);
+});
+test("a rejected ChatGPT copy cannot survive Stop or finish silently as Done", async () => {
+  const { bot, events } = client();
+  await bot.ask("Copy the image");
+  await bot.receive(desktopCall(1, { action: "copy_region", effect: "none" }));
+  bot.interrupt();
+  await bot.receive(
+    desktopCall(2, {
+      action: "copy_region",
+      effect: "none",
+      x: 1,
+      y: 1,
+      w: 30,
+      h: 30,
+    }),
+  );
+  assert.deepEqual(events, ["frame"]);
+  await bot.ask("Copy the image");
+  await bot.receive(desktopCall(3, { action: "copy_region", effect: "none" }));
+  await assert.rejects(
+    bot.receive({
+      method: "turn/completed",
+      params: { threadId: "test", turn: { id: "turn", status: "completed" } },
+    }),
+    /Invalid position/,
+  );
+  assert.deepEqual(events, ["frame", "frame"]);
+});
+test("an old Codex explains a model that ChatGPT refuses or it doesn't know", async () => {
+  const refusal =
+    '{"type":"error","status":400,"error":{"type":"invalid_request_error","message":"The \'gpt-5.5\' model is not supported when using Codex with a ChatGPT account.","code":"model_not_found","subreason":"model_not_in_accessible_catalog"}}';
+  const limit = "You’ve hit your usage limit.";
+  const needed = /This model needs a newer Codex/;
+  for (const [outdated, message, shown] of [
+    [true, refusal, needed],
+    [true, "The model requires a newer version of Codex.", needed],
+    // Anything else keeps its own reason, and so does a current Codex.
+    [true, limit, limit],
+    [false, refusal, refusal],
+  ]) {
+    const { bot } = client(
+      class extends Mock {
+        outdated = outdated;
+      },
+    );
+    await bot.ask("hello");
+    const failed = {
+      method: "turn/completed",
+      params: {
+        threadId: "test",
+        turn: { id: "turn", status: "failed", error: { message } },
+      },
+    };
+    await assert.rejects(bot.receive(failed), (error) => {
+      if (shown === needed) assert.match(error.message, needed);
+      else assert.equal(error.message, shown);
+      return true;
+    });
+  }
+  for (const [outdated, shown] of [
+    [true, needed],
+    [false, /Select an available ChatGPT vision model/],
+  ]) {
+    const { bot, events } = client(
+      class extends Mock {
+        outdated = outdated;
+      },
+      { model: "gpt-6.1-terra" },
+    );
+    await assert.rejects(bot.ready, shown);
+    assert.match(events.at(-1), shown);
+  }
+});
+test("a script that calls desktop passes the whole result on to ChatGPT", async () => {
+  const { bot } = client();
+  await bot.ask("play");
+  const { p } = bot.server.messages.find((m) => m.method === "thread/start");
+  const [, script] = /exactly like this: (.+;)$/m.exec(p.baseInstructions);
+  // Codex joins the parts of a result with line breaks before a script gets it.
+  const picture = "data:image/jpeg;base64,YWJj";
+  const shown = [];
+  const run = Object.getPrototypeOf(async () => {}).constructor;
+  await new run("tools", "text", "image", script.replace("…", ""))(
+    { desktop: async () => "Executed\nA close-up.\n" + picture },
+    (text) => shown.push(["text", text]),
+    (url) => shown.push(["image", url]),
+  );
+  assert.deepEqual(shown, [
+    ["text", "Executed"],
+    ["text", "A close-up."],
+    ["image", picture],
+  ]);
+});
+test("ChatGPT can add a missing effect once, and nothing runs before that", async () => {
+  const { bot, events } = client();
+  await bot.ask("show me the button");
+  const box = { action: "box", x: 10, y: 10, w: 50, h: 50, text: "Here" };
+  const call = (id, steps) => ({
+    ...tool,
+    id,
+    params: { ...tool.params, arguments: { steps } },
+  });
+  await bot.receive(call(1, [box]));
+  assert.deepEqual(events, ["frame"]);
+  const { result } = bot.server.messages.at(-1);
+  assert.equal(result.success, false);
+  assert.match(
+    result.contentItems[0].text,
+    /Nothing ran.+every step an effect/,
+  );
+  await bot.receive(call(2, [{ ...box, effect: "none" }]));
+  assert.deepEqual(events, ["frame", [{ ...box, effect: "none" }], "frame"]);
+  await assert.rejects(bot.receive(call(3, [box])), /invalid response/);
+});
 test("ChatGPT can correct an oversized batch once before any actions run", async () => {
   const { bot, events } = client();
   await bot.ask("play");
   const moves = Array.from({ length: 8 }, () => ({
     action: "press",
     text: "down",
+    effect: "none",
   }));
   const oversized = {
     ...tool,
     params: {
       ...tool.params,
-      arguments: { steps: [...moves, { action: "wait", seconds: 0.3 }] },
+      arguments: {
+        steps: [...moves, { action: "wait", effect: "none", seconds: 0.3 }],
+      },
     },
   };
   await bot.receive(oversized);
@@ -489,7 +1153,7 @@ test("local speech segmentation rejects short noises and sends a WAV after pause
   for (let i = 0; i < 30; i++) speech.push(quiet);
   assert.equal(starts, 0);
   for (let i = 0; i < 10; i++) speech.push(loud);
-  for (let i = 0; i < 18; i++) speech.push(quiet);
+  for (let i = 0; i < 60; i++) speech.push(quiet);
   assert.equal(starts, 1);
   assert.equal(clips.length, 1);
   assert.equal(clips[0].toString("ascii", 0, 4), "RIFF");
@@ -497,23 +1161,16 @@ test("local speech segmentation rejects short noises and sends a WAV after pause
   assert.equal(clips[0].readUInt32LE(40), clips[0].length - 44);
 });
 test("Fast requires an advertised tier and explicit selection", async () => {
-  class Fast extends Mock {
-    async request(method, p) {
-      const result = await super.request(method, p);
-      if (method === "model/list")
-        result.data[0].serviceTiers = [{ id: "priority", name: "Fast" }];
-      return result;
-    }
-  }
   for (const [transport, speed, expected] of [
     [Fast, "priority", "priority"],
-    [Mock, "priority", undefined],
-    [Fast, "", undefined],
+    // Without a tier, Codex would use the one in the person's own settings.
+    [Mock, "priority", "default"],
+    [Fast, "", "default"],
   ]) {
     const { bot } = client(transport, { speed });
     await bot.ask("test");
     assert.equal(bot.server.messages.at(-1).p.serviceTierForTurn, expected);
-    assert.equal(bot.speech.pauseBlocks, expected ? 13 : 18);
+    assert.equal(bot.speech.pauseBlocks, expected === "priority" ? 45 : 60);
   }
 });
 
@@ -523,4 +1180,20 @@ test("ChatGPT routes numbered Whisper commands locally", async () => {
   await bot.ask(null, "data:audio/wav;base64,AA==");
   assert.deepEqual(events, ["Local: Show numbers"]);
   assert(!bot.server.messages.some((m) => m.method === "turn/start"));
+});
+
+test("ChatGPT pauses after 20 rounds instead of calling it a failure", async () => {
+  const { bot, events } = client();
+  await bot.ask("play the game");
+  for (let id = 1; id <= 21; id++) {
+    const steps = [{ action: "click", effect: "none", x: id, y: 5 }];
+    const work = bot.receive({
+      ...tool,
+      id,
+      params: { ...tool.params, arguments: { steps } },
+    });
+    if (id <= 20) await work;
+    else await assert.rejects(work, { message: longPause });
+  }
+  assert.equal(events.filter(Array.isArray).length, 20);
 });

@@ -27,6 +27,14 @@
         --color-ok: #4fe0b0;
         --color-warn: #ffc861;
         --color-stop: #ff8d85;
+        --color-shadow: #020715a6;
+        --color-glow: #7cc4ff80;
+        --color-outline: #ffffff80;
+        --color-off: #59637a;
+        --color-key-face: #d7e7fa;
+        --color-key-side: #7f9fc6;
+        --color-daylight: #eef6ff;
+        --color-on-light-2: #2b4a76;
         --size-display: 36px;
         --size-title: 26px;
         --size-heading: 17px;
@@ -652,9 +660,8 @@
       .ask1::placeholder {
         color: var(--color-text-3);
       }
-      #dock > .bar.idle:hover,
-      #dock > .bar.idle:focus-within {
-        --w: 400 !important;
+      #dock > .bar.idle:has(.ask1:not(:placeholder-shown)) {
+        --w: 320 !important;
       }
       .gearb {
         transition:
@@ -1516,7 +1523,8 @@
         width: 34px;
         height: 34px;
         pointer-events: none;
-        filter: drop-shadow(0 4px 8px #02102f99);
+        filter: drop-shadow(0 0 7px var(--color-glow))
+          drop-shadow(0 0 18px var(--color-glow));
         transition:
           transform 0.95s cubic-bezier(0.45, 0.05, 0.15, 1),
           opacity 0.3s;
@@ -2530,6 +2538,9 @@
       .ph2 button:hover {
         background: var(--color-fill);
       }
+      .ph2 .x {
+        margin-left: auto;
+      }
       .ph2 svg {
         width: 18px;
       }
@@ -2976,6 +2987,9 @@
       <div id="modes"></div>
     </div>
     <script>
+      // What someone typed shows as it is, never as markup.
+      const plain = (value) =>
+        String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
       const $ = (s) => document.querySelector(s),
         $$ = (s) => [...document.querySelectorAll(s)];
       const ICON =
@@ -2988,6 +3002,8 @@
         go: '<svg class="i" viewBox="0 0 24 24"><path d="m9.500 6 6 6-6 6"/></svg>',
         mic: '<svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
         back: '<svg class="i" viewBox="0 0 24 24"><path d="m14.500 6-6 6 6 6"/></svg>',
+        close:
+          '<svg class="i" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg>',
         stop: '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2.500" fill="currentColor"/></svg>',
         gear: '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h7m4 0h5M4 17h3m4 0h9"/><circle cx="13" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg>',
         chat: '<svg class="i" viewBox="0 0 24 24"><path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 4v-4A2.500 2.500 0 0 1 4 13.500z"/><path d="M8.500 10h7"/></svg>',
@@ -3000,7 +3016,7 @@
           '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="2.500"/><path d="M12 15V9m-3 2.500L12 8.500l3 3"/></svg>',
         end: '<svg class="i" viewBox="0 0 24 24"><path d="M4 14c0-6 16-6 16 0l-1 2-4-1v-2.500a12 12 0 0 0-6 0V15l-4 1z" fill="currentColor"/></svg>',
         send: '<svg class="i" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>',
-        cur: '<svg viewBox="12 20 102 80"><path fill="#0a1c42" stroke="#fff" stroke-width="7" stroke-linejoin="round" d="M18 87 65 29q4-5 7 1l37 57-38-24z"/></svg>',
+        cur: '<svg viewBox="12 20 102 80"><path fill="var(--color-accent)" fill-opacity=".82" stroke="#fff" stroke-width="7" stroke-linejoin="round" d="M18 87 65 29q4-5 7 1l37 57-38-24z"/></svg>',
       };
       $("#tb").innerHTML = img;
       const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -3298,7 +3314,7 @@
 
       /* ---------- pieces ---------- */
       const bar = (st, txt = "", o = {}) =>
-        `<div class="bar glass ${st}" style="--w:${o.w || (st === "listen" ? 264 : 300)}">${img}${st === "listen" ? `<canvas class="rw"></canvas><span class="t"></span><button class="rnd stop" data-a="stop" aria-label="Stop">${I.stop}</button>` : st === "talk" ? `<span class="t caret">${txt}</span><canvas class="rw" style="width:76px"></canvas>` : st === "work" ? `<span class="t">${txt}</span><span class="st go"></span><button class="rnd stop" data-a="stop" aria-label="Stop">${I.stop}</button>` : st === "rec" ? `<span class="rdot"></span><span class="t">${txt}</span><button class="rnd stop" data-a="stop" aria-label="Stop recording">${I.stop}</button>` : st === "hold" ? `<span class="t">${txt}</span><button class="btn pri" data-m="${o.m || "work"}">${o.b || "Carry on"}</button>` : st === "miss" ? `<span class="t">${txt}</span><button class="rnd mic" data-a="mic" aria-label="Start listening">${I.mic}</button>` : st === "wait" ? `<span class="t">${txt}</span>${S.voice ? '<canvas class="rw" style="width:76px"></canvas>' : ""}<button class="rnd stop" data-a="stop" aria-label="Stop">${I.stop}</button>` : st === "ok" ? `<span class="t">${txt}</span><span class="st ok" style="margin-right:8px"></span>` : `<input class="t ask1" aria-label="Ask Opensky" placeholder="${txt || "Ask Opensky…"}" autocomplete="off" spellcheck="false">${o.gear ? `<button class="rnd gearb" data-a="settings" aria-label="Settings">${I.gear}</button>` : ""}<button class="rnd mic" data-a="mic" aria-label="Start listening">${I.mic}</button>`}</div>`;
+        `<div class="bar glass ${st}" style="--w:${o.w || (st === "listen" ? 264 : 300)}">${img}${st === "listen" ? `<canvas class="rw"></canvas><span class="t"></span><button class="rnd stop" data-a="stop" aria-label="Stop">${I.stop}</button>` : st === "talk" ? `<span class="t caret">${txt}</span><canvas class="rw" style="width:76px"></canvas>` : st === "work" ? `<span class="t">${txt}</span><span class="st go"></span><button class="rnd stop" data-a="stop" aria-label="Stop">${I.stop}</button>` : st === "rec" ? `<span class="rdot"></span><span class="t">${txt}</span><button class="rnd stop" data-a="stop" aria-label="Stop recording">${I.stop}</button>` : st === "hold" ? `<span class="t">${txt}</span><button class="btn pri" data-m="${o.m || "work"}">${o.b || "Carry on"}</button>` : st === "miss" ? `<span class="t">${txt}</span><button class="rnd mic" data-a="mic" aria-label="Start listening">${I.mic}</button>` : st === "wait" ? `<span class="t">${txt}</span>${S.voice ? '<canvas class="rw" style="width:76px"></canvas>' : ""}<button class="rnd stop" data-a="stop" aria-label="Stop">${I.stop}</button>` : st === "ok" ? `<span class="t">${txt}</span><span class="st ok" style="margin-right:8px"></span>` : `<input class="t ask1" aria-label="Ask Opensky" placeholder="${txt || "Ask Opensky…"}" autocomplete="off" spellcheck="false">${o.close ? `<button class="rnd" data-m="${o.close}" aria-label="Close">${I.close}</button>` : ""}${o.gear ? `<button class="rnd gearb" data-a="settings" aria-label="Settings">${I.gear}</button>` : ""}<button class="rnd mic" data-a="mic" aria-label="Start listening">${I.mic}</button>`}</div>`;
       const dock = (h) => {
         const d = $("#dock");
         if (h == null) return d.classList.add("up");
@@ -3403,7 +3419,7 @@
           const row = (id, n, s) =>
             `<div class="ln"><span class="st" id="${id}"></span><div>${n}<small>${s}</small></div><span class="r" id="${id}r"></span></div>`;
           view(
-            `${copy("Connecting ChatGPT", "Opensky handles each of these for you.", "top")}<div class="card glass in d2">${row("a", "Add the ChatGPT connector", "A small helper from OpenAI")}${row("b", "Sign in", "Opens in your browser")}${row("c", "Pick the best model on your plan", "Needs to see the screen and answer quickly")}</div>${foot('<button class="btn pri" id="nx" data-a="next" disabled>Continue</button>')}`,
+            `${copy("Connecting ChatGPT", "Opensky handles each of these for you.", "top")}<div class="card glass in d2">${row("a", "Add the ChatGPT connector", "A small helper from OpenAI")}${row("b", "Sign in", "Opens in your browser")}${row("c", "Pick the best model on your plan", "Needs to see the screen and answer quickly")}</div>${foot('<button class="btn pri" id="nx" data-a="useChatGPT" disabled>Use ChatGPT</button>')}`,
           );
           go(async () => {
             await sleep(500);
@@ -3425,29 +3441,34 @@
           await sleep(1300);
           $("#c").className = "st ok";
           $("#cr").textContent = "GPT-6.1 Terra";
-          S.ai = "ChatGPT";
-          S.model = "GPT-6.1 Terra";
-          S.liveOk = S.live = false;
-          $("#view h1").textContent = "ChatGPT is connected";
+          $("#view h1").textContent = "ChatGPT is ready";
           $("#view .sub").textContent =
             "Opensky picked Terra. If a better fit appears on your plan, you’ll get a suggestion.";
           $("#nx").disabled = false;
         },
         local() {
           view(
-            `${copy(`Private on ${here()}`, "Your screen and voice stay here. Works offline once downloaded.", "top")}<div class="card glass in d2"><div class="ln"><span class="st ok"></span><div>Enough memory<small>Needs 8 GB</small></div><span class="r">48 GB</span></div><div class="ln"><span class="st ok"></span><div>Enough storage<small>Needs 3 GB free</small></div><span class="r">212 GB free</span></div><div class="ln"><span class="st" id="d"></span><div>Qwen3-VL 2B<small>A good start: quick, and it finds buttons well. You can pick another model later in Settings.</small></div><span class="r" id="dr">1.9 GB</span></div><div class="prog"><i id="p"></i></div></div>${foot('<button class="btn pri" id="nx" data-a="dl">Download</button>')}`,
+            `${copy(`Private on ${here()}`, "Your screen and voice stay here. Works offline once downloaded.", "top")}<div class="card glass in d2"><div class="ln"><span class="st ok"></span><div>Enough memory<small>Needs 8 GB</small></div><span class="r">48 GB</span></div><div class="ln"><span class="st ok"></span><div>Enough storage<small>Needs 3 GB free</small></div><span class="r">212 GB free</span></div><div class="ln"><span class="st" id="d"></span><div>Qwen3-VL 2B<small>Good at questions and simple steps. ChatGPT does better at longer tasks.</small></div><span class="r" id="dr">1.9 GB</span></div><div class="prog"><i id="p"></i></div></div>${foot('<button class="btn pri" id="nx" data-a="dl">Download</button>')}`,
           );
         },
-        dl() {
-          S.ai = "On-device AI";
-          S.model = "Qwen3-VL 2B";
-          S.liveOk = S.live = false;
+        downloading() {
           const b = $("#nx");
-          b.dataset.a = "next";
+          b.insertAdjacentHTML(
+            "beforebegin",
+            '<button class="link" data-a="cancelDownload">Cancel</button>',
+          );
+          b.dataset.a = "useLocal";
           b.textContent = "Continue while it downloads";
           $("#d").className = "st go";
+        },
+        dl() {
+          V.downloading();
           go(async () => {
-            for (let i = 0; i <= 100; i += 2) {
+            for (
+              let i = parseFloat($("#p").style.width) || 0;
+              i <= 100;
+              i += 2
+            ) {
               $("#p").style.width = i + "%";
               $("#dr").textContent =
                 ((1.9 * i) / 100).toFixed(1) + " of 1.9 GB";
@@ -3455,7 +3476,8 @@
             }
             $("#d").className = "st ok";
             $("#dr").textContent = "Ready";
-            b.textContent = "Continue";
+            $('[data-a="cancelDownload"]').remove();
+            $("#nx").textContent = "Continue";
           });
         },
         key() {
@@ -3480,17 +3502,27 @@
         server() {
           S.srv = "";
           view(
-            `${copy("Connect your own server", "Anything that speaks the OpenAI API works, like Ollama, LM Studio or vLLM.", "top")}<div class="card glass in d2"><div class="keyw"><input class="key" id="u" aria-label="Server address" placeholder="http://192.168.1.20:11434/v1" autocomplete="off" spellcheck="false"><span class="tag" id="tag"></span></div><input class="key" id="uk" style="height:44px;margin:10px 0 0" type="password" aria-label="API key, if your server needs one" placeholder="Key, only if your server needs one" autocomplete="off"><div class="safe" id="safe"></div><div id="kb"></div></div><div class="foot in d3"><button class="back" data-a="back" aria-label="Back">${I.back}</button><button class="proto" data-u="http://192.168.1.20:11434/v1">Mock: home server</button><button class="proto" data-u="http://192.168.1.99:1234/v1">Mock: wrong address</button><span class="sp"></span><button class="btn pri" id="nx" data-a="conn" disabled>Connect</button></div>`,
+            `${copy("Connect your own server", "Anything that speaks the OpenAI API works, like Ollama, LM Studio or vLLM.", "top")}<div class="card glass in d2"><div class="keyw"><input class="key" id="u" aria-label="Server address" placeholder="http://192.168.1.20:11434/v1" autocomplete="off" spellcheck="false"><span class="tag" id="tag"></span></div><input class="key" id="uk" style="height:44px;margin:10px 0 0" type="password" aria-label="API key, if your server needs one" placeholder="Key, only if your server needs one" autocomplete="off"><input class="key" id="um" hidden style="height:44px;margin:10px 0 0" aria-label="Model name, if it isn’t listed" placeholder="Model name, if it isn’t listed" autocomplete="off" spellcheck="false"><div class="safe" id="safe"></div><div id="kb"></div></div><div class="foot in d3"><button class="back" data-a="back" aria-label="Back">${I.back}</button><button class="proto" data-u="http://192.168.1.20:11434/v1">Mock: home server</button><button class="proto" data-u="https://work.example.com/v1">Mock: nothing listed</button><button class="proto" data-u="http://192.168.1.99:1234/v1">Mock: wrong address</button><span class="sp"></span><button class="btn pri" id="nx" data-a="conn" disabled>Connect</button></div>`,
           );
-          $("#u").oninput = () => addr();
+          $("#u").oninput = $("#uk").oninput = () => addr();
+          $("#um").oninput = () => {
+            const list = !$("#um").value.trim() && $("#kb .md");
+            const b = $("#nx");
+            b.dataset.a = list ? "checkServer" : "conn";
+            b.textContent = list ? "Continue" : "Connect";
+            b.disabled = false;
+          };
           addr();
         },
         async conn() {
           const u = $("#u").value.trim(),
+            named = $("#um").value.trim(),
             b = $("#nx");
           b.disabled = true;
-          $("#tag").innerHTML = '<i class="st go"></i>Connecting';
+          $("#tag").innerHTML =
+            '<i class="st go"></i>' + (named ? "Testing" : "Connecting");
           await sleep(1100);
+          if (b !== $("#nx") || !b.disabled) return;
           if (/99/.test(u)) {
             $("#tag").innerHTML = '<i class="st no"></i>No answer';
             $("#kb").innerHTML =
@@ -3499,23 +3531,50 @@
             b.textContent = "Try again";
             return;
           }
-          $("#tag").innerHTML = '<i class="st go"></i>Testing';
-          await sleep(900);
+          $("#um").hidden = false;
+          if (/example/.test(u) && !named) {
+            $("#tag").innerHTML = '<i class="st no"></i>Not connected';
+            $("#kb").innerHTML =
+              '<div class="from">None of its models can see pictures. Load one that can, or type its name.</div>';
+            b.disabled = false;
+            return;
+          }
           $("#tag").innerHTML = '<i class="st ok"></i>Connected';
           $("#uk").hidden = true;
+          $("#um").value = "";
           S.prov = "Your server";
-          models([
-            ["qwen3-vl:8b", "Can see your screen. Passed a quick test."],
-            ["gemma3:12b", "Can see your screen, slower to answer."],
-            [
-              "llama3.2:3b",
-              "Can’t see pictures, so it can’t help on screen.",
-              0,
-              1,
-            ],
-          ]);
+          if (named)
+            models([[named, "Can see your screen. Passed a quick test."]]);
+          else
+            models([
+              ["qwen3-vl:8b", "Not tested yet."],
+              ["gemma3:12b", "Not tested yet."],
+              ["llama3.2:3b", "Not tested yet."],
+            ]);
           b.textContent = "Continue";
-          b.dataset.a = "next";
+          b.dataset.a = named ? "next" : "checkServer";
+        },
+        async checkServer() {
+          const button = $("#nx");
+          const selected = S.model;
+          button.disabled = true;
+          $("#tag").innerHTML = '<i class="st go"></i>Testing';
+          await sleep(900);
+          if (button !== $("#nx") || button.dataset.a !== "checkServer") return;
+          button.disabled = false;
+          $("#tag").innerHTML = '<i class="st ok"></i>Connected';
+          if (selected !== S.model) return;
+          if (selected === "llama3.2:3b") {
+            models([
+              ...mlist.slice(0, 2),
+              [
+                selected,
+                "Can’t see pictures, so it can’t help on screen.",
+                0,
+                1,
+              ],
+            ]);
+          } else A.next();
         },
         access() {
           const P = S.perm,
@@ -3704,6 +3763,7 @@
           if (m !== "settings") S.page = "main";
           if (S.mode === "settings") $("#menu").hidden = true;
           ({
+            hidden: () => dock(),
             idle: () => dock(bar("idle", "", { gear: 1 })),
             listen() {
               dock(bar("listen"));
@@ -3717,7 +3777,7 @@
               );
               dock(
                 sheet(
-                  bar("idle", "Ask a follow-up…"),
+                  bar("idle", "Ask a follow-up…", { close: "hidden" }),
                   "You’re <b>$205 over</b> this month. Nearly all of it is groceries and eating out.",
                 ),
               );
@@ -3753,7 +3813,7 @@
             long: () =>
               dock(
                 sheet(
-                  bar("idle", "Ask a follow-up…"),
+                  bar("idle", "Ask a follow-up…", { close: "hidden" }),
                   `<div class="long" tabindex="0"><p>You’re <b>$205 over budget</b> in December. Two rows explain it.</p><ol><li>Groceries: $742 against $600, so $142 over.</li><li>Eating out: $391 against $250, so $141 over.</li></ol><p>Transport and fun came in $78 under, which hides some of it.</p><p>To get back on track, take $100 off each of those two next month. That still leaves more for groceries than you planned in December.</p><p>I can add a January column with those numbers if you like. I’ll show you before I change anything.</p></div>`,
                 ),
               ),
@@ -3772,12 +3832,39 @@
                   '<div class="up1"><i style="width:42%"></i></div>',
                 ),
               ),
+            asksless: () =>
+              dock(
+                note(
+                  "Opensky asks less now",
+                  "It checks with you only when it matters, like before paying or deleting. You can go back to approving every step.",
+                  b1("Change", 'data-go="settings:ask"') +
+                    b2("OK", 'data-m="idle"'),
+                ),
+              ),
+            checks: () =>
+              dock(
+                note(
+                  "Opensky keeps itself up to date",
+                  "Once a day, it gets new versions from GitHub and installs them when you quit. GitHub sees your internet address, but nothing you say or do.",
+                  b1("Turn off", 'data-checks="off"') +
+                    b2("Keep on", 'data-checks="on"'),
+                ),
+              ),
             update: () =>
               dock(
                 note(
                   "Opensky 0.10 is ready",
                   "It restarts in a few seconds and keeps your settings.",
                   b1("Later", 'data-m="idle"') + b2("Restart", 'data-m="idle"'),
+                ),
+              ),
+            elsewhere: () =>
+              dock(
+                note(
+                  "Opensky 0.10 is available",
+                  "This copy can’t update itself. Download the new one.",
+                  b1("Later", 'data-m="idle"') +
+                    b2("View release", 'data-m="idle"'),
                 ),
               ),
             offline: () =>
@@ -3815,6 +3902,15 @@
                     b2("Sign in", 'data-go="chatgpt"'),
                 ),
               ),
+            oldconnector: () =>
+              dock(
+                note(
+                  "ChatGPT needs a newer connector",
+                  `The one on ${here()} is too old for this model. Opensky adds its own and leaves yours as it is.`,
+                  b1("Not now", 'data-m="idle"') +
+                    b2("Add it", 'data-go="chatgpt"'),
+                ),
+              ),
             noserver: () =>
               dock(
                 note(
@@ -3826,11 +3922,20 @@
                     b2("Try again", 'data-m="work"'),
                 ),
               ),
+            noanswer: () =>
+              dock(
+                note(
+                  "That didn’t work",
+                  "The AI sent something Opensky can’t use. Try again, or use another AI.",
+                  b1("Use another AI", 'data-pg="switch"') +
+                    b2("Try again", 'data-m="work"'),
+                ),
+              ),
             unsure: () =>
               dock(
                 note(
                   "Did that work?",
-                  "Opensky clicked, but nothing on screen changed. It stopped so it doesn’t click twice.",
+                  "Opensky couldn’t confirm the result. It stopped to avoid a second click.",
                   b1("Stop", 'data-m="idle"') +
                     b2("Look again", 'data-m="work"'),
                 ),
@@ -3838,8 +3943,8 @@
             elevated: () =>
               dock(
                 note(
-                  "Windows protects this window",
-                  "It’s running as administrator, so Opensky can’t click here. You can do this step, then carry on.",
+                  "Windows blocked this step",
+                  "This can happen in apps running as administrator. Check the result and finish this step before you carry on.",
                   b1("Stop", 'data-m="idle"') + b2("Carry on", 'data-m="work"'),
                 ),
               ),
@@ -4137,11 +4242,11 @@
       const seg = (k, l, now) =>
         `<span class="where" role="group">${l.map(([v, t]) => `<button data-seg="${k}:${v}" aria-pressed="${now === v}">${t}</button>`).join("")}</span>`;
       const page = (t, body, back = "main") =>
-        `<div class="glass sheet"><div class="ph2"><button data-pg="${back}" aria-label="Back">${I.back}</button>${t}</div><div class="set in">${body}</div></div>`;
+        `<div class="glass sheet"><div class="ph2"><button data-pg="${back}" aria-label="Back">${I.back}</button>${t}<button class="x" data-m="idle" aria-label="Close">${I.close}</button></div><div class="set in">${body}</div></div>`;
       const PAGES = {
         main() {
           const bad = off("mic") || off("ctl") || off("scr");
-          return `<div class="glass sheet">${bar("idle", "", { gear: 1 })}<div class="set in">${link("Your AI", S.ai + ", " + S.model, "", 'data-pg="ai"')}${link("Voice", !S.voice ? "Off" : S.live ? "Heard by " + S.ai : "Turned into text on " + here(), "", 'data-pg="voice"')}${link("Ask before", ["Moving, sending, buying, deleting", "Every click and keystroke", "Never asks"][S.set.ask || 0], "", 'data-pg="ask"')}${link("Access", bad ? '<span style="color:var(--color-warn)">Something is off</span>' : "Everything is on", "", 'data-pg="access"')}${link("Shortcut", S.set.keys || keyName(), "", 'data-pg="keys"')}${line(
+          return `<div class="glass sheet">${bar("idle", "", { close: "idle" })}<div class="set in">${link("Your AI", S.ai + ", " + plain(S.model), "", 'data-pg="ai"')}${link("Voice", !S.voice ? "Off" : S.live || (S.ai === "ChatGPT" && S.set.away) ? "Heard by " + S.ai : "Turned into text on " + here(), "", 'data-pg="voice"')}${link("Ask before", ["Moving, sending, buying, deleting", "Every click and keystroke", "Never asks"][S.set.ask || 0], "", 'data-pg="ask"')}${link("Access", bad ? '<span style="color:var(--color-warn)">Something is off</span>' : "Everything is on", "", 'data-pg="access"')}${link("Shortcut", S.set.keys || keyName(), "", 'data-pg="keys"')}${line(
             "Show Opensky in",
             "",
             `<span class="where" role="group" aria-label="Show Opensky in">${[
@@ -4176,7 +4281,7 @@
                 ]
               : (
                   PROV.find((x) => x[1] === S.ai)?.[2] || [
-                    [S.model, "Runs on " + here() + "."],
+                    [plain(S.model), "Runs on " + here() + "."],
                   ]
                 ).map((m, i) => [m[0], m[1], i ? "" : "Suggested"]);
           return page(
@@ -4202,14 +4307,28 @@
         switch() {
           return page(
             "Switch AI",
-            `${link("ChatGPT", "Uses the plan you already have", "", 'data-go="chatgpt"')}${link("On " + here(), "Private and free. One 1.9 GB download.", "", 'data-go="local"')}${link("API key", "OpenAI, Google, OpenRouter, Vercel and more", "", 'data-go="key"')}${link("Your own server", "On your network or online", "", 'data-go="server"')}<p class="tip">Your current AI stays connected until the new one works.</p>`,
+            `${link("ChatGPT", "Uses the plan you already have", "", 'data-go="chatgpt"')}${link("On " + here(), "Private and free. One 1.9 GB download.", "", 'data-go="local"')}${S.ai !== "OpenRouter" ? link("OpenRouter", "Key from OPENROUTER_API_KEY", "", 'data-a="useRouter"') : ""}${link("API key", "OpenAI, Google, OpenRouter, Vercel and more", "", 'data-go="key"')}${link("Your own server", "On your network or online", "", 'data-go="server"')}<p class="tip">Your current AI stays connected until the new one works.</p>`,
             "ai",
           );
         },
         voice() {
           return page(
             "Voice",
-            `${line("Voice", S.voice ? "Say it instead of typing" : "You can still type", sw(S.voice, "voice", "Voice"))}${link("Language", ["Automatic", "English", "日本語", "Español", "العربية"][S.set.lang || 0], "", 'data-pg="lang"')}${line("Start listening when Opensky opens", "", sw(S.set.auto, "auto", "Start listening when Opensky opens"))}<p class="tip">${S.live ? `${S.ai} hears you directly while Live conversation is on.` : `Speech is turned into text on ${here()}. The sound is never saved or sent.`}</p>`,
+            `${line("Voice", S.voice ? "Say it instead of typing" : "You can still type", sw(S.voice, "voice", "Voice"))}${link("Language", ["Automatic", "English", "日本語", "Español", "العربية"][S.set.lang || 0], "", 'data-pg="lang"')}${line("Start listening when Opensky opens", "", sw(S.set.auto !== false, "auto", "Start listening when Opensky opens"))}${
+              S.ai === "ChatGPT"
+                ? line(
+                    `Turn speech into text on ${here()}`,
+                    S.set.away
+                      ? "Off. ChatGPT hears you directly."
+                      : "The sound is never saved or sent",
+                    sw(
+                      !S.set.away,
+                      "away",
+                      `Turn speech into text on ${here()}`,
+                    ),
+                  )
+                : `<p class="tip">${S.live ? `${S.ai} hears you directly while Live conversation is on.` : `Speech is turned into text on ${here()}. The sound is never saved or sent.`}</p>`
+            }`,
           );
         },
         lang() {
@@ -4243,6 +4362,31 @@
             ])}<p class="tip ${a === 2 ? "w" : ""}">${a === 2 ? "A wrong click could send, buy or delete something. Stop still works at any time." : "You can always say or press Stop."}</p>`,
           );
         },
+        checks() {
+          const off = S.set.checkFailed;
+          const check = (name, detail, ok = true) =>
+            `<div class="ln"><span class="st ${ok ? "ok" : "no"}"></span><div>${name}<small>${detail}</small></div><span class="r">${ok ? "Ready" : "Check"}</span></div>`;
+          return page(
+            "Computer check",
+            check(
+              "Screen capture",
+              off
+                ? "Turn on screen access and reopen Opensky."
+                : "The test picture was discarded.",
+              !off,
+            ) +
+              check("Display", "1440 × 900 · 200%") +
+              check("Keyboard focus", "The active window was identified.") +
+              check("Pointer", "Position checked without clicking.") +
+              check("Voice", "Local speech is ready.") +
+              '<p class="tip">No typing, clicks or recording. Results stay on ' +
+              here() +
+              '.</p><div class="two">' +
+              b1("Check again", 'data-test="1"') +
+              "</div>",
+            "access",
+          );
+        },
         access() {
           const t = (k, a, b) =>
             S.perm[k] === false
@@ -4250,7 +4394,7 @@
               : `<div class="ln"><span class="st ok"></span><div>${a}<small>${b}</small></div><span class="r">On</span></div>`;
           return page(
             "Access",
-            `${t("mic", "Microphone", "To hear you")}${S.os === "win" ? "" : t("ctl", "Click and type", "Only when you ask for something") + t("scr", "See your screen", "To find the right button")}${S.set.tested ? '<p class="tip" style="color:var(--color-ok)">Tested just now. Everything works.</p>' : '<p class="tip">The test stays on ' + here() + ".</p>"}<div class="two" style="padding:4px 0 8px">${b1("Test everything", 'data-test="1"')}</div>`,
+            `${t("mic", "Microphone", "To hear you")}${S.os === "win" ? "" : t("ctl", "Click and type", "Only when you ask for something") + t("scr", "See your screen", "To find the right button")}<p class="tip">The test stays on ${here()}.</p><div class="two" style="padding:4px 0 8px">${b1("Check my computer", 'data-test="1"')}</div>`,
           );
         },
         keys() {
@@ -4282,19 +4426,7 @@
         more() {
           return page(
             "More",
-            `${link("What you can say", "Quick commands that skip your AI", "", 'data-pg="cmds"')}${link("Instructions", "How Opensky should work with you", "", 'data-pg="inst"')}${line(
-              "Pause when I move the mouse",
-              "",
-              seg(
-                "move",
-                [
-                  ["0", "Easily"],
-                  ["1", "Normal"],
-                  ["2", "Less"],
-                ],
-                S.set.move || "1",
-              ),
-            )}${line("Slower mouse", "So you can follow along", sw(S.set.slow, "slow", "Slower mouse"))}${line("Share button names", "Helps your AI find things. Names can include private text.", sw(S.set.names, "names", "Share button names"))}${link("Updates", "Up to date", "", 'data-pg="upd"')}${link("Set up again", "", "", 'data-go="welcome"')}`,
+            `${link("What you can say", "Quick commands that skip your AI", "", 'data-pg="cmds"')}${link("Instructions", "How Opensky should work with you", "", 'data-pg="inst"')}${line("One window only", S.set.one ? "Focus the window, open the bar with your shortcut and type “use this window”." : "Keep other windows out of view.", sw(S.set.one, "one", "One window only"))}${line("Slower mouse", "So you can follow along", sw(S.set.slow, "slow", "Slower mouse"))}${line("Share button names", "Helps your AI find things. Names can include private text.", sw(S.set.names, "names", "Share button names"))}${link("Updates", "Up to date", "", 'data-pg="upd"')}${link("Set up again", "", "", 'data-go="welcome"')}`,
           );
         },
         cmds() {
@@ -4327,7 +4459,7 @@
         upd() {
           return page(
             "Updates",
-            `${line("Opensky 0.9", "Checked today", '<span style="color:var(--color-ok)">Up to date</span>')}${line("Check every day", "", sw(S.set.daily !== false, "daily", "Check for updates every day"))}<div class="two" style="padding:10px 0 8px">${b1("Check now", 'data-a="upd"')}</div>`,
+            `${line("Opensky 0.9", "Checked today", '<span style="color:var(--color-ok)">Up to date</span>')}${line("Update automatically", "", sw(S.set.daily !== false, "daily", "Update automatically"))}<div class="two" style="padding:10px 0 8px">${b1("Check now", 'data-a="upd"')}</div>`,
             "more",
           );
         },
@@ -4493,7 +4625,7 @@
       function models(l) {
         mlist = l;
         $("#kb").innerHTML =
-          `<div class="mds" role="group" aria-label="Model">${l.map((m, i) => `<button class="md" data-md="${i}" ${m[3] ? "disabled" : ""}><i></i><span>${m[0]}<small>${m[1]}</small></span>${i ? "" : "<em>Suggested</em>"}</button>`).join("")}</div>`;
+          `<div class="mds" role="group" aria-label="Model">${l.map((m, i) => `<button class="md" data-md="${i}" ${m[3] ? "disabled" : ""}><i></i><span>${plain(m[0])}<small>${m[1]}</small></span>${i ? "" : "<em>Suggested</em>"}</button>`).join("")}</div>`;
         pickModel(0);
       }
       function pickModel(i) {
@@ -4537,6 +4669,8 @@
         b.textContent = "Connect";
         b.disabled = !/^https?:\/\/[^/]+/.test(u);
         $("#uk").hidden = false;
+        $("#um").hidden = true;
+        $("#um").value = "";
         $("#safe").className = "safe" + (open ? " warn" : "");
         $("#safe").innerHTML =
           I.pad +
@@ -4841,6 +4975,12 @@
           S.voice = false;
           move(1);
         },
+        useChatGPT: () => {
+          S.ai = "ChatGPT";
+          S.model = "GPT-6.1 Terra";
+          S.liveOk = S.live = false;
+          move(1);
+        },
         next: () => move(1),
         back: () => {
           if (S.sv) {
@@ -4898,6 +5038,30 @@
           V.local();
         },
         dl: () => V.dl(),
+        cancelDownload() {
+          tok++;
+          $('[data-a="cancelDownload"]').remove();
+          $("#d").className = "st";
+          $("#nx").dataset.a = "dl";
+          $("#nx").textContent = "Resume";
+        },
+        useLocal() {
+          S.ai = "On-device AI";
+          S.model = "Qwen3-VL 2B";
+          S.liveOk = S.live = false;
+          S.sv = 0;
+          move(1);
+        },
+        useRouter() {
+          S.ai = "OpenRouter";
+          S.model = "GPT-6.1 Terra";
+          S.set.model = 0;
+          S.live = false;
+          S.liveOk = true;
+          S.pair = ["Gemini 3.8 Live", S.model];
+          S.page = "ai";
+          V.daily("settings");
+        },
         key() {
           S.sv = 1;
           V.key();
@@ -5045,7 +5209,8 @@
           return V.daily("settings");
         }
         if (b.dataset.test) {
-          S.set.tested = 1;
+          S.set.checkFailed = false;
+          S.page = "checks";
           return V.daily("settings");
         }
         if (b.dataset.set) {
@@ -5067,12 +5232,19 @@
           else if (k === "live") {
             S.live = !S.live;
             S.model = S.pair[S.live ? 0 : 1];
-          } else S.set[k] = k === "daily" ? S.set.daily === false : !S.set[k];
+          } else
+            S.set[k] = ["daily", "auto"].includes(k)
+              ? S.set[k] === false
+              : !S.set[k];
           return V.daily("settings");
         }
         if (b.dataset.w) {
           S.where = b.dataset.w;
           return V.daily("settings");
+        }
+        if (b.dataset.checks) {
+          S.set.daily = b.dataset.checks === "on";
+          return V.daily("idle");
         }
         if (b.dataset.m) return V.daily(b.dataset.m);
         if (b.dataset.p) {
@@ -5288,8 +5460,8 @@
             ],
             [
               "chatgpt-done",
-              "ChatGPT: connected",
-              "The model is chosen for them.",
+              "ChatGPT: ready",
+              "The model is chosen, and waits for confirmation.",
               async () => {
                 at("ai");
                 A.chatgpt();
@@ -5314,9 +5486,7 @@
               () => {
                 at("ai");
                 A.local();
-                $("#nx").dataset.a = "next";
-                $("#nx").textContent = "Continue while it downloads";
-                $("#d").className = "st go";
+                V.downloading();
                 $("#p").style.width = "48%";
                 $("#dr").textContent = "0.9 of 1.9 GB";
               },
@@ -5334,6 +5504,8 @@
                 $("#d").className = "st no";
                 $("#p").style.width = "58%";
                 $("#dr").textContent = "1.1 of 1.9 GB";
+                $$(".card .ln")[1].querySelector("small").textContent =
+                  "Needs 1.9 GB free";
                 $("#nx").textContent = "Resume";
               },
             ],
@@ -5423,6 +5595,18 @@
                 press('[data-u*="20:"]');
                 press("#nx");
                 await until(".md");
+              },
+            ],
+            [
+              "server-name",
+              "Your own server: type the model",
+              "Some services list models under names that don’t work.",
+              async () => {
+                at("ai");
+                A.server();
+                press('[data-u*="example"]');
+                press("#nx");
+                await until("#tag .st.no");
               },
             ],
             [
@@ -5548,7 +5732,7 @@
             [
               "bar",
               "Idle",
-              "240 by 42. Widens when pointed at.",
+              "240 by 42. Pointing at it shows Settings without moving the microphone.",
               () => mode("idle"),
             ],
             [
@@ -5574,6 +5758,15 @@
               "Working",
               "Says what it is doing, with Stop always there.",
               () => mode("work"),
+            ],
+            [
+              "bar-pointer",
+              "Its own pointer",
+              "Opensky shows where it acts. Your mouse stays yours.",
+              async () => {
+                mode("work");
+                await cur($("#over1"), 0.5, 0.5);
+              },
             ],
             [
               "bar-done",
@@ -5602,7 +5795,7 @@
             [
               "bar-paused",
               "Paused",
-              "Moving the mouse takes control back.",
+              "Typing takes control back. Moving the mouse doesn’t.",
               () => mode("paused"),
             ],
             [
@@ -5727,6 +5920,24 @@
               () => sett("voice"),
             ],
             [
+              "settings-voice-chatgpt",
+              "Voice heard by ChatGPT",
+              "Only with ChatGPT. On Linux it starts this way.",
+              () => {
+                S.set.away = 1;
+                sett("voice");
+              },
+            ],
+            [
+              "settings-voice-google",
+              "Voice with a live conversation",
+              "Any other AI: one line says who hears you.",
+              () => {
+                google();
+                sett("voice");
+              },
+            ],
+            [
               "settings-language",
               "Language",
               "Each language in its own script. Search for the rest.",
@@ -5754,6 +5965,24 @@
               () => sett("access"),
             ],
             [
+              "settings-checks",
+              "Computer check",
+              "Checks the desktop without sending input.",
+              () => {
+                S.set.checkFailed = false;
+                sett("checks");
+              },
+            ],
+            [
+              "settings-checks-off",
+              "Computer check with a problem",
+              "If a check fails, the others still run and the row offers a way back.",
+              () => {
+                S.set.checkFailed = true;
+                sett("checks");
+              },
+            ],
+            [
               "settings-shortcut",
               "Shortcut",
               "Shows real keys, so people recognize them on the keyboard.",
@@ -5777,6 +6006,15 @@
               "More",
               "Everything most people never need.",
               () => sett("more"),
+            ],
+            [
+              "settings-window",
+              "One window only",
+              "Until you choose a window, nothing can be shared.",
+              () => {
+                S.set.one = true;
+                sett("more");
+              },
             ],
             [
               "settings-commands",
@@ -5962,6 +6200,12 @@
               () => mode("signedout"),
             ],
             [
+              "off-old-connector",
+              "ChatGPT connector too old",
+              "One press gets a newer one. Their own Codex stays as it is.",
+              () => mode("oldconnector"),
+            ],
+            [
               "off-server",
               "Server not answering",
               "The two likely causes, then Try again.",
@@ -5971,8 +6215,14 @@
               },
             ],
             [
+              "off-answer",
+              "The AI’s answer can’t be used",
+              "Normal words instead of the technical reason.",
+              () => mode("noanswer"),
+            ],
+            [
               "off-unsure",
-              "Nothing changed after a click",
+              "Couldn’t confirm a click",
               "Stops instead of clicking twice.",
               () => mode("unsure"),
             ],
@@ -5989,6 +6239,18 @@
           "Updates",
           [
             [
+              "update-asks-less",
+              "Fewer questions",
+              "Said once to people whose earlier version saved every click.",
+              () => mode("asksless"),
+            ],
+            [
+              "update-daily",
+              "Automatic updates",
+              "Names GitHub before Opensky contacts it for the first time.",
+              () => mode("checks"),
+            ],
+            [
               "update-getting",
               "Downloading",
               "Never in the way. People keep working.",
@@ -5999,6 +6261,12 @@
               "Ready to restart",
               "Never restarts by itself.",
               () => mode("update"),
+            ],
+            [
+              "update-manual",
+              "Can’t update itself",
+              "For a copy that runs from a disk image or an unpacked archive.",
+              () => mode("elsewhere"),
             ],
           ],
         ],

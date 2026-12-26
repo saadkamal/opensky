@@ -16,9 +16,10 @@ for target in "$app" "$app/Contents/Frameworks/Opensky Helper.app" "$app/Content
   }
 done
 codesign --verify --deep --strict --verbose=1 "$app"
-speech="$app/Contents/Resources/whisper/whisper-server"
-codesign --verify --strict "$speech"
-grep -F '(runtime)' <<< "$(codesign --display --verbose=4 "$speech" 2>&1)"
+for server in whisper/whisper-server llama/llama-server; do
+  codesign --verify --strict "$app/Contents/Resources/$server"
+  grep -F '(runtime)' <<< "$(codesign --display --verbose=4 "$app/Contents/Resources/$server" 2>&1)"
+done
 test -s "$app/Contents/Resources/whisper/ggml-base-q5_1.bin"
 signature=$(codesign --display --verbose=4 "$app" 2>&1)
 grep -F 'Authority=Developer ID Application:' <<< "$signature"
@@ -26,3 +27,8 @@ grep -F '(runtime)' <<< "$signature"
 xcrun stapler validate "$app"
 spctl --assess --type execute --verbose=2 "$app"
 shasum -a 256 "$archive"
+if [[ "${2:-}" == --test-release ]]; then
+  cd "$GITHUB_WORKSPACE"
+  bash scripts/test-release.sh "$app/Contents/Resources"
+  xcrun swift scripts/check-mac-release.swift "$app"
+fi

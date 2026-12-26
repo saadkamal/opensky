@@ -1,7 +1,39 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { setTimeout: delay } = require("node:timers/promises");
-const { Visibility, watchActiveWindow } = require("../app/visibility");
+const { EventEmitter } = require("node:events");
+const fs = require("node:fs");
+const path = require("node:path");
+const {
+  Visibility,
+  coverage,
+  everywhere,
+  letGo,
+  mail,
+  watchActiveWindow,
+  onTop,
+  trueFocus,
+} = require("../app/visibility");
+
+test("showing a window over full-screen apps keeps the Dock icon", () => {
+  const calls = [];
+  everywhere({ setVisibleOnAllWorkspaces: (...args) => calls.push(args) });
+  assert.deepEqual(calls, [
+    [true, { visibleOnFullScreen: true, skipTransformProcessType: true }],
+  ]);
+  // Without that option, macOS turns Opensky into an app without a Dock icon
+  // each time a window is made. So nothing may call it directly.
+  const folder = path.join(__dirname, "../app");
+  const direct = fs
+    .readdirSync(folder, { recursive: true })
+    .filter((file) => file.endsWith(".js") && file !== "visibility.js")
+    .filter((file) =>
+      fs
+        .readFileSync(path.join(folder, file), "utf8")
+        .includes("setVisibleOnAllWorkspaces"),
+    );
+  assert.deepEqual(direct, []);
+});
 
 function fakeWindow() {
   let destroyed = false;
@@ -54,6 +86,46 @@ test("Windows first paint after voice startup keeps the target focused", () => {
   assert.equal(visibility.park(), false);
 });
 
+test("whoever takes pictures hears about the bar right before it hides", (t) => {
+  let now = 1000;
+  t.mock.method(performance, "now", () => now);
+  const win = fakeWindow();
+  const heard = [];
+  const visibility = new Visibility(win, {}, (seen) =>
+    heard.push([seen, win.isVisible()]),
+  );
+  visibility.park();
+  assert.deepEqual(heard, [[true, true]]);
+  // It was back too briefly to be in the latest picture for sure.
+  visibility.restore();
+  now += 100;
+  visibility.park();
+  assert.deepEqual(heard.at(-1), [false, true]);
+  // Shown for a question, and hidden again after it.
+  visibility.review(true);
+  now += 2000;
+  visibility.review(false);
+  assert.deepEqual(heard.at(-1), [true, true]);
+  // Nothing to say about a bar that is already hidden, or that has the keyboard.
+  visibility.review(false);
+  visibility.restore(false);
+  win.setFocused(true);
+  assert.equal(visibility.park(), false);
+  assert.equal(heard.length, 3);
+});
+
+test("the bar's place counts only on the display it covers", () => {
+  const display = { bounds: { x: 1024, y: -256, width: 1024, height: 512 } };
+  const area = (x, y, width, height) =>
+    coverage({ x, y, width, height }, display);
+  assert.deepEqual(area(1408, -256, 256, 64), [0.375, 0, 0.25, 0.125]);
+  // Partly outside, at each side.
+  assert.deepEqual(area(896, -320, 256, 128), [0, 0, 0.125, 0.125]);
+  assert.deepEqual(area(1920, 192, 256, 128), [0.875, 0.875, 0.125, 0.125]);
+  assert.equal(area(768, -256, 256, 64), null);
+  assert.equal(area(1408, 256, 256, 64), null);
+});
+
 test("first paint never reveals a Windows bar already parked for capture", () => {
   const win = fakeWindow();
   const visibility = new Visibility(win);
@@ -75,6 +147,54 @@ test("ordinary Windows launches and other platforms still activate the bar", () 
     visibility.showOnReady(() => win.setFocused(true), listening, platform);
     assert.ok(win.isFocused());
   }
+});
+
+test("the bar really gives the keyboard back on Windows", () => {
+  const calls = [];
+  const focus = (window) => calls.push(window);
+  // Windows can say the bar still has the keyboard after another window got it.
+  // Every typed request would then pause as if the person had taken over.
+  const win = fakeWindow();
+  win.blur = () => {};
+  win.setFocused(true);
+  const { hide } = win;
+  win.hide = () => (hide(), win.setFocused(false));
+  assert.equal(letGo(win, "notes", focus, "win32"), true);
+  assert.equal(win.isFocused(), false);
+  assert.equal(win.isVisible(), true);
+  assert.deepEqual(calls, ["notes", "notes"]);
+  // No flicker when blur was enough, and none on a Mac.
+  for (const platform of ["win32", "darwin"]) {
+    const other = fakeWindow();
+    other.setFocused(true);
+    other.blur = () => platform === "win32" && other.setFocused(false);
+    other.hide = () => assert.fail("The bar disappeared");
+    assert.equal(letGo(other, null, focus, platform), false);
+  }
+  // A bar already hidden for a screenshot stays hidden.
+  const parked = fakeWindow();
+  parked.blur = () => {};
+  parked.hide();
+  parked.setFocused(true);
+  assert.equal(letGo(parked, null, focus, "win32"), false);
+  assert.equal(parked.isVisible(), false);
+});
+test("a bar that Windows refused the keyboard doesn't count as clicked", () => {
+  const win = fakeWindow();
+  const handle = Buffer.alloc(8);
+  handle.writeBigUInt64LE(42n);
+  win.getNativeWindowHandle = () => handle;
+  let front = 42n;
+  trueFocus(win, () => front);
+  assert.equal(win.isFocused(), false);
+  win.setFocused(true);
+  assert.equal(win.isFocused(), true);
+  // Over the Start menu, Electron says so for as long as nobody clicks the bar.
+  front = 7n;
+  assert.equal(win.isFocused(), false);
+  // Between two windows, nobody knows yet.
+  front = null;
+  assert.equal(win.isFocused(), true);
 });
 
 test("review reveals only a parked bar and preserves focus takeover", () => {
@@ -149,4 +269,67 @@ test("watchActiveWindow cleanup stops polling immediately", async () => {
   stop();
   await delay(30);
   assert.equal(reads, 0);
+});
+
+test("what the app says before the bar can listen arrives once it can", () => {
+  const got = [];
+  const page = new EventEmitter();
+  page.send = (...args) => got.push(args);
+  const send = mail(page);
+  // The bar can be painted, and shown, before its scripts run.
+  send("ui", "offer", { title: "Opensky asks less now" });
+  send("ui", "opened");
+  assert.deepEqual(got, []);
+  page.emit("did-finish-load");
+  send("ui", "busy", true);
+  assert.deepEqual(got, [
+    ["ui", "offer", { title: "Opensky asks less now" }],
+    ["ui", "opened"],
+    ["ui", "busy", true],
+  ]);
+});
+
+test("Windows keeps Opensky above a full-screen app, not behind the taskbar", () => {
+  // Electron puts every level below this one behind the taskbar.
+  for (const [platform, level] of [
+    ["win32", "pop-up-menu"],
+    ["darwin", "floating"],
+    ["linux", "floating"],
+  ]) {
+    const calls = [];
+    onTop({ setAlwaysOnTop: (...args) => calls.push(args) }, platform);
+    assert.deepEqual(calls, [[true, level]]);
+  }
+});
+
+test("Mac control scans can see behind the pointer without reviving dismissed marks", async () => {
+  const { MarkVisibility } = require("../app/visibility");
+  const win = fakeWindow();
+  const marks = new MarkVisibility(() => win);
+  const pause = Promise.withResolvers();
+  const first = marks.behind(async () => {
+    assert.equal(win.isVisible(), false);
+    await pause.promise;
+    return 8;
+  });
+  await marks.behind(async () => {
+    marks.show();
+    assert.equal(win.isVisible(), false);
+  });
+  assert.equal(win.isVisible(), false);
+  marks.hide();
+  pause.resolve();
+  assert.equal(await first, 8);
+  assert.equal(win.isVisible(), false);
+  await marks.behind(() => marks.show());
+  assert.equal(win.isVisible(), true);
+  assert.equal(win.isFocused(), false);
+  await assert.rejects(
+    marks.behind(async () => {
+      throw Error("cancelled");
+    }),
+    /cancelled/,
+  );
+  assert.equal(win.isVisible(), true);
+  await marks.behind(() => win.destroy());
 });

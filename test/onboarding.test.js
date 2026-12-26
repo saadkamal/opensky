@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  listensOnOpen,
   saveConfig,
   readKey,
   modelSettings,
@@ -9,7 +10,11 @@ const {
   routerModels,
   codexModels,
 } = require("../app/providers");
-const { permissions, requestMicrophone } = require("../app/permissions");
+const {
+  permissions,
+  requestMicrophone,
+  OldAccess,
+} = require("../app/permissions");
 const { Visibility } = require("../app/visibility");
 const { OpenRouter } = require("../app/openrouter");
 test("Gemini 4 defaults respect explicit model choices and provider credentials", () => {
@@ -20,8 +25,8 @@ test("Gemini 4 defaults respect explicit model choices and provider credentials"
   assert.equal(availableKey({ geminiSecret: "saved" }, {}), "gemini");
   const models = modelSettings({}, {});
   assert.equal(models.gemini, "gemini-4-live");
-  assert.equal(models.vercel, "google/gemini-4-neon-fast");
-  assert.equal(models.openrouter, "google/gemini-4-neon");
+  assert.equal(models.vercel, "openai/gpt-6.1-terra");
+  assert.equal(models.openrouter, "openai/gpt-6.1-terra");
   const saved = {
     vercel: "openai/gpt-5.4-mini",
     gemini: "gemini-3.8-live",
@@ -66,6 +71,27 @@ test("ChatGPT local voice is opt-in and survives switching providers", () => {
       .localVoice,
     false,
   );
+});
+test("Opensky listens when it opens, unless sound would leave the computer", () => {
+  const here = { voiceHere: true, direct: false };
+  assert.equal(listensOnOpen({}, here), true);
+  // A live conversation also sends the screen, so that stays a choice.
+  assert.equal(listensOnOpen({}, { ...here, direct: true }), false);
+  assert.equal(
+    listensOnOpen({ autoListen: true }, { ...here, direct: true }),
+    true,
+  );
+  // Without a speech program here, opening the bar would only show a problem.
+  assert.equal(listensOnOpen({}, { ...here, voiceHere: false }), false);
+  assert.equal(listensOnOpen({ autoListen: false }, here), false);
+  assert.equal(listensOnOpen({ voice: false }, here), false);
+  assert.equal(listensOnOpen({ voice: false, autoListen: true }, here), false);
+  // Saving an AI must not turn “never chosen” into a no.
+  const prefs = { provider: "chatgpt", model: "mock", preferences: "" };
+  const first = saveConfig({}, prefs, storage, {});
+  assert.equal(listensOnOpen(first, here), true);
+  const off = saveConfig(first, { ...prefs, autoListen: false }, storage, {});
+  assert.equal(listensOnOpen(off, here), false);
 });
 test("provider secrets, overrides and model selections stay independent", () => {
   const a = saveConfig({}, sample, storage, {});
@@ -220,7 +246,7 @@ test("OpenRouter voice, vision, action feedback and text use the selected model"
                 function: {
                   name: "desktop",
                   arguments: JSON.stringify({
-                    steps: [{ action: "scroll", dy: 50 }],
+                    steps: [{ action: "scroll", effect: "none", dy: 50 }],
                   }),
                 },
               },
@@ -252,10 +278,13 @@ test("OpenRouter voice, vision, action feedback and text use the selected model"
   assert.equal(calls[0].messages.at(-1).content[0].input_audio.data, "AAA=");
   assert.equal(calls[0].messages.at(-1).content[1].type, "image_url");
   assert.equal(calls[1].messages.at(-2).tool_call_id, "test");
-  assert.deepEqual(events, [[{ action: "scroll", dy: 50 }], "Finished"]);
+  assert.deepEqual(events, [
+    [{ action: "scroll", effect: "none", dy: 50 }],
+    "Finished",
+  ]);
   assert(!JSON.stringify(bot.history).includes("base64"));
 });
-test("voice preparation overlaps the pause without submitting partial speech", () => {
+test("the bar stays until the speech is submitted, however often the speaker pauses", () => {
   const { Speech } = require("../app/speech");
   const events = [];
   const speech = new Speech(
@@ -267,13 +296,13 @@ test("voice preparation overlaps the pause without submitting partial speech", (
     for (let i = 0; i < count; i++) speech.push(Buffer.alloc(960, level));
   };
   push(12, 40);
-  push(11, 0);
-  assert.deepEqual(events, ["start", "prepare"]);
-  push(5, 40);
   push(17, 0);
-  assert(!events.includes("submit"));
+  assert.deepEqual(events, ["start"]);
+  push(5, 40);
+  push(59, 0);
+  assert.deepEqual(events, ["start"]);
   push(1, 0);
-  assert.equal(events.at(-1), "submit");
+  assert.deepEqual(events, ["start", "prepare", "submit"]);
 });
 
 test("macOS requests the microphone once and respects each permission state", async () => {
@@ -327,4 +356,48 @@ test("Mac builds include microphone usage text and an audio-input entitlement fo
       /<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\s*\/>/,
     );
   }
+});
+
+test("an old Mac permission is removed once, and only for this app", async () => {
+  const plist = (id) =>
+    `<dict><key>CFBundleIdentifier</key>\n\t<string>${id}</string></dict>`;
+  const calls = [];
+  const make = (text, error = null) =>
+    new OldAccess(
+      "Info.plist",
+      (file, args, options, done) => {
+        calls.push([file, ...args]);
+        done(error);
+      },
+      () => {
+        if (text instanceof Error) throw text;
+        return text;
+      },
+    );
+  const old = make(plist("app.opensky.desktop"));
+  assert.equal(await old.clear("input"), true);
+  assert.equal(await old.clear("input"), false);
+  assert.equal(await old.clear("screen"), true);
+  assert.equal(await old.clear("constructor"), false);
+  const reset = ["/usr/bin/tccutil", "reset"];
+  assert.deepEqual(calls, [
+    [...reset, "Accessibility", "app.opensky.desktop"],
+    [...reset, "ScreenCapture", "app.opensky.desktop"],
+  ]);
+  // Without its own ID, it must not run at all. That would reset every app.
+  calls.length = 0;
+  for (const text of ["", plist(""), plist("All"), plist("a b.c"), Error("x")])
+    assert.equal(await make(text).clear("mic"), false);
+  assert.equal(calls.length, 0);
+  assert.equal(
+    await make(plist("app.opensky.desktop"), Error("failed")).clear("mic"),
+    false,
+  );
+});
+
+test("builds from source never share an ID with the installed app", () => {
+  const { build, scripts } = require("../package.json");
+  const id = /--config\.appId=(\S+)/.exec(scripts.pack)?.[1];
+  assert(id && id !== build.appId);
+  assert(!scripts.dist.includes("appId"));
 });

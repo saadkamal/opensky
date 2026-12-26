@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { PassThrough } = require("node:stream");
 const { setTimeout: delay } = require("node:timers/promises");
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const { once } = require("node:events");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -32,6 +32,31 @@ test("the CLI and every model client load without Electron", () => {
   for (const id of Object.keys(providers))
     assert.equal(typeof providers[id].Client(), "function", id);
   assert.deepEqual(loaded, []);
+});
+
+test("the CLI connects like the app does", () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-connect-"));
+  const probe = path.join(folder, "probe.js");
+  fs.writeFileSync(
+    probe,
+    `const tls = require("node:tls"), net = require("node:net");
+net.setDefaultAutoSelectFamilyAttemptTimeout(250);
+let used;
+tls.getCACertificates = (name) => [name];
+tls.setDefaultCACertificates = (list) => (used = list);
+process.on("exit", () => console.error(JSON.stringify([
+  net.getDefaultAutoSelectFamilyAttemptTimeout(), used])));`,
+  );
+  const { stderr } = spawnSync(
+    process.execPath,
+    ["-r", probe, require.resolve("../bin/opensky-cli"), "--help"],
+    { encoding: "utf8", timeout: 15_000 },
+  );
+  fs.rmSync(folder, { recursive: true });
+  assert.deepEqual(JSON.parse(stderr.trim().split("\n").at(-1)), [
+    1000,
+    ["default", "system"],
+  ]);
 });
 
 test("arguments become options and one request", () => {
@@ -67,10 +92,10 @@ test("a provider comes from the environment in table order", () => {
   const router = selectProvider({}, both);
   assert.equal(router.id, "openrouter");
   assert.equal(router.key, "sk-or-a");
-  assert.equal(router.model, "google/gemini-4-neon");
+  assert.equal(router.model, "openai/gpt-6.1-terra");
   const vercel = selectProvider({}, { AI_GATEWAY_API_KEY: "vck_b" });
   assert.equal(vercel.id, "vercel");
-  assert.equal(vercel.model, "google/gemini-4-neon-fast");
+  assert.equal(vercel.model, "openai/gpt-6.1-terra");
   assert.equal(
     selectProvider({ provider: "vercel", model: "x/y" }, both).model,
     "x/y",
@@ -120,6 +145,39 @@ test("without a key the error lists every variable and exits 2", async () => {
     assert.match(run.stderr(), new RegExp(name.replace("|", "\\|")));
 });
 
+for (const [provider, env, reason] of [
+  ["unknown", {}, /Unknown provider unknown/],
+  ["openrouter", {}, /Set OPENROUTER_API_KEY/],
+  [
+    "custom",
+    { OPENSKY_CUSTOM_BASE_URL: "http://localhost:1/v1" },
+    /Pass --model/,
+  ],
+]) {
+  test("provider errors honor CLI JSON mode for " + provider, async () => {
+    const run = (...flags) =>
+      harness({
+        argv: [...flags, "--provider", provider, "label Hello"],
+        env: { ...env },
+        table: providers,
+      });
+    const plain = run();
+    assert.equal(await plain.code, 2);
+    assert.equal(plain.stdout(), "");
+    assert.match(plain.stderr(), reason);
+    assert.deepEqual(plain.acts, []);
+
+    const json = run("--json");
+    assert.equal(await json.code, 2);
+    assert.equal(json.stderr(), "");
+    assert.equal(
+      json.stdout(),
+      JSON.stringify({ type: "error", message: plain.stderr().trim() }) + "\n",
+    );
+    assert.deepEqual(json.acts, []);
+  });
+}
+
 test("built-in commands run without any provider configured", async () => {
   const oneShot = harness({
     argv: ["open", "the", "downloads", "folder"],
@@ -140,6 +198,85 @@ test("built-in commands run without any provider configured", async () => {
   });
   assert.equal(await unknown.code, 2);
   assert.deepEqual(unknown.acts, []);
+});
+
+for (const mode of ["argument", "stdin"]) {
+  test("CLI type preserves literal spacing from " + mode, async () => {
+    const d = desk();
+    const text = "  sample\t  ";
+    const request = "  type " + text;
+    const run = harness({
+      ...d,
+      ...(mode === "argument"
+        ? { argv: [request] }
+        : { stdin: " \t\n" + request + "\r\n" }),
+      env: {},
+      table: providers,
+    });
+    assert.equal(await run.code, 0);
+    assert.deepEqual(d.log, [["type", text]]);
+    assert.deepEqual(run.clients, []);
+  });
+}
+
+test("only the local type command keeps trailing spaces", async () => {
+  const run = harness({
+    stdin: "  ask a question  \n  type sample  \n  label Here   \n",
+    async ask(client, text) {
+      client.done(text);
+    },
+  });
+  assert.equal(await run.code, 0);
+  assert.deepEqual(run.clients[0].asked, ["ask a question"]);
+  assert.deepEqual(run.acts, [
+    [{ action: "type", text: "sample  " }],
+    [{ action: "label", text: "Here", x: 500, y: 400 }],
+  ]);
+});
+
+function detectedGateway(options) {
+  return harness({
+    table: providers,
+    env: { OPENSKY_CUSTOM_BASE_URL: "http://localhost:1/v1" },
+    ...options,
+  });
+}
+
+test("a detected gateway without a model leaves local CLI commands available", async () => {
+  const local = detectedGateway({ argv: ["--json", "open downloads"] });
+  assert.equal(await local.code, 0);
+  assert.deepEqual(local.acts, [[{ action: "open", text: "downloads" }]]);
+  assert.equal(local.stderr(), "");
+
+  const mixed = detectedGateway({
+    argv: ["--json"],
+    stdin: "scroll down\nwhat changed?\nscroll up\n",
+    screen: { frame: assert.fail },
+  });
+  assert.equal(await mixed.code, 2);
+  assert.equal(mixed.stderr(), "");
+  assert.deepEqual(mixed.acts, [
+    [{ action: "scroll", dy: 600 }],
+    [{ action: "scroll", dy: -600 }],
+  ]);
+  const events = mixed.stdout().trim().split("\n").map(JSON.parse);
+  assert.deepEqual(
+    events.map((event) => event.type),
+    ["action", "done", "error", "action", "done"],
+  );
+  assert.match(events[2].message, /Pass --model/);
+});
+
+test("explicit custom gateway options still fail before any CLI action", async () => {
+  for (const args of [
+    ["--provider", "custom"],
+    ["--model", ""],
+  ]) {
+    const run = detectedGateway({ argv: [...args, "scroll down"] });
+    assert.equal(await run.code, 2);
+    assert.match(run.stderr(), /Pass --model/);
+    assert.deepEqual(run.acts, []);
+  }
 });
 
 test("help goes to stdout and exits 0", async () => {
@@ -301,17 +438,44 @@ test("a built-in command runs without the model", async () => {
   assert.equal(run.stdout(), "Executed\n");
 });
 
-test("workflow and number requests never reach the model", async () => {
-  const reserved = [
+test("workflow, number and browser requests never reach the model", async () => {
+  const desktop = [
     "run workflow find-text with sample",
     "save workflow {not json",
     "list workflows",
+    "learn workflow sample",
+    "Hey, Open Sky, please review workflow",
+    "cancel workflow",
+    "learn workflow sample {invalid",
     "show numbers",
     "hide the numbers",
     "click 2",
     "click number banana",
     "click 99",
   ];
+  const browser = [
+    "browser type Search = private sample",
+    "open browser https://example.org/private",
+    "browser click Save",
+    "browser in Itinerary > type Search = private sample",
+    "browser select Sort = Most recent",
+    "close browser",
+    "browser type Password = private sample",
+    "OpenSky, please open browser http://example.org/private",
+    "browser click",
+  ];
+  const computer = [
+    "use this window",
+    "Hey Open Sky, check my computer.",
+    "use this window private sample",
+  ];
+  const reserved = [...desktop, ...browser, ...computer];
+  const message = (text) =>
+    computer.includes(text)
+      ? "Type computer commands in the bar.\n"
+      : browser.includes(text)
+        ? "Type browser commands in the bar.\n"
+        : "Workflows and numbered controls need the desktop app.\n";
   const captures = [];
   const screen = {
     frame: async () => captures.push("frame"),
@@ -322,7 +486,7 @@ test("workflow and number requests never reach the model", async () => {
     assert.equal(await run.code, 1, text);
     assert.equal(run.clients.length, 0, text);
     assert.deepEqual(run.acts, [], text);
-    assert.match(run.stderr(), /need the desktop app/, text);
+    assert.equal(run.stderr(), message(text), text);
   }
   const run = harness({
     stdin: reserved.join("\n") + "\n",
@@ -332,8 +496,55 @@ test("workflow and number requests never reach the model", async () => {
   assert.equal(await run.code, 1);
   assert.equal(run.clients.length, 0);
   assert.deepEqual(run.acts, []);
-  assert.equal(run.stderr().split("\n").length, reserved.length + 1);
+  assert.equal(run.stderr(), reserved.map(message).join(""));
   assert.deepEqual(captures, []);
+});
+
+test("a reserved browser command stays out of an existing CLI conversation", async () => {
+  let frames = 0;
+  const run = harness({
+    argv: ["--json"],
+    stdin:
+      "first question\n  Hey, Open Sky, could you please browser type Search = private sample\nsecond question\n",
+    screen: {
+      frame: async () => {
+        frames++;
+        return "data:image/jpeg;base64,AA==";
+      },
+    },
+    async ask(client, text) {
+      await client.frame();
+      client.done(text);
+    },
+  });
+  assert.equal(await run.code, 1);
+  assert.equal(run.clients.length, 1);
+  assert.deepEqual(run.clients[0].asked, ["first question", "second question"]);
+  assert.equal(frames, 2);
+  assert.deepEqual(run.acts, []);
+  assert.doesNotMatch(run.stdout() + run.stderr(), /private sample/);
+  assert.deepEqual(
+    run
+      .stdout()
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line).type),
+    ["done", "error", "done"],
+  );
+});
+
+test("ordinary default browser launch shortcuts still run locally", async () => {
+  for (const text of [
+    "open browser",
+    "Browser öffnen",
+    "open browser .",
+    "Open browser！",
+  ]) {
+    const run = harness({ argv: [text], ask: assert.fail });
+    assert.equal(await run.code, 0, text);
+    assert.equal(run.clients.length, 0);
+    assert.deepEqual(run.acts, [[{ action: "open", text: "browser" }]]);
+  }
 });
 
 test("a reserved request clears the scroll that came before it", async () => {
@@ -948,6 +1159,38 @@ test("focus moving away mid-batch stops the remaining typing", async () => {
   assert.match(run.stderr(), /The target changed/);
 });
 
+test("somebody who answers on another computer can type into the window in front", async () => {
+  const asked = [];
+  const ask = model([{ action: "type", text: "hi" }]);
+  const d = screenDesk();
+  const typed = harness({
+    ...d,
+    ...during(() => {}),
+    remote: async (window, screen) => {
+      asked.push([window, await screen.focus()]);
+      return true;
+    },
+    argv: ["x"],
+    ask,
+  });
+  assert.equal(await typed.code, 0);
+  assert.deepEqual(asked, [["editor", "editor"]]);
+  assert.deepEqual(d.log, [["type", "hi", "editor"]]);
+
+  // Another window came forward while they answered. It never gets the text.
+  const other = screenDesk();
+  const moved = harness({
+    ...other,
+    ...during(() => (other.state.focus = "chat")),
+    remote: async () => assert.fail("it isn’t the same window"),
+    argv: ["x"],
+    ask,
+  });
+  assert.equal(await moved.code, 1);
+  assert.deepEqual(other.log, []);
+  assert.match(moved.stderr(), /The target changed/);
+});
+
 // Approves each prompt as the user would: the terminal takes focus while it
 // is answered, then the user goes back to the window they were in.
 function answering(d, answers = []) {
@@ -1384,7 +1627,15 @@ function linuxDesk(backend, { onFocus = () => {}, onType = () => {} } = {}) {
         id = state.ids.terminal;
       } else await onFocus(++state.reads, state);
       if (state.raw !== undefined) id = state.raw;
-      return out(hypr ? JSON.stringify({ address: id }) : id + "\n");
+      return out(
+        hypr
+          ? JSON.stringify({
+              address: id,
+              pid: process.pid + 42,
+              xwayland: false,
+            })
+          : id + "\n",
+      );
     }
     if (command === "wtype -" || command.startsWith("xdotool type")) {
       state.typed.push([String(stdin), state.focus]);
@@ -1646,6 +1897,7 @@ function harness({
   driver = { typing },
   createRunner,
   screen,
+  remote,
 }) {
   const out = sink(),
     err = sink(),
@@ -1681,6 +1933,7 @@ function harness({
     interval: 5,
     patience: 60,
     driver,
+    remote,
     approve:
       approve ??
       (async (steps) => {

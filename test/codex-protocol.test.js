@@ -23,7 +23,7 @@ function withFakeCodex(t) {
     child = new EventEmitter();
     child.stdin = new PassThrough();
     child.stdout = new PassThrough();
-    child.kill = () => {};
+    child.kill = () => (child.killed = true);
     return child;
   };
   const modPath = require.resolve("../app/codex");
@@ -34,9 +34,9 @@ function withFakeCodex(t) {
     delete require.cache[modPath];
     fs.rmSync(dir, { recursive: true, force: true });
   });
-  const { Server } = require("../app/codex");
+  const { Server, inspect } = require("../app/codex");
   const server = new Server();
-  return { server, child };
+  return { server, child, inspect, current: () => child };
 }
 
 test("Codex Server ignores non-object JSON lines and handles missing error messages or null account results", async (t) => {
@@ -61,6 +61,58 @@ test("Codex Server ignores non-object JSON lines and handles missing error messa
   }
 });
 
+// The names are what Codex 0.138.0 and later really send.
+test("an old Codex is recognized by its own answer", async (t) => {
+  for (const [version, old] of [
+    ["0.138.0", true],
+    ["0.176.1", true],
+    ["0.177.0", false],
+    ["0.178.0-alpha.3", false],
+    ["1.2.0", false],
+  ]) {
+    const { server, child } = withFakeCodex(t);
+    const open = server.open();
+    const userAgent = `opensky/${version} (Mac OS 26.7.3; arm64) unknown (opensky; 0.9.14)`;
+    child.stdout.write(JSON.stringify({ id: 1, result: { userAgent } }) + "\n");
+    await open;
+    assert.equal(server.outdated, old, version);
+    server.close();
+  }
+});
+
+test("Opensky's own Codex is new enough for the models it suggests", async (t) => {
+  const { version } = require("../app/connector");
+  const { server, child } = withFakeCodex(t);
+  const open = server.open();
+  const userAgent = `opensky/${version} (Windows 11)`;
+  child.stdout.write(JSON.stringify({ id: 1, result: { userAgent } }) + "\n");
+  await open;
+  assert.equal(server.outdated, false);
+  server.close();
+});
+
+test("setup can tell a working, an old and a broken Codex apart", async (t) => {
+  const { inspect, current } = withFakeCodex(t);
+  for (const [answer, expected] of [
+    ["opensky/0.178.0 (Ubuntu)", { works: true, outdated: false }],
+    ["opensky/0.138.0 (Ubuntu)", { works: true, outdated: true }],
+    // One that doesn't say stays in use.
+    [undefined, { works: true, outdated: false }],
+  ]) {
+    const result = inspect();
+    current().stdout.write(
+      JSON.stringify({ id: 1, result: { userAgent: answer } }) + "\n",
+    );
+    assert.deepEqual(await result, expected);
+    assert.ok(current().killed);
+  }
+  for (const event of ["error", "exit"]) {
+    const result = inspect();
+    current().emit(event, Error("spawn ENOENT"));
+    assert.deepEqual(await result, { works: false, outdated: false });
+  }
+});
+
 test("Subscription guards malformed delta, completed item, and missing turn payload", async () => {
   const { Subscription } = require("../app/codex");
   const statuses = [];
@@ -74,6 +126,7 @@ test("Subscription guards malformed delta, completed item, and missing turn payl
         return {
           data: [{ model: "mock", inputModalities: ["audio", "image"] }],
         };
+      if (method === "config/read") return { config: {} };
       if (method === "thread/start") return { thread: { id: "t1" } };
       if (method === "turn/start") return { turn: { id: "turn1" } };
     }
@@ -136,6 +189,104 @@ test("Subscription guards malformed delta, completed item, and missing turn payl
   bot.close();
 });
 
+test("Codex can start and finish a turn or call the desktop in one read", async (t) => {
+  const { server, child } = withFakeCodex(t);
+  const { Subscription } = require("../app/codex");
+  const replies = [],
+    actions = [],
+    errors = [],
+    responses = [];
+  const bot = new Subscription(
+    null,
+    {
+      arm() {},
+      cancel() {},
+      status() {},
+      frame: async () => "data:image/png;base64,AA==",
+      act: async (steps) => actions.push(steps),
+      done: (text) => replies.push(text),
+      error: (message) => errors.push(message),
+    },
+    class {
+      constructor() {
+        return server;
+      }
+    },
+  );
+  t.after(() => bot.close());
+  const send = (...lines) =>
+    child.stdout.write(
+      lines.map((line) => JSON.stringify(line) + "\n").join(""),
+    );
+  child.stdin.on("data", (line) => {
+    const msg = JSON.parse(line);
+    if (msg.result) responses.push(msg);
+  });
+  for (const [i, result] of [
+    {},
+    { account: { type: "chatgpt" } },
+    { data: [{ model: "mock", inputModalities: ["image"] }] },
+    { config: {} },
+    { thread: { id: "t" } },
+  ].entries()) {
+    send({ id: i + 1, result });
+    await tick();
+  }
+  const start = (id) => ({ id, result: { turn: { id: String(id) } } });
+  const call = (id, turnId) => ({
+    id,
+    method: "item/tool/call",
+    params: {
+      threadId: "t",
+      turnId,
+      tool: "desktop",
+      arguments: { steps: [{ action: "wait", effect: "none" }] },
+    },
+  });
+  const done = (id) => ({
+    method: "turn/completed",
+    params: { threadId: "t", turn: { id, status: "completed" } },
+  });
+  let asking = bot.ask("First sample");
+  await tick();
+  send(
+    start(6),
+    {
+      method: "item/agentMessage/delta",
+      params: { threadId: "t", turnId: "6", delta: "Hello" },
+    },
+    done("6"),
+  );
+  await asking;
+  await tick();
+  assert.deepEqual(replies, ["Hello"]);
+  assert.equal(bot.current, null);
+  asking = bot.ask("Second sample");
+  await tick();
+  send(start(7), call(11, "6"), call(12, "7"));
+  await asking;
+  await tick();
+  assert.deepEqual(actions, [[{ action: "wait", effect: "none" }]]);
+  assert.deepEqual(
+    responses.map((m) => [m.id, m.result.success]),
+    [
+      [11, false],
+      [12, true],
+    ],
+  );
+  send(done("7"));
+  await tick();
+  asking = bot.ask("Cancelled sample");
+  await tick();
+  send(start(8), call(13, "8"), done("8"));
+  bot.interrupt();
+  await asking;
+  await tick();
+  assert.equal(actions.length, 1);
+  assert.deepEqual(replies, ["Hello", "Done"]);
+  assert.deepEqual(errors, []);
+});
+
 test("closed Subscription ignores late ask and audio calls", async () => {
   const { Subscription } = require("../app/codex");
   const statuses = [];
@@ -149,6 +300,7 @@ test("closed Subscription ignores late ask and audio calls", async () => {
         return {
           data: [{ model: "mock", inputModalities: ["audio", "image"] }],
         };
+      if (method === "config/read") return { config: {} };
       if (method === "thread/start") return { thread: { id: "t1" } };
       if (method === "turn/start") return { turn: { id: "turn1" } };
     }

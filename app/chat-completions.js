@@ -1,8 +1,19 @@
 const { conversation } = require("./conversation");
 const { Speech, noTranscript } = require("./speech");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
-const { instructions } = require("./realtime");
-const { tool, validate, LocalCommands } = require("./commands");
+const { quickInstructions: instructions } = require("./realtime");
+const {
+  tool,
+  validate,
+  maxSteps,
+  InvalidPlan,
+  LocalCommands,
+  oneAtATime,
+  repeats,
+  maxRounds,
+  longPause,
+} = require("./commands");
+const { View, desktopTool } = require("./zoom");
 
 // This check only adds a hint to the displayed answer. Some gateways leave
 // a closing tool tag and an extra brace after the JSON. Never dispatch it.
@@ -57,6 +68,23 @@ function requestFailure(error) {
   }
 }
 
+// Weaker models lose track and do the same thing until the rounds run out.
+// Skipping a few songs takes the same click too, so allow some. One button
+// after another, with nothing in between, can be a year in a calendar. So can
+// the same value in one cell after another.
+const mostRepeats = 5,
+  mostInARow = 12;
+const movesOn = ([step, key, ...more]) =>
+  step?.action === "type" &&
+  key?.action === "press" &&
+  /^(?:tab|down|right)$/.test(key.text) &&
+  !more.length;
+const unsure =
+  "Opensky did the first part, but can’t tell if it’s finished. Check the screen, then ask for the next step.";
+const leavesTraces = ({ action }) => /click|^type$/.test(action);
+// What the history says about a request that never got its answer.
+const interrupted =
+  "The user interrupted this before it was finished. Some of it may be done. Continue it only if the next request is about it.";
 class ChatCompletions {
   constructor(key, callbacks, request = fetch) {
     Object.assign(this, callbacks);
@@ -73,9 +101,11 @@ class ChatCompletions {
       (audio, pending) => this.ask(null, audio, pending),
       this.prepare,
       this.rate,
+      this.working,
     );
   }
   audio(data) {
+    if (this.closed) return;
     this.speech.push(data);
   }
   async ask(text, audio, pending) {
@@ -91,7 +121,7 @@ class ChatCompletions {
         this.status("Transcribing locally…");
         text = await this.speech.transcript(audio, turn.signal, pending);
         if (turn.signal.aborted) return;
-        if (!text) return noTranscript(this);
+        if (!text) return noTranscript(this, pending);
         this.partial?.(text);
         const workflow = this.workflow?.(text);
         if (workflow) {
@@ -120,8 +150,11 @@ class ChatCompletions {
         if (turn.signal.aborted) return;
         audio = null;
       }
+      // “I meant green” about unfinished work asks for that work, not an answer.
       const dialogue =
-        !audio && conversation(text, this.history, this.preferences);
+        !audio &&
+        this.history.at(-1)?.content !== interrupted &&
+        conversation(text, this.history, this.preferences);
       const messages = dialogue || [
         { role: "system", content: instructions + "\n" + this.preferences },
         ...this.history,
@@ -132,18 +165,25 @@ class ChatCompletions {
             input_audio: { format: "wav", data: audio.split(",")[1] },
           }
         : { type: "text", text };
+      this.unfinished = { text };
       const seen = new Set();
-      for (let i = 0; i < 20; i++) {
-        this.arm();
-        if (!dialogue) {
+      const view = new View(this);
+      const past = [];
+      let box, correctionRound;
+      for (let i = 0; i < maxRounds; i++) {
+        // A correction keeps the original screen binding and input baseline.
+        if (i !== correctionRound) this.arm();
+        if (!dialogue && i !== correctionRound) {
           this.status("Looking…");
-          const url = await this.frame();
+          const shot = await view.read(() => !turn.signal.aborted, box);
           if (turn.signal.aborted) return;
-          const hint = this.observe && (await this.observe(url));
-          if (turn.signal.aborted) return;
+          const { image: url, hint, prompt: mode } = shot;
           const content = [
             i
-              ? { type: "text", text: "Updated screen after your actions." }
+              ? {
+                  type: "text",
+                  text: mode || "Updated screen after your actions.",
+                }
               : prompt,
             ...(hint ? [{ type: "text", text: hint }] : []),
             { type: "image_url", image_url: { url } },
@@ -164,24 +204,7 @@ class ChatCompletions {
             "Content-Type": "application/json",
             ...this.constructor.headers,
           },
-          body: JSON.stringify({
-            model: this.model,
-            ...(this.constructor.stream ? { stream: true } : {}),
-            messages,
-            tools: dialogue
-              ? undefined
-              : [
-                  {
-                    type: "function",
-                    function: {
-                      name: tool.name,
-                      description: tool.description,
-                      parameters: tool.parameters,
-                    },
-                  },
-                ],
-            ...this.options?.(),
-          }),
+          body: JSON.stringify(this.payload(messages, dialogue)),
         }).catch((e) => {
           throw Error(this.failure(e));
         });
@@ -192,9 +215,13 @@ class ChatCompletions {
               402: label + " needs more credits.",
               429: label + " rate limit reached. Try again shortly.",
             }[res.status] ||
-              label + " returned " + res.status + ". Check model availability.",
+              label +
+                " returned " +
+                res.status +
+                // From 500 on it's the server that failed, not the request.
+                (res.status < 500 ? ". Check model availability." : "."),
           );
-        const message = await readMessage(
+        const message = await this.read(
           res,
           requestSignal,
           (partial) => {
@@ -204,14 +231,14 @@ class ChatCompletions {
         );
         if (turn.signal.aborted) return;
         if (!message) throw Error("No response from " + label + ".");
+        // DeepSeek refuses a request with tools if an earlier answer comes back
+        // without the thoughts it sent along, also one that Opensky wrote.
+        if (message.reasoning_content) this.thinks = true;
         if (!message.tool_calls?.length) {
           if (typeof message.content !== "string" || !message.content.trim())
             throw Error("No answer from this model.");
-          this.history = [
-            ...this.history,
-            { role: "user", content: text || "Previous spoken request" },
-            { role: "assistant", content: message.content },
-          ].slice(-8);
+          this.unfinished = null;
+          this.remember(text, message.content, message.reasoning_content);
           let answer = message.content;
           if (!dialogue && desktopAsText(answer)) {
             const hint =
@@ -221,33 +248,72 @@ class ChatCompletions {
           this.done(answer);
           return;
         }
-        if (
-          dialogue ||
-          message.tool_calls.length !== 1 ||
-          !message.tool_calls[0]?.id ||
-          message.tool_calls[0].function?.name !== tool.name
-        )
-          throw Error("Unsupported tool request.");
-        const call = message.tool_calls[0];
-        if (typeof call.id !== "string" || seen.has(call.id))
-          throw Error("Paused · Duplicate tool request.");
-        seen.add(call.id);
+        const [call, ...others] = message.tool_calls;
+        for (const each of message.tool_calls) {
+          if (dialogue || !each?.id || each.function?.name !== tool.name)
+            throw Error("Unsupported tool request.");
+          if (typeof each.id !== "string" || seen.has(each.id))
+            throw Error("Paused · Duplicate tool request.");
+          seen.add(each.id);
+        }
         let parsed;
         try {
           parsed = JSON.parse(call.function.arguments);
         } catch {
           throw Error("Invalid tool arguments from " + label + ".");
         }
-        const result = await this.act(validate(parsed?.steps));
+        let next;
+        try {
+          next = view.resolve(parsed?.steps);
+        } catch (error) {
+          if (correctionRound !== undefined || !(error instanceof InvalidPlan))
+            throw error;
+          // Discard even a string that looks like steps. Only a fresh
+          // tool call can supply actions, within the same round limit.
+          correctionRound = i + 1;
+          const size = box ? "one step" : `1 to ${maxSteps} steps`;
+          const reason = error.hint ? ` ${error.message}. ${error.hint}` : "";
+          messages.at(-1).content.push({
+            type: "text",
+            text: `Nothing ran in your last call.${reason} Do not repeat earlier actions. Send a steps array with ${size} in the next desktop call, or answer in text if no action is needed.`,
+          });
+          continue;
+        }
+        box = next.box;
+        const steps = view.forComparison(next.steps ?? []);
+        const same = (before) => repeats(before, steps);
+        const known = past.filter(same).length;
+        const inARow =
+          (movesOn(steps) ||
+            (steps.length === 1 && steps[0].action === "click")) &&
+          past.slice(-known).every(same);
+        if (known >= (inARow ? mostInARow : mostRepeats)) {
+          this.unfinished = null;
+          this.remember(text, unsure);
+          return this.done(this.tr?.(unsure) ?? unsure);
+        }
+        const result = box
+          ? "Read only. No input sent."
+          : await view.act(next.steps);
         if (turn.signal.aborted) return;
+        // Scrolling on is no sign of trouble. One more item in the cart is.
+        if (!view.unsent && steps.some(leavesTraces)) past.push(steps);
         messages.at(-1).content.splice(1);
-        messages.push(message, {
-          role: "tool",
-          tool_call_id: call.id,
-          content: result || "Executed",
-        });
+        messages.push(
+          message,
+          {
+            role: "tool",
+            tool_call_id: call.id,
+            content: result || "Executed",
+          },
+          ...others.map(({ id }) => ({
+            role: "tool",
+            tool_call_id: id,
+            content: oneAtATime,
+          })),
+        );
       }
-      throw Error("Paused after 20 steps.");
+      throw Error(longPause);
     } catch (e) {
       if (turn.signal.aborted) return;
       this.fail(
@@ -257,6 +323,22 @@ class ChatCompletions {
       );
     }
   }
+  // Services with another request format replace these two.
+  payload(messages, dialogue) {
+    const { name, description, parameters } = desktopTool(this);
+    return {
+      model: this.model,
+      ...(this.constructor.stream ? { stream: true } : {}),
+      messages,
+      tools: dialogue
+        ? undefined
+        : [{ type: "function", function: { name, description, parameters } }],
+      ...this.options?.(),
+    };
+  }
+  read(...args) {
+    return readMessage(...args);
+  }
   failure(error) {
     const text = requestFailure(error);
     const values = { provider: this.constructor.label };
@@ -264,7 +346,21 @@ class ChatCompletions {
       this.tr?.(text, values) ?? text.replace("{provider}", values.provider)
     );
   }
+  remember(text, answer, reasoning) {
+    this.history = [
+      ...this.history,
+      { role: "user", content: text || "Previous spoken request" },
+      {
+        role: "assistant",
+        content: answer,
+        ...(this.thinks && { reasoning_content: reasoning ?? "" }),
+      },
+    ].slice(-8);
+  }
   interrupt() {
+    // “No, make it green” only makes sense next to the request it corrects.
+    if (this.unfinished) this.remember(this.unfinished.text, interrupted);
+    this.unfinished = null;
     this.turn?.abort();
     this.speech.reset();
     this.cancel();
@@ -274,6 +370,7 @@ class ChatCompletions {
     this.turn?.abort();
     this.speech.reset();
     this.history = [];
+    this.unfinished = null;
   }
   fail(message) {
     if (this.closed) return;

@@ -70,17 +70,38 @@ function phraseId(id) {
 function shortcutLanguage(id) {
   return id === "zh-Hant" ? "zh" : phraseId(id);
 }
-function normalize(text) {
-  return text
-    .normalize("NFC")
-    .toLowerCase()
-    .replaceAll("’", "'")
-    .replace(/[\u064B-\u0652\u0640]/gu, "")
-    .replace(/\s+/gu, " ")
-    .trimEnd()
-    .replace(/[。.!！?？؟۔।።]+$/u, "")
-    .trim();
+function withoutTrailingPunctuation(text) {
+  return text.replace(/[。.!！?？؟۔।።]+$/u, "");
 }
+function sentence(text) {
+  return withoutTrailingPunctuation(
+    text.replace(/\s+/gu, " ").trimEnd(),
+  ).trim();
+}
+function normalize(text) {
+  return sentence(
+    text
+      .normalize("NFC")
+      .toLowerCase()
+      .replaceAll("’", "'")
+      .replace(/[\u064B-\u0652\u0640]/gu, ""),
+  );
+}
+// Match only the whole command, in any language, whichever one is selected. Keep
+// every character inside the words. The phrasebook leaves out words that also
+// mean “close it”, such as “বন্ধ করো”.
+const stopText = (text) =>
+  sentence(
+    text
+      .normalize("NFC")
+      .toLowerCase()
+      .replaceAll("’", "'")
+      .replace(/^\s*¡/u, ""),
+  );
+const stops = new Set(
+  Object.values(phrases).flatMap(({ stop }) => [stop].flat().map(stopText)),
+);
+const spokenStop = (text) => stops.has(stopText(text));
 // Never fuzzy-match a transcript or treat a fragment of a request as an action.
 // Keep the phrasebook limited to scroll and opening two known applications.
 const shortcuts = new Map();
@@ -147,5 +168,7 @@ module.exports = {
   languageInstructions,
   languageCode,
   whisperLanguage,
+  withoutTrailingPunctuation,
+  spokenStop,
   quickCommand,
 };

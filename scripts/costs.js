@@ -39,10 +39,12 @@ function geminiHourly(
     image = 0;
   for (let n = 0; n < session; n++) {
     audio += liveSeconds * 25;
-    image += Math.ceil(liveSeconds * fps) * 258;
+    // Measured directly from Google with the sharp pictures Opensky asks for.
+    image += Math.ceil(liveSeconds * fps) * 527;
     for (let i = 0; i < rounds; i++) {
       text += i ? 80 : 20;
-      if (i) image += 258;
+      // The picture after a step goes out as its own turn, in full detail.
+      if (i) image += 1100;
       total += text * rate.text + audio * rate.audio + image * rate.image;
       const spoken = i === rounds - 1 ? 50 : 0;
       total += 100 * rate.output + spoken * rate.speech;

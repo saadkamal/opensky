@@ -7,6 +7,7 @@ const {
   languageCatalog,
   languageInstructions,
   languageCode,
+  spokenStop,
   whisperLanguage,
 } = require("../app/languages");
 const phrases = require("../app/phrases.json");
@@ -96,6 +97,21 @@ test("every localized shortcut is exact in automatic and explicit language modes
   assert.equal(local("label مرحبا ١٢٣", "ar").text, "مرحبا ١٢٣");
 });
 
+test("a spoken stop works in every language of the phrasebook, and only alone", () => {
+  for (const [id, { stop, ...row }] of Object.entries(phrases)) {
+    assert.ok(stop?.length, id);
+    for (const word of [stop].flat()) {
+      assert.ok(spokenStop(word), id);
+      assert.ok(spokenStop(word.normalize("NFD").toUpperCase() + " 。"), id);
+      assert.equal(spokenStop(word + " and click"), false);
+      // It can't also be one of the commands.
+      assert.equal(local(word), undefined, word);
+    }
+    for (const other of [row.up, row.down, row.calculator, row.browser].flat())
+      assert.equal(spokenStop(other), false, other);
+  }
+});
+
 test("Chinese commands accept either script without changing examples or matching fragments", () => {
   for (const language of ["zh", "zh-Hans", "zh-Hant"]) {
     for (const row of [phrases.zh, phrases["zh-Hant"]]) {
@@ -179,7 +195,7 @@ test("the language index links every translated README and its examples work", (
       assert.ok(page.includes("Settings") && page.includes("Language"), file);
       const sample = page
         .split("\n")
-        .find((line) => line.includes("Skip for now"));
+        .find((line) => line.includes("Decide later"));
       assert.ok(sample, file);
       const greeting = /`(label [^`]+)`/.exec(sample);
       assert.equal(local(greeting[1], id).action, "label", file);
@@ -258,12 +274,12 @@ test("translated READMEs keep installation, provider and support details current
     const page = readFileSync(join(root, file), "utf8");
     assert.deepEqual(downloads(page), expected, file);
     for (const term of [
-      "Check for Updates",
+      "Settings → More → Updates",
       "npm ci",
       "npm start",
       "MiniCPM",
       "Whisper",
-      "../screenshots/permissions.png",
+      "../screenshots/setup-access.png",
       "../commands.md",
       "../latency.md",
       "../costs.md",
@@ -272,6 +288,18 @@ test("translated READMEs keep installation, provider and support details current
       "#stargazing",
     ])
       assert.ok(page.includes(term), file + " → " + term);
+    // Names that were in the app before 0.9.0.
+    for (const old of [
+      "Settings → Connection",
+      "Settings → Permissions",
+      "Settings → Preferences",
+      "Skip for now",
+      "Check for Updates",
+      "Show Opensky",
+      "**Refresh**",
+      "Listen automatically",
+    ])
+      assert.ok(!page.includes(old), file + " still says " + old);
     const rows = page.split("\n").filter((line) => line.startsWith("|"));
     for (const [id, label] of Object.entries(providers)) {
       const model = "`" + defaults[id] + "`";

@@ -1,17 +1,25 @@
 // Run the real speech server from a build or an unpacked app. It transcribes a
-// public recording and never opens the microphone.
+// public recording and synthetic commands and never opens the microphone.
 //   npm run test:whisper -- [path to the whisper folder]
 const assert = require("node:assert/strict");
 const { fork } = require("node:child_process");
 const { createHash } = require("node:crypto");
+const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { WhisperServer, programs } = require("../app/whisper");
 const { transcribe, usePackagedWhisper } = require("../app/local-services");
+const { spokenStop } = require("../app/languages");
+const { wave } = require("../app/speech");
+const spokenWorkflow = require("./spoken-workflow");
 
 const sample = {
   // President Kennedy's inaugural address, from the pinned whisper.cpp source.
-  url: "https://raw.githubusercontent.com/ggml-org/whisper.cpp/96ec4d9823e9d0211944172da35f9f29134af990/samples/jfk.wav",
+  // GitHub turns shared test machines away at times, so there are two hosts.
+  urls: [
+    "https://raw.githubusercontent.com/ggml-org/whisper.cpp/96ec4d9823e9d0211944172da35f9f29134af990/samples/jfk.wav",
+    "https://cdn.jsdelivr.net/gh/ggml-org/whisper.cpp@96ec4d9823e9d0211944172da35f9f29134af990/samples/jfk.wav",
+  ],
   sha256: "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e",
 };
 const folder = path.resolve(
@@ -23,11 +31,29 @@ const folder = path.resolve(
     ),
 );
 
+// Only the pinned bytes are ever used, whoever sends them.
+async function recording() {
+  for (let attempt = 1; ; attempt++)
+    try {
+      const res = await fetch(sample.urls[(attempt - 1) % 2]);
+      assert.ok(res.ok, "The host of the recording answered " + res.status);
+      const data = Buffer.from(await res.arrayBuffer());
+      const digest = createHash("sha256").update(data).digest("hex");
+      assert.equal(digest, sample.sha256);
+      return data;
+    } catch (error) {
+      if (attempt === 4) throw error;
+      await delay(attempt * 5000);
+    }
+}
+
 async function main() {
-  const res = await fetch(sample.url);
-  const data = Buffer.from(await res.arrayBuffer());
-  assert.equal(createHash("sha256").update(data).digest("hex"), sample.sha256);
+  const data = await recording();
   const clip = "data:audio/wav;base64," + data.toString("base64");
+  const stop = wave(
+    readFileSync(path.join(__dirname, "../test/fixtures/stop-listening.pcm")),
+    16000,
+  );
   for (const program of programs(process.platform)) {
     const server = new WhisperServer(folder, { list: [program] });
     assert(server.available(), "Incomplete speech files in " + folder);
@@ -53,6 +79,22 @@ async function main() {
       while (server.url) await delay(20);
       assert.match(await transcribe(clip, fetch, signal, "en"), /ask not/i);
       assert.notEqual(server.child.pid, child.pid);
+      // Replay both commands in full and with less padding for slow CPUs.
+      // Exercise each path with the real server on every host.
+      for (const slow of [false, true]) {
+        const read = (url, options) => {
+          assert.equal(options.body.get("audio_ctx"), slow ? "1024" : null);
+          return fetch(url, options);
+        };
+        usePackagedWhisper(server);
+        server.inferenceMs = slow ? 15000 : 50;
+        const words = await transcribe(stop, read, signal, "en");
+        assert.ok(spokenStop(words), "Missed the spoken Stop command");
+        console.log(`${program} recognized “${words}” as Stop`);
+        server.inferenceMs = slow ? 15000 : 50;
+        const command = await spokenWorkflow(server, (text) => text, read);
+        console.log(`${program} recognized “${command}” as a local workflow`);
+      }
     } finally {
       server.close();
     }

@@ -51,6 +51,22 @@ test("malformed WebSocket JSON calls error callback instead of throwing uncaught
   assert.equal(ws.readyState, 3);
 });
 
+test("a closed or superseded Realtime request leaves the screen and callbacks alone", async () => {
+  const calls = [];
+  const { client, ws } = setup({
+    arm: () => calls.push("arm"),
+    cancel: () => calls.push("cancel"),
+    status: () => calls.push("status"),
+    frame: async () => calls.push("frame"),
+  });
+  await client.respond(client.generation - 1, "old request");
+  client.close();
+  await client.ask("late request");
+  assert.deepEqual(calls, []);
+  assert.deepEqual(ws.sent, []);
+  assert.deepEqual(client.queue, []);
+});
+
 test("closing before socket open discards queued frames and sends nothing on late open", async () => {
   const { client, ws } = setup();
   await client.ask("Hello");
@@ -256,7 +272,9 @@ test("an invalid later tool cannot leak its arguments or run a partial batch", a
     type: "function_call",
     name: "desktop",
     call_id: "one",
-    arguments: JSON.stringify({ steps: [{ action: "scroll", dy: 200 }] }),
+    arguments: JSON.stringify({
+      steps: [{ action: "scroll", effect: "none", dy: 200 }],
+    }),
   };
   await assert.rejects(
     client.receive({
@@ -339,5 +357,114 @@ test("Realtime connection failures use fixed messages without upstream text", ()
       assert.deepEqual(errors, [tr(message)]);
       if (locale !== "en") assert.notEqual(tr(message), message);
     }
+  }
+});
+
+test("Realtime validates the completed response before spending one screen", async () => {
+  const sent = [];
+  const { client, ws, acted } = setup({
+    bind: (frame) => async (steps) => void sent.push({ frame, steps }),
+  });
+  ws.open();
+  await client.ask("move down");
+  const metadata = { turn: "1" };
+  const response = { metadata, status: "completed", id: "r1" };
+  const steps = [{ action: "scroll", effect: "none", dy: 200 }];
+  const call = {
+    type: "function_call",
+    status: "completed",
+    name: "desktop",
+    call_id: "a",
+    arguments: JSON.stringify({ steps }),
+  };
+  await client.receive({ type: "response.created", response });
+  await client.receive({
+    type: "response.output_item.done",
+    response_id: "r1",
+    item: call,
+  });
+  assert.deepEqual(sent, []);
+  const frame = "data:image/jpeg;base64,AA==";
+  await client.receive({
+    type: "response.done",
+    response: { ...response, output: [call, { ...call, call_id: "b" }] },
+  });
+  assert.deepEqual(sent.splice(0), [{ frame, steps }]);
+  const outputs = ws.sent
+    .map((m) => (typeof m === "string" ? JSON.parse(m) : m))
+    .filter((m) => m.item?.type === "function_call_output")
+    .map(({ item }) => [item.call_id, item.output]);
+  assert.deepEqual(outputs[0], ["a", "Executed"]);
+  assert.equal(outputs[1][0], "b");
+  assert.match(outputs[1][1], /^Not sent\./);
+  await client.ask("move down");
+  await client.receive({
+    type: "response.done",
+    response: { metadata: { turn: "2" }, status: "completed", output: [call] },
+  });
+  assert.deepEqual(acted, []);
+  assert.deepEqual(sent, [{ frame: "data:image/jpeg;base64,AA==", steps }]);
+  client.close();
+});
+
+test("instructions name the folder record saves to on each system", () => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  const file = require.resolve("../app/realtime");
+  const folder = (value) => {
+    Object.defineProperty(process, "platform", { value });
+    delete require.cache[file];
+    try {
+      return /record saves a WebM in (\w+)\./.exec(
+        require("../app/realtime").instructions,
+      )?.[1];
+    } finally {
+      Object.defineProperty(process, "platform", platform);
+      delete require.cache[file];
+    }
+  };
+  // The app saves to app.getPath("videos"), which is Movies on a Mac.
+  assert.equal(folder("darwin"), "Movies");
+  assert.equal(folder("win32"), "Videos");
+  assert.equal(folder("linux"), "Videos");
+});
+
+test("Realtime restricts a control click to the opted-in screen binding", async () => {
+  for (const shared of [true, false]) {
+    const sent = [];
+    const steps = [
+      { action: "click_control", ref: "c111111111111-1", effect: "none" },
+    ];
+    const { client, ws, acted } = setup({
+      controlRefs: shared,
+      observe: async () => (shared ? "Latest control" : ""),
+      bind: () => async (batch) => sent.push(batch),
+      zoom: assert.fail,
+    });
+    ws.open();
+    const schema = JSON.stringify(ws.sent[0].session.tools);
+    assert.equal(schema.includes("click_control"), shared);
+    assert.doesNotMatch(schema, /"zoom"/);
+    await client.ask("Select the menu");
+    const request = client.receive({
+      type: "response.done",
+      response: {
+        metadata: { turn: "1" },
+        status: "completed",
+        output: [
+          {
+            type: "function_call",
+            status: "completed",
+            name: "desktop",
+            call_id: "ref",
+            arguments: JSON.stringify({ steps }),
+          },
+        ],
+      },
+    });
+    if (shared) await request;
+    else await assert.rejects(request, /Unsupported action/);
+    assert.deepEqual(sent, shared ? [steps] : []);
+    assert.deepEqual(acted, []);
+    client.close();
   }
 });

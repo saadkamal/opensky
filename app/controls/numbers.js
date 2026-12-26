@@ -8,6 +8,16 @@ const words =
 for (const tens of ["twenty", "thirty", "forty"]) {
   words.push(tens, ...words.slice(1, 10).map((one) => tens + " " + one));
 }
+const numerals = new Set([
+  ...words,
+  ..."fifty sixty seventy eighty ninety hundred".split(" "),
+]);
+// After a number, these still sound like a choice with something added.
+const added = new Set(
+  "and or then plus once twice again now also but before after button buttons".split(
+    " ",
+  ),
+);
 const chinese = [..."零一二三四五六七八九"];
 for (const tens of ["十", "二十", "三十", "四十"]) {
   chinese.push(tens, ...chinese.slice(1, 10).map((one) => tens + one));
@@ -18,6 +28,16 @@ const lifetime = 20000;
 function selection(value, names) {
   const index = /^[1-9]\d?$/.test(value) ? Number(value) : names.indexOf(value);
   return index > 0 && index <= limit ? index : 0;
+}
+
+// “Click three dots” or “click one of the results” names something on the
+// screen. It's no choice from the list.
+function names(value) {
+  const next =
+    value
+      .split(" ")
+      .find((word) => !numerals.has(word) && !/^\d+$/.test(word)) ?? "";
+  return /^(?:\d+[a-z]+|[a-z]{2,})$/.test(next) && !added.has(next);
 }
 
 // Zero reserves malformed selections locally. Never guess a target or ask a
@@ -39,6 +59,7 @@ function numberCommand(input, active = false, language) {
   const value = match[1].replaceAll("-", " ");
   const index = selection(value, words);
   if (index) return index;
+  if (!active && !/^click number\b/.test(text) && names(value)) return;
   if (
     active ||
     /^click (?:number\b|[+\-#]?\d|(?:fifty|sixty|seventy|eighty|ninety)\b)/.test(
@@ -49,26 +70,56 @@ function numberCommand(input, active = false, language) {
     return 0;
 }
 
-// Anchor badges to the top left so the label stays readable. Only the
-// badge positions (logical pixels) leave the main process.
-function layout(items, { width, height }) {
+// Put each number beside its control when there's room, so the name stays
+// readable. Otherwise it sits on the control's corner. Only the positions
+// (logical pixels) leave the main process.
+const half = 14;
+function layout(items, { width, height }, buttonsOnly = false) {
   const points = [],
     targets = [];
   const ordered = items
     .slice()
     .sort((a, b) => a.top - b.top || a.left - b.left);
-  for (const item of ordered) {
+  const rects = ordered.map((item) => ({
+    left: (item.left * width) / 1000,
+    top: (item.top * height) / 1000,
+    right: ((item.left + item.w) * width) / 1000,
+    bottom: ((item.top + item.h) * height) / 1000,
+  }));
+  const crowded = (x, y) =>
+    points.some((p) => Math.abs(p.x - x) < 33 && Math.abs(p.y - y) < 32);
+  const free = ([x, y]) =>
+    x >= half + 2 &&
+    y >= half + 2 &&
+    x <= width - half - 2 &&
+    y <= height - half - 2 &&
+    !crowded(x, y) &&
+    !rects.some(
+      (r) =>
+        x + half > r.left &&
+        x - half < r.right &&
+        y + half > r.top &&
+        y - half < r.bottom,
+    );
+  for (const [i, item] of ordered.entries()) {
+    if (buttonsOnly && item.role !== "button") continue;
     if (hit(items, item.x, item.y) !== item) continue;
-    const x = Math.max(
-      18,
-      Math.min(width - 18, Math.round((item.left * width) / 1000)),
-    );
-    const y = Math.max(
-      16,
-      Math.min(height - 16, Math.round((item.top * height) / 1000)),
-    );
-    if (points.some((p) => Math.abs(p.x - x) < 36 && Math.abs(p.y - y) < 32))
-      continue;
+    const r = rects[i];
+    const middle = (r.top + r.bottom) / 2;
+    const center = (r.left + r.right) / 2;
+    const beside = [
+      [r.left - half - 5, middle],
+      [r.right + half + 5, middle],
+      [center, r.bottom + half + 3],
+      [center, r.top - half - 3],
+    ].find(free);
+    const [x, y] = (
+      beside || [
+        Math.max(half + 2, Math.min(width - half - 2, r.left)),
+        Math.max(half + 2, Math.min(height - half - 2, r.top)),
+      ]
+    ).map(Math.round);
+    if (!beside && crowded(x, y)) continue;
     points.push({ x, y });
     targets.push(item);
     if (targets.length === limit) break;
@@ -79,11 +130,14 @@ function layout(items, { width, height }) {
 class Numbers {
   constructor({ guard, size, show, hide, click, expire }) {
     Object.assign(this, { guard, size, show, hide, click, expire });
+    this.revision = 0;
   }
   get active() {
     return !!this.targets;
   }
   clear(keepAccess = false) {
+    // A snapshot or a preview can still be loading with no badges visible.
+    this.revision++;
     if (!this.active) return;
     clearTimeout(this.timer);
     this.targets = null;
@@ -94,10 +148,14 @@ class Numbers {
     const { guard } = this;
     if (command === "show") {
       this.clear();
+      const { revision } = this;
       const { signal } = guard;
       const items = await guard.map();
-      if (signal.aborted) return;
-      const { points, targets } = layout(items, this.size());
+      if (signal.aborted || this.revision !== revision) return;
+      // On GNOME there's nothing to number, and no display until it's shared.
+      const { points, targets } = items.length
+        ? layout(items, this.size(), guard.scope?.active)
+        : { targets: [] };
       if (!targets.length)
         return "No supported controls found in the active window.";
       this.targets = targets;
@@ -122,9 +180,11 @@ class Numbers {
     // Consume the list before awaiting approval. The guard still needs the
     // original native references to check the exact control and window.
     this.clear(true);
+    const { revision } = this;
     const { signal } = guard;
     await guard.select({ ...item, number: command });
     signal.throwIfAborted();
+    if (this.revision !== revision) return;
     await this.click({ action: "click", x: item.x, y: item.y });
     return "Done";
   }

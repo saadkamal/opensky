@@ -5,17 +5,26 @@ process.on("uncaughtException", (e) => {
 setTimeout(() => {
   console.error("Smoke timeout");
   process.exit(1);
-}, 35000).unref();
+}, 60000).unref();
 const {
   app,
   BrowserWindow,
   clipboard,
+  desktopCapturer,
   ipcMain,
   nativeImage,
+  safeStorage,
+  screen,
   session,
+  shell,
+  systemPreferences,
 } = require("electron");
 const { setTimeout: wait } = require("node:timers/promises");
+const { getDefaultAutoSelectFamilyAttemptTimeout } = require("node:net");
+const { getCACertificates } = require("node:tls");
 const assert = require("node:assert/strict");
+const { twoScreens } = require("./screen-fixture");
+const { translate } = require("../app/i18n");
 const fs = require("node:fs");
 const dir = fs.mkdtempSync(
   require("node:path").join(require("node:os").tmpdir(), "opensky-test-"),
@@ -34,9 +43,37 @@ delete process.env.OPENROUTER_API_KEY;
 delete process.env.TRUSTEDROUTER_API_KEY;
 delete process.env.GEMINI_API_KEY;
 delete process.env.HYPRLAND_INSTANCE_SIGNATURE;
+// Never open a page, a system prompt or System Settings during the test.
+shell.opened = [];
+shell.openExternal = async (url) => {
+  shell.opened.push(url);
+};
+const access = { microphone: "not-determined", screen: "", input: false };
+if (process.platform === "darwin") {
+  systemPreferences.getMediaAccessStatus = (kind) => access[kind];
+  systemPreferences.isTrustedAccessibilityClient = () => access.input;
+  systemPreferences.askForMediaAccess = async () => {
+    access.microphone = access.refuse ? "denied" : "granted";
+    return !access.refuse;
+  };
+}
 // The screen is simulated here. Don’t ask GNOME to share the real one.
 delete process.env.WAYLAND_DISPLAY;
 delete process.env.OPENSKY_WAYLAND_LOCAL;
+// Linux test machines have no system key store. Simulate one that starts locked
+// so setup can show that no key is saved until it opens.
+const store = { locked: process.platform === "linux" };
+if (process.platform === "linux")
+  Object.assign(safeStorage, {
+    isEncryptionAvailable: () => !store.locked,
+    getSelectedStorageBackend: () =>
+      store.locked ? "basic_text" : "gnome_libsecret",
+    encryptString: (text) => Buffer.from(text).map((byte) => byte ^ 0x5a),
+    decryptString: (data) =>
+      Buffer.from(data)
+        .map((byte) => byte ^ 0x5a)
+        .toString(),
+  });
 // Speech servers are simulated here. npm run test:whisper runs the real one.
 process.env.OPENSKY_WHISPER_PORT = "8178";
 if (process.platform === "linux") {
@@ -66,6 +103,38 @@ require("../app/codex").Server = class {
   }
   close() {}
 };
+// While a turn is set, the custom connection looks at the screen, thinks
+// until the test answers, then waits once. Nothing leaves the computer.
+const thinking = { turn: null };
+{
+  const vercel = require("../app/vercel");
+  vercel.CustomGateway = class extends vercel.CustomGateway {
+    async ask(...args) {
+      const { turn } = thinking;
+      if (!turn) return super.ask(...args);
+      this.status("Thinking…");
+      if (!(await this.frame())) return turn.looked.reject(Error("No frame"));
+      turn.looked.resolve();
+      await turn.answer.promise;
+      try {
+        await this.act([{ action: "wait" }]);
+        turn.acted.resolve(turn.visible());
+        this.done("Waited");
+      } catch (error) {
+        turn.acted.resolve(error.message);
+        this.done(error.message);
+      }
+    }
+  };
+}
+// Keys are checked here without contacting any service.
+const keys = { refuse: "", seen: [] };
+Object.assign(require("../app/connections"), {
+  async checkKey(...args) {
+    keys.seen.push(args);
+    if (keys.refuse) throw Error(keys.refuse);
+  },
+});
 const start = performance.now();
 // Keep local performance samples out of the public CI log.
 const logTiming = (...args) => {
@@ -77,61 +146,120 @@ const logTiming = (...args) => {
 let denyDisplay = false;
 let displayRequests = 0;
 let displayWrapped = false;
+// When set, collects what the app would share and still refuses the request.
+let displayAnswers = null;
+let dockImage;
 app.whenReady().then(() => {
+  if (process.platform === "darwin") {
+    // Simulate a launch with no Dock entry. Leave the real native APIs in use.
+    app.setActivationPolicy("accessory");
+    const setIcon = app.dock.setIcon.bind(app.dock);
+    app.dock.setIcon = (image) => {
+      dockImage = image;
+      setIcon(image);
+    };
+  }
   const target = session.defaultSession;
   const register = target.setDisplayMediaRequestHandler.bind(target);
   target.setDisplayMediaRequestHandler = (handler) => {
     displayWrapped = true;
     return register((request, callback) => {
+      if (displayAnswers)
+        return handler(request, (answer) => {
+          displayAnswers.push(answer);
+          callback(null);
+        });
       if (!denyDisplay) return handler(request, callback);
       displayRequests++;
       callback({});
     });
   };
 });
+function checkCompactBounds(bar) {
+  const bounds = bar.getBounds();
+  if (process.platform !== "win32") {
+    assert.deepEqual([bounds.width, bounds.height], [240, 42]);
+    return;
+  }
+
+  // Rounding both edges to DIP can add a unit even at 300% if the
+  // monitor origin is off the DIP grid. Compare physical sizes directly.
+  const { scaleFactor } = screen.getDisplayMatching(bounds);
+  const getWindowRect = require("koffi")
+    .load("user32.dll")
+    .func("int __stdcall GetWindowRect(void*, _Out_ int32_t*)");
+  const rect = new Int32Array(4);
+  assert.ok(getWindowRect(bar.getNativeWindowHandle().readBigUInt64LE(), rect));
+  const [left, top, right, bottom] = rect;
+  assert.deepEqual(
+    [right - left, bottom - top],
+    [Math.round(240 * scaleFactor), Math.round(42 * scaleFactor)],
+  );
+}
+
 require("../app/main");
 assert.equal(process.env.OPENSKY_CUSTOM_API_KEY, undefined);
-let whisperReady = true;
-ipcMain.removeHandler("gatewayModels");
-ipcMain.handle("gatewayModels", (_, id) => ({
-  models: [
-    { id: "google/vision" },
-    { id: "google/gemini-4-neon-fast" },
-    { id: "openai/gpt-5.4-mini" },
-    ...(id === "trustedrouter" ? [{ id: "anthropic/claude-haiku-5.5" }] : []),
-  ],
-  speech:
-    id === "custom" ||
-    (["chatgpt", "trustedrouter"].includes(id) && whisperReady),
-}));
-ipcMain.removeHandler("localModels");
-ipcMain.removeHandler("localSetup");
-let guideData = {
-  ollama: "qwen3-vl:4b-instruct",
-  studio: "Qwen Local+adapter",
-  speech: false,
-};
-ipcMain.handle("localSetup", () => guideData);
-ipcMain.handle("localModels", (_, id) => ({
-  models:
-    id === "studio"
-      ? ["Qwen Local+adapter"]
-      : ["qwen3-vl:4b-instruct", "qwen3-vl:8b-instruct"],
-  speech: id === "studio",
-  error: "",
-}));
 app
   .whenReady()
   .then(async () => {
+    const until = async (test, what, seconds = 5) => {
+      for (let i = 0; i < seconds * 40; i++) {
+        if (await test()) return;
+        await wait(25);
+      }
+      throw Error("Timeout waiting for " + what);
+    };
     let bar;
-    for (let i = 0; i < 200; i++) {
-      bar = BrowserWindow.getAllWindows().find(
-        (w) => w.webContents.getURL().endsWith("bar.html") && w.isVisible(),
+    await until(() => {
+      bar = BrowserWindow.getAllWindows().find((w) =>
+        w.webContents.getURL().endsWith("bar.html"),
       );
-      if (bar) break;
-      await wait(50);
-    }
-    assert(bar, "Command window did not appear");
+      return bar;
+    }, "the bar");
+    // On a slow line, a server can take this long to answer.
+    assert(getDefaultAutoSelectFamilyAttemptTimeout() >= 1000);
+    // Antivirus programs sign connections with a certificate of their own.
+    const trusted = new Set(getCACertificates("default"));
+    assert(getCACertificates("system").every((one) => trusted.has(one)));
+    const run = (code) => bar.webContents.executeJavaScript(code, true);
+    const check = async (code) => {
+      // The first question of a busy hosted Mac took longer than 4 seconds.
+      const until = performance.now() + 15000;
+      while (performance.now() < until) {
+        if (await run(code)) return;
+        await wait(25);
+      }
+      throw Error(
+        "Timeout waiting for " +
+          code +
+          " " +
+          (await run("JSON.stringify([mode, said, document.body.innerText])")),
+      );
+    };
+    // The environment names a server, so nothing is missing at first. Setup
+    // has to be tested like a first launch, without any connection.
+    await require("./smoke-setup")({ bar, access, until, keys, store });
+    logTiming("Setup finished after", Math.round(performance.now() - start));
+    // Two encodings from the same native sample. Never ask for a share.
+    const sample = await run(`(() => {
+      const canvas=document.createElement("canvas");
+      canvas.width=3200; canvas.height=1800;
+      const paint=canvas.getContext("2d");
+      paint.fillStyle="red";paint.fillRect(1600,900,800,450);
+      const shot=detailSample(document.createElement("canvas"),canvas,
+        {x:500,y:500,w:250,h:250});
+      return [shot.frame,shot.image];
+    })()`);
+    const [overview, closeup] = sample.map((url) =>
+      nativeImage.createFromDataURL(url),
+    );
+    assert.deepEqual(overview.getSize(), { width: 1440, height: 810 });
+    assert.deepEqual(closeup.getSize(), { width: 800, height: 450 });
+    assert(overview.toBitmap()[2] < 10 && closeup.toBitmap()[2] > 240);
+    console.log(
+      "A native close-up preserves the selected pixels and a separate overview",
+    );
+
     // A login launch or a request for a different mode must leave this
     // session hidden. An explicit second launch in the same mode reveals it.
     bar.hide();
@@ -144,355 +272,742 @@ app
     secondLaunch([], true);
     assert(!bar.isVisible());
     secondLaunch([], false);
-    assert(bar.isVisible());
+    // With several displays, it first finds out which one is in use.
+    await until(() => bar.isVisible(), "the bar after a second launch");
     await require("./smoke-controls")(bar);
-    const run = (code) => bar.webContents.executeJavaScript(code);
-    const check = async (code) => {
-      for (let i = 0; i < 160; i++) {
-        if (await run(code)) return;
-        await wait(25);
-      }
-      throw Error(
-        "Timeout waiting for " +
-          code +
-          " " +
-          (await run("document.body.innerText")),
-      );
-    };
-    assert(bar.isVisible());
-    logTiming(
-      "Visible after initial wait",
-      Math.round(performance.now() - start),
-      bar.getBounds(),
-    );
-    await check('!$("settings").hidden && $("provider").value==="gemini"');
-    await check(
-      '$("language").value==="auto" && $("language").options.length>150',
-    );
-    // Exercise the native height limit with a Preferences page that must scroll.
-    await run('$("tabOptions").click()');
-    assert.equal(await run('$("reviewMode").value'), "all");
-    assert(
-      await run(`(() => {
-        const select = $("reviewMode");
-        const hint = document.getElementById(select.getAttribute("aria-describedby"));
-        return select.offsetWidth > 0 && hint.offsetHeight > 0 &&
-          select.closest("label").getBoundingClientRect().right <= innerWidth &&
-          hint.textContent.includes("clipboard");
-      })()`),
-    );
-    const { screen } = require("electron");
-    const matchDisplay = screen.getDisplayMatching;
-    const display = screen.getDisplayMatching(bar.getBounds());
-    try {
-      screen.getDisplayMatching = () => ({
-        ...display,
-        workArea: { ...display.workArea, height: 514 },
-      });
-      await run(
-        'document.querySelector("#optionsPage details").open = true; resizeBar()',
-      );
-      await check("innerWidth === 480 && Math.abs(innerHeight - 514) <= 1");
-      await run('$("settings").scrollTop = $("settings").scrollHeight');
-      assert(
-        await run(
-          '$("settings").scrollTop > 0 && $("save").getBoundingClientRect().bottom <= innerHeight',
-        ),
-      );
-    } finally {
-      screen.getDisplayMatching = matchDisplay;
-      await run(
-        'document.querySelector("#optionsPage details").open = false; resizeBar()',
-      );
-    }
-    // People using local commands can skip onboarding entirely. This
-    // preference must work without a saved connection or an API key.
-    assert.equal(await run('$("shareControls").checked'), false);
-    assert.equal(
-      await run('sky.invoke("settings").then(p=>p.shareControls)'),
-      false,
-    );
-    assert.equal(
-      await run('$("pointerMode").value'),
-      process.platform === "win32" ? "standard" : "sensitive",
-    );
-    await run(
-      '$("pointerMode").value="controller"; $("pointerMode").onchange()',
-    );
-    assert.equal(
-      await run('sky.invoke("settings").then(p=>p.pointerMode)'),
-      "controller",
-    );
-    assert.equal(
+    const prefs = () => run('sky.invoke("settings")');
+    const saved = () =>
       JSON.parse(
         fs.readFileSync(
           require("node:path").join(dir, "preferences.json"),
           "utf8",
         ),
-      ).pointerMode,
-      "controller",
+      );
+
+    // Test the app's own startup and preference changes. Calling dock.show()
+    // here used to mask an invisible app.
+    if (process.platform === "darwin") {
+      await until(() => app.dock.isVisible(), "the Dock icon at launch");
+      const art = nativeImage.createFromPath(
+        require.resolve("../assets/icon.png"),
+      );
+      assert.equal(art.getSize().width, 1024);
+      assert(
+        dockImage?.toBitmap().equals(art.toBitmap()),
+        "Expected Opensky's app artwork in the Dock",
+      );
+      await run('sky.invoke("set", "show", "bar")');
+      await until(() => !app.dock.isVisible(), "menu bar only");
+      await run('sky.invoke("set", "show", "dock")');
+      await until(() => app.dock.isVisible(), "Dock only");
+      const { everywhere } = require("../app/visibility");
+      const extra = new BrowserWindow({ show: false, type: "panel" });
+      everywhere(extra);
+      await wait(800);
+      assert(app.dock.isVisible(), "The Dock icon disappeared");
+      extra.destroy();
+      await run('sky.invoke("set", "show", "both")');
+      await until(() => app.dock.isVisible(), "the menu bar and Dock");
+      console.log(
+        "The Mac Dock icon survives startup, switching and a new window",
+      );
+    }
+    // Settings, one page at a time. The whole row is the control.
+    const open = async (page) => {
+      await run(`openSettings("${page}")`);
+      await check(`page === "${page}"`);
+    };
+    const row = (text) =>
+      `[...$("settings").querySelectorAll("button, .ln")].find((b) => b.textContent.startsWith(${JSON.stringify(text)}))`;
+    // Nothing opens a process or a network connection on these pages.
+    for (const page of [
+      "main",
+      "ai",
+      "switch",
+      "voice",
+      "language",
+      "ask",
+      "access",
+      "shortcut",
+      "more",
+      "commands",
+      "instructions",
+      "updates",
+    ]) {
+      await open(page);
+      await check(
+        "innerWidth === 352 && panel.scrollWidth <= panel.clientWidth",
+      );
+      assert(
+        await run(
+          '[...$("settings").querySelectorAll("button")].every((b) => b.offsetHeight >= 24 && (b.textContent.trim() || b.ariaLabel))',
+        ),
+        page + " has a button without a name or too small to press",
+      );
+      if (process.env.SKY_TEST_IMAGES)
+        fs.writeFileSync(
+          require("node:path").join(process.env.SKY_TEST_IMAGES, page + ".png"),
+          (await bar.webContents.capturePage()).toPNG(),
+        );
+    }
+    await require("./smoke-diagnostics")({
+      bar,
+      driver,
+      open,
+      row,
+      run,
+      check,
+      access,
+      sample: sample[0],
+    });
+    // With ChatGPT, people choose whether it hears them. Other AIs only say so.
+    const choice = row("Turn speech into text");
+    await open("voice");
+    assert.equal(await run(`!!${choice}`), false);
+    for (const hears of ["ai", "here"]) {
+      // In one go, so the real settings can't redraw the page in between.
+      const text = await run(
+        `applyPrefs({ ...prefs, provider: "chatgpt", voice: false }); openSettings("voice"); if (${choice}) throw Error("shown with voice off"); applyPrefs({ ...prefs, hears: "${hears}", voice: true }); openSettings("voice"); { const choice = ${choice}; const text = choice.textContent; choice.click(); text }`,
+      );
+      assert.equal(text.includes("ChatGPT hears you"), hears === "ai");
+      await until(
+        () => saved().localVoice === (hears === "ai"),
+        "the choice to be saved",
+      );
+    }
+    // On a short display the page scrolls and the window never grows past it.
+    const reduced = await run(
+      'matchMedia("(prefers-reduced-motion: reduce)").matches',
     );
+    if (process.argv.includes("--force-prefers-reduced-motion"))
+      assert(reduced, "The renderer must have Reduce Motion enabled");
+    console.log("Settings with Reduce Motion", reduced ? "on" : "off");
+    const matchDisplay = screen.getDisplayMatching;
+    const display = screen.getDisplayMatching(bar.getBounds());
+    let workHeight = 320;
+    try {
+      screen.getDisplayMatching = () => ({
+        ...display,
+        workArea: { ...display.workArea, height: workHeight },
+      });
+      await open("main");
+      // Keep one simulated screen for the whole trip between displays.
+      // The renderer and the native window receive the resize separately.
+      await run(`
+        Object.defineProperty(screen, "availHeight", {
+          configurable: true, writable: true, value: ${workHeight}
+        });
+        screen.dispatchEvent(new Event("change"));
+      `);
+      await check("innerWidth === 352 && Math.abs(innerHeight - 296) <= 1");
+      await check(
+        '$("settings").offsetHeight === 254 && getComputedStyle($("sheet")).maxHeight === "254px"',
+      );
+      assert.deepEqual(
+        await run(`[1416, 876, 320].map(height => {
+          screen.availHeight = height;
+          setRoom();
+          return ["settings", "sheet"].map(id => getComputedStyle($(id)).maxHeight);
+        })`),
+        [
+          ["1350px", "1350px"],
+          ["810px", "810px"],
+          ["254px", "254px"],
+        ],
+      );
+      // Restoring a page can read layout before the next resize callback.
+      // Read immediately after drawing, in both directions.
+      assert.deepEqual(
+        await run(`(() => {
+          const sizes = () => [
+            $("command").offsetHeight, $("settings").offsetHeight,
+            getComputedStyle($("sheet")).maxHeight,
+          ];
+          draw1("More", "main", pages.more());
+          const more = sizes();
+          fit();
+          draw1(null, null, pages.main());
+          return [more, sizes()];
+        })()`),
+        [
+          [0, 296, "296px"],
+          [42, 254, "254px"],
+        ],
+      );
+      const layout = () =>
+        run(`(() => {
+          const view = $("settings");
+          return {
+            top: view.scrollTop,
+            height: view.offsetHeight,
+            content: view.scrollHeight,
+            command: $("command").offsetHeight,
+            bottom: view.lastElementChild.getBoundingClientRect().bottom
+              - view.getBoundingClientRect().bottom,
+          };
+        })()`);
+      await run('$("settings").scrollTop = $("settings").scrollHeight');
+      assert(await run('$("settings").scrollTop > 0'));
+      assert(
+        await run(
+          '$("settings").getBoundingClientRect().bottom <= innerHeight + 1',
+        ),
+        "The bottom of Settings must stay inside the short window",
+      );
+      // Each Back step returns to the row that opened that page.
+      const before = await layout();
+      assert.equal(before.command, 42);
+      assert.equal(Math.round(before.top), before.content - before.height);
+      assert(before.bottom <= 0);
+      await run(row("More") + ".click()");
+      assert.equal(await run('positions.get("main")'), before.top);
+      await check(
+        'getComputedStyle($("settings")).maxHeight === "296px" && $("command").offsetHeight === 0',
+      );
+      await run(row("Instructions") + ".click()");
+      await run('$("settings").querySelector(".head button").click()');
+      assert(await run("document.activeElement === " + row("Instructions")));
+      await run(
+        'document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))',
+      );
+      assert(await run("document.activeElement === " + row("More")));
+      assert.deepEqual(
+        await layout(),
+        before,
+        "Back restores the same row and offset",
+      );
+      await run(
+        "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))",
+      );
+      assert.deepEqual(
+        await layout(),
+        before,
+        "The row stays in place after paint",
+      );
+
+      // On a shorter display the saved position can't hide the focused row.
+      await run(row("More") + ".click()");
+      workHeight = 260;
+      await run(`
+        screen.availHeight = ${workHeight};
+        screen.dispatchEvent(new Event("change"));
+      `);
+      await check(
+        'screen.availHeight === 260 && page === "more" && $("settings").offsetHeight === 236 && Math.abs(innerHeight - 236) <= 1',
+      );
+      await run('$("settings").querySelector(".head button").click()');
+      assert(await run("document.activeElement === " + row("More")));
+      const shorter = await layout();
+      assert.equal(shorter.height, 194);
+      assert.equal(shorter.command, 42);
+      assert(shorter.top > before.top && shorter.bottom <= 0);
+      // Back can grow the page before the native window has caught up.
+      await run(row("More") + ".click()");
+      workHeight = 320;
+      assert.deepEqual(
+        await run(`
+          screen.availHeight = ${workHeight};
+          $("settings").querySelector(".head button").click();
+          [$("command").getBoundingClientRect().top, $("settings").offsetHeight];
+        `),
+        [0, 254],
+      );
+      await check("Math.abs(innerHeight - 296) <= 1");
+      assert.deepEqual(await layout(), before);
+    } finally {
+      screen.getDisplayMatching = matchDisplay;
+      await run(
+        'delete screen.availHeight; screen.dispatchEvent(new Event("change"))',
+      );
+    }
+    console.log("Every settings page fits the bar and names its buttons");
+
+    await open("ask");
+    assert.equal((await prefs()).reviewMode, "matters");
+    assert.equal((await prefs()).shareControls, false);
+    await run(row("Every click") + ".click()");
+    await check('prefs.reviewMode === "all"');
+    assert.equal(saved().reviewMode, "all");
+    await run(row("Never") + ".click()");
+    await check(
+      'prefs.reviewMode === "never" && !!$("settings").querySelector(".tip.warn")',
+    );
+    await run(row("Only when") + ".click()");
+    await check('prefs.reviewMode === "matters"');
+    // Any click outside closes Settings. So do the two close buttons.
+    for (const leave of [
+      '$("gear").click()',
+      `$("settings").querySelector('[aria-label="Close"]').click()`,
+      'input.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))',
+      'window.dispatchEvent(new Event("blur"))',
+    ]) {
+      await open(leave.includes("gear") ? "main" : "voice");
+      await run(leave);
+      await check('$("settings").hidden && !page');
+    }
+    await open("main");
+    assert.equal(await run('$("gear").ariaLabel'), "Close");
+    await check('$("gear").offsetWidth >= 30');
+    // Clicks inside it don't, and nothing that isn't saved gets lost.
+    await run(
+      '$("settings").querySelector("button").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))',
+    );
+    await open("instructions");
+    await run(
+      '$("settings").querySelector("textarea").value = "half a thought"; window.dispatchEvent(new Event("blur"))',
+    );
+    assert.equal(await run("page"), "instructions");
+    // Only Linux shares one pointer with the person.
+    await open("more");
+    // The switch is gone while the AI in use doesn't get button names.
+    const names = row("Share button names");
+    const { controlNames } = await prefs();
+    for (const offered of [true, false]) {
+      await run(`applyPrefs({ ...prefs, controlNames: ${offered} })`);
+      assert.equal(await run(`!!${names}`), offered);
+    }
+    await run(`applyPrefs({ ...prefs, controlNames: ${controlNames} })`);
+    const pause = row("Pause when I move the mouse");
+    assert.equal(await run(`!!${pause}`), process.platform === "linux");
+    const canChooseScreen = process.platform !== "linux" || driver.x11;
+    if (canChooseScreen) {
+      const all = screen.getAllDisplays;
+      const main = screen.getPrimaryDisplay();
+      const { displays } = twoScreens(main);
+      try {
+        screen.getAllDisplays = () => displays;
+        await run('sky.invoke("settings").then(applyPrefs)');
+        const editor = row("Screen 2");
+        await check(`${editor}?.textContent.includes("Video editor")`);
+        await check(
+          `${row("The screen I’m using")}?.textContent.includes("Follows the window")`,
+        );
+        // It follows the person until they choose a screen.
+        await check("prefs.screens[0].selected && prefs.screens.length === 3");
+        await run(`${editor}.click()`);
+        await check('prefs.screens[2]?.selected && page === "more"');
+        assert.equal((await prefs()).screens[2].selected, true);
+        assert.equal(saved().workScreen, undefined);
+        screen.getAllDisplays = () => [main];
+        await run('sky.invoke("settings").then(applyPrefs)');
+        await check(
+          "prefs.screens.length === 2 && !prefs.screens.some((s) => s.selected)",
+        );
+        await run(`${row("The screen I’m using")}.click()`);
+        await check("!prefs.screens.length");
+      } finally {
+        screen.getAllDisplays = all;
+        await run('sky.invoke("settings").then(applyPrefs)');
+      }
+      console.log("Window following and a temporary screen pin passed");
+    }
+    await run('sky.invoke("set", "pointerMode", "controller")');
+    await check('prefs.pointerMode === "controller"');
+    assert.equal(saved().pointerMode, "controller");
+    // A value the app doesn't offer is refused, and nothing changes.
+    for (const [name, value] of [
+      ["reviewMode", "sometimes"],
+      ["provider", "custom"],
+      ["onboarded", false],
+      ["__proto__", {}],
+    ])
+      await assert.rejects(
+        run(
+          `sky.invoke("set", ${JSON.stringify(name)}, ${JSON.stringify(value)})`,
+        ),
+        /couldn’t be changed/,
+      );
     // The login entry is opt-in and must be removable again. Linux writes an
     // autostart file; other platforms use Electron login items and skip here.
-    assert.equal(await run('$("startAtLogin").checked'), false);
+    const before = await prefs();
+    assert.equal(before.startAtLogin, false);
+    assert.equal(before.startedAtLogin, false);
+    await open("main");
     if (process.platform === "linux") {
       const entry = require("node:path").join(
         xdg,
         "autostart",
         "opensky.desktop",
       );
-      assert.equal(await run('$("startAtLogin").disabled'), false);
-      await run('$("startAtLogin").checked=true;$("startAtLogin").onchange()');
-      await check('!$("startAtLogin").disabled');
-      assert.equal(
-        await run('sky.invoke("settings").then(p=>p.startAtLogin)'),
-        true,
-      );
+      await run(row("Open at login") + ".click()");
+      await check("prefs.startAtLogin === true");
       assert.match(fs.readFileSync(entry, "utf8"), / --login$/m);
-      await run('$("startAtLogin").checked=false;$("startAtLogin").onchange()');
-      await check('!$("startAtLogin").disabled');
-      assert.equal(
-        await run('sky.invoke("settings").then(p=>p.startAtLogin)'),
-        false,
-      );
+      await run(row("Open at login") + ".click()");
+      await check("prefs.startAtLogin === false");
       assert.equal(fs.existsSync(entry), false);
       // A path that is not a folder must not stop the rest of Settings loading.
       const blocking = require("node:path").join(xdg, "autostart");
       fs.rmSync(blocking, { recursive: true, force: true });
       fs.writeFileSync(blocking, "not a folder");
-      const broken = await run('sky.invoke("settings")');
+      const broken = await prefs();
       assert.equal(broken.startAtLogin, false);
       assert.match(broken.startAtLoginError, /autostart/);
-      await run("openSettings()");
-      assert.equal(await run('$("startAtLogin").disabled'), true);
-      assert.match(await run('$("loginError").textContent'), /autostart/);
-      await run('$("back").click()');
       fs.rmSync(blocking);
-      const healed = await run('sky.invoke("settings")');
-      assert.equal(healed.startAtLoginError, "");
-      await run("openSettings()");
-      assert.equal(await run('$("startAtLogin").disabled'), false);
+      assert.equal((await prefs()).startAtLoginError, "");
       console.log("Start at login entry written and removed");
       console.log("Unreadable start at login status keeps settings usable");
     } else {
-      assert.equal(await run('$("startAtLogin").disabled'), true);
+      assert.equal(before.startAtLoginAvailable, false);
+      assert(await run("!" + row("Open at login")));
       console.log("Start at login needs an installed app on this platform");
     }
+
+    // Switching opens setup at that step. The connection that worked stays
+    // until the new one does.
+    await open("switch");
+    await run(row("API key") + ".click()");
+    const setupWindow = () =>
+      BrowserWindow.getAllWindows().find((w) =>
+        w.webContents.getURL().endsWith("setup.html"),
+      );
+    // A hosted Mac can take many seconds to start another window, as in
+    // smoke-setup.js. One that never opens still fails.
+    await until(() => setupWindow()?.isVisible(), "setup for another AI", 30);
+    const setup = (code) =>
+      setupWindow().webContents.executeJavaScript(code, true);
+    await until(() => setup('step === "key" && single'), "the key screen");
+    assert.equal((await prefs()).provider, "openrouter");
     assert.equal(
-      await run('sky.invoke("settings").then(p=>p.startedAtLogin)'),
-      false,
+      await setup('view.querySelector(".foot .rnd")'),
+      null,
+      "Opened for one thing, so there's nothing to go back to",
     );
-    await run('$("tabConnection").click()');
-    console.log("Controller preference saved without a provider");
-    for (let i = 0; i < 100 && bar.getBounds().height <= 300; i++)
-      await wait(50);
-    assert(bar.getBounds().height > 300);
-    await check("window.innerWidth === 480");
-    if (process.env.SKY_TEST_IMAGES)
-      fs.writeFileSync(
-        "/tmp/sky4-connect.png",
-        (await bar.webContents.capturePage()).toPNG(),
-      );
-    await run('$("settings").requestSubmit()');
-    await check(
-      '$("setupError").textContent.includes("Google Gemini API key")',
+    await setup(
+      `{const f=view.querySelector(".field");f.value="AIza"+"x".repeat(35);f.oninput();$("next").click()}`,
     );
-    assert.equal(await run("modelId()"), "gemini-4-live");
-    // Review a suggestion without saving, enabling voice or moving a key.
-    await run('$("key").value="unsaved";$("chooseSetup").click()');
-    await check(
-      'page==="Guide" && !$("guideChoices").hidden && $("settingsActions").hidden',
-    );
-    await run('$("settings").requestSubmit()');
-    assert(await run('page==="Guide" && !voice && !stream'));
-    await run('document.querySelector("[data-route=live]").click()');
-    await check('$("guideModel").textContent==="gemini-4-live"');
-    await run('$("useSetup").onclick()');
-    assert(
-      await run(
-        'page==="Connection" && $("key").value==="unsaved" && !$("autoListen").checked',
-      ),
-    );
-    await run('$("chooseSetup").click();suggest("live","routerlive")');
-    await run('$("useSetup").onclick()');
-    assert(
-      await run(
-        'selected()==="routerlive" && !$("key").value && modelId()==="google/gemini-3.8-live"',
-      ),
-    );
-    await run('$("chooseSetup").click();suggest("local")');
-    await check(
-      '$("guideModel").textContent==="qwen3-vl:4b-instruct" && $("guideStatus").textContent.includes("Text only")',
-    );
-    await run('$("guideBack").click();$("guideBack").click()');
-    assert(await run('selected()==="routerlive" && page==="Connection"'));
-    guideData = { ollama: "", studio: "", speech: false };
-    await run('$("chooseSetup").click();suggest("local")');
-    await check('!$("guideInstall").hidden');
-    await run('$("useSetup").onclick()');
-    assert(
-      await run('selected()==="ollama" && !modelId() && !$("model").hidden'),
-    );
-    await run('$("rescan").onclick()');
-    assert.equal(await run("modelId()"), "qwen3-vl:4b-instruct");
-    await run('$("chooseSetup").click();suggest("chat")');
-    await check('$("guideStatus").textContent.includes("Sign in")');
-    await run('$("guideBack").click();$("guideBack").click()');
-    ipcMain.removeHandler("account");
-    ipcMain.handle("account", () => [
-      { id: "native", audio: true, tiers: [] },
-      { id: "vision", audio: false, tiers: [{ id: "priority", name: "Fast" }] },
-    ]);
-    await run('$("provider").value="chatgpt";loadProvider()');
-    await check(
-      '!$("chatVoice").hidden && !$("localVoice").checked && canSpeak()',
-    );
-    await run(
-      '$("modelList").value="vision";$("modelList").onchange();$("speed").value="priority"',
-    );
-    assert.equal(await run("canSpeak()"), false);
-    await run('$("autoListen").checked=true;$("localVoice").click()');
-    await check(
-      'canSpeak() && !$("autoListen").checked && $("localState").textContent==="Whisper ready"',
-    );
-    whisperReady = false;
-    await run('$("rescan").onclick()');
-    assert(
-      await run(
-        '!canSpeak() && modelId()==="vision" && $("speed").value==="priority"',
-      ),
-    );
-    await run('$("modelList").value="native";$("modelList").onchange()');
-    assert.equal(await run("canSpeak()"), false);
-    await run('$("localVoice").click()');
-    await check('canSpeak() && $("localPanel").hidden');
-    whisperReady = true;
-    await run('$("chooseSetup").click();suggest("chat")');
-    await check(
-      '!$("useSetup").disabled && $("guideStatus").textContent.includes("Whisper ready")',
-    );
-    await run('$("useSetup").onclick()');
-    await check(
-      'chatWhisper() && canSpeak() && !$("autoListen").checked && !voice',
-    );
-    console.log("Setup recommendations, key isolation and consent passed");
-    await run('$("provider").value="vercel";loadProvider()');
-    assert(await run('$("chatVoice").hidden'));
-    assert.equal(await run("modelId()"), "google/gemini-4-neon-fast");
-    await run(
-      '$("modelList").value="openai/gpt-5.4-mini"; $("modelList").onchange()',
-    );
-    assert.equal(await run("modelId()"), "openai/gpt-5.4-mini");
-    assert.equal(await run("canSpeak()"), false);
-    assert.equal(await run('$("localPanel").hidden'), false);
-    await run('$("settings").requestSubmit()');
-    await check(
-      '$("setupError").textContent.includes("Vercel AI Gateway API key")',
-    );
-    await run('$("provider").value="deepseek";loadProvider()');
-    await check('modelId()==="deepseek-flash" && !$("save").disabled');
-    assert.equal(await run('$("localPanel").hidden'), false);
-    assert.equal(await run('$("getKey").hidden'), false);
-    assert.equal(await run('$("setupError").textContent'), "");
-    await run('$("settings").requestSubmit()');
-    await check('$("setupError").textContent.includes("DeepSeek API key")');
-    whisperReady = true;
-    await run('$("provider").value="trustedrouter";loadProvider()');
-    await check('selected()==="trustedrouter" && canSpeak()');
-    assert.equal(await run("modelId()"), "anthropic/claude-haiku-5.5");
-    assert.equal(await run('$("autoListen").checked'), false);
-    assert.equal(await run('$("getKey").hidden'), false);
-    whisperReady = false;
-    await run('$("rescan").onclick()');
-    assert.equal(await run("canSpeak()"), false);
-    await run('$("settings").requestSubmit()');
-    await check(
-      '$("setupError").textContent.includes("TrustedRouter API key")',
-    );
-    // Overlapping refreshes keep the model picked since the last save,
-    // whether it's listed or a custom ID.
-    for (const id of ["deepseek", "vercel", "trustedrouter"]) {
-      await run(`$("provider").value="${id}";loadProvider()`);
-      await check('$("modelList").value!==""');
-      await run(
-        '$("modelList").value="openai/gpt-5.4-mini";$("modelList").onchange();Promise.all([$("rescan").onclick(),$("rescan").onclick()])',
-      );
-      assert.equal(await run("modelId()"), "openai/gpt-5.4-mini", id);
-      await run(
-        '$("modelList").value="custom";$("modelList").onchange();$("model").value="vendor/next";Promise.all([$("rescan").onclick(),$("rescan").onclick()])',
-      );
-      assert.equal(await run("modelId()"), "vendor/next", id);
-      assert.equal(await run('$("model").hidden'), false, id);
-    }
-    await run('$("provider").value="custom";loadProvider()');
-    await check(
-      '!$("customBase").hidden && $("modelList").hidden && !$("model").hidden && canSpeak()',
-    );
-    assert.equal(
-      await run('$("baseUrl").value'),
-      "https://gateway.example.com/team/v1",
-    );
-    assert(
-      await run(
-        '$("key").disabled && $("key").placeholder.includes("OPENSKY_CUSTOM_API_KEY")',
-      ),
-    );
-    assert(
-      !(await run('JSON.stringify(prefs).includes("synthetic-gateway-key")')),
-    );
-    await run(
-      '$("baseUrl").value="http://remote.example.com/v1";$("baseUrl").oninput();$("settings").requestSubmit()',
-    );
-    await check(
-      '!$("connectionPage").hidden && $("setupError").textContent.includes("HTTPS")',
-    );
-    for (const [provider, model, label] of [
-      ["gemini", "gemini-4-live", "Google Gemini"],
-      ["routerlive", "google/gemini-3.8-live", "OpenRouter"],
-    ]) {
-      await run(
-        `$("autoListen").checked=true;$("provider").value="${provider}";loadProvider()`,
-      );
-      assert.equal(await run("modelId()"), model);
-      assert.equal(await run('$("keyLabel").textContent'), label + " API key");
-      assert(
+    await until(() => !setupWindow(), "setup to close after connecting");
+    await check('prefs.provider === "gemini"');
+    const google = await prefs();
+    assert.equal(google.model, "gemini-4-live");
+    assert.equal(google.hears, "ai");
+    assert.equal(google.autoListen, false);
+    // Let someone know which screen a live session can share before they
+    // enable automatic listening. A pin doesn't follow another window.
+    try {
+      for (const auto of [true, false]) {
         await run(
-          '!$("autoListen").checked && $("notice").textContent.includes("silence")',
-        ),
-      );
-      assert.match(
-        await run('$("notice").textContent'),
-        /text in the bar and aren’t read aloud/,
-      );
-      await run('$("settings").requestSubmit()');
-      await check(`$("setupError").textContent.includes("${label} API key")`);
+          `applyPrefs({ ...prefs, voice: true, screens: [
+            { id: "auto", selected: ${auto} },
+            { id: 1, main: true, selected: ${!auto} }
+          ] })`,
+        );
+        for (const section of ["ai", "voice"]) {
+          await open(section);
+          await check('panel.innerText.includes("Your voice and")');
+          await check(
+            `panel.innerText.includes("screen with the active window") === ${auto}`,
+          );
+        }
+      }
+    } finally {
+      await run('closeSettings(); sky.invoke("settings").then(applyPrefs)');
     }
-    await run('$("provider").value="api";loadProvider()');
-    await run('$("key").value="fake-test";$("settings").requestSubmit()');
-    await check('!$("permissionPage").hidden');
-    await wait(150);
-    if (process.env.SKY_TEST_IMAGES)
-      fs.writeFileSync(
-        "/tmp/sky4-perms.png",
-        (await bar.webContents.capturePage()).toPNG(),
-      );
-    await run('$("back").click()');
-    await check('$("settings").hidden');
+    assert(!JSON.stringify(google).includes("AIza"));
+    assert(!JSON.stringify(saved()).includes("AIza"));
+    // Moving to a service without a key is refused, and keeps the old one.
+    await assert.rejects(
+      run(
+        'sky.invoke("connect", { connection: "deepseek", model: "deepseek-flash" })',
+      ),
+      /API key/,
+    );
+    assert.equal((await prefs()).provider, "gemini");
+    // A test only counts for what was typed when it started.
+    {
+      const originalFetch = global.fetch;
+      const answers = [];
+      const sent = [];
+      let lists = 0;
+      global.fetch = (url, init) => {
+        if (url === "http://localhost:1234/v1/models") {
+          lists++;
+          return Promise.resolve(
+            Response.json({ data: [{ id: "first-vl" }, { id: "chosen-vl" }] }),
+          );
+        }
+        sent.push([init.headers.Authorization, JSON.parse(init.body).model]);
+        return new Promise((resolve) =>
+          answers.push((choice) =>
+            resolve(
+              new Response(JSON.stringify({ choices: [choice] }), {
+                headers: { "Content-Type": "application/json" },
+              }),
+            ),
+          ),
+        );
+      };
+      const says = (content, finish_reason = "stop") => ({
+        message: { role: "assistant", content },
+        finish_reason,
+      });
+      const type = (index, value) =>
+        setup(
+          `{const f=view.querySelectorAll(".field")[${index}];f.value=${JSON.stringify(value)};f.dispatchEvent(new Event("input"))}0`,
+        );
+      const button = () => setup('$("next").textContent');
+      const tag = () => setup('view.querySelector(".tag").textContent');
+      const openServer = async () => {
+        await open("switch");
+        await run(row("Your own server") + ".click()");
+        await until(() => setupWindow()?.isVisible(), "setup for a server", 30);
+        await until(() => setup('step === "server"'), "the server screen");
+      };
+      try {
+        await openServer();
+        await type(0, "https://gateway.example.com/v1");
+        await type(2, "my-vision-model");
+        await type(1, "synthetic-old");
+        assert.equal(await setup('$("next").disabled'), false);
+        const oldTest = setup('$("next").onclick()');
+        await until(() => answers.length === 1, "the first test");
+        await type(1, "synthetic-new");
+        answers[0](says("Red, blue"));
+        await oldTest;
+        assert.equal(await button(), "Connect");
+        assert.equal(await tag(), "");
+        assert.equal(await setup('$("next").disabled'), false);
+        assert.equal(
+          await setup('view.querySelectorAll(".field")[2].value'),
+          "my-vision-model",
+        );
+        // An answer that was cut off is not a pass either.
+        await setup('$("next").click()');
+        await until(() => answers.length === 2, "the second test");
+        answers[1](says(" "));
+        await until(async () => (await tag()) === "Not connected", "a refusal");
+        assert.equal(await button(), "Try again");
+        assert.match(
+          await setup("view.innerText"),
+          /“my-vision-model” didn’t give a usable answer/,
+        );
+        assert.equal((await prefs()).provider, "gemini");
+        await setup('$("next").click()');
+        await until(() => answers.length === 3, "the third test");
+        answers[2](says("Red, blue"));
+        await until(async () => (await button()) === "Continue", "a pass");
+        assert.deepEqual(sent, [
+          ["Bearer synthetic-old", "my-vision-model"],
+          ["Bearer synthetic-new", "my-vision-model"],
+          ["Bearer synthetic-new", "my-vision-model"],
+        ]);
+        // Changing the key afterwards takes the pass away again.
+        await type(1, "synthetic-last");
+        assert.equal(await button(), "Connect");
+        assert.equal(await tag(), "");
+        // Browsing local weights must not load them into the server.
+        await type(0, "http://localhost:1234/v1");
+        await type(1, "synthetic-local");
+        await setup('$("next").click()');
+        await until(
+          async () => answers.length > 3 || (await button()) === "Continue",
+          "a local list",
+        );
+        assert.equal(lists, 1);
+        assert.equal(answers.length, 3);
+        const choose = (i) =>
+          setup('view.querySelectorAll(".md")[' + i + "].click()");
+        await choose(1);
+        const oldChoice = setup('$("next").onclick()');
+        await until(() => answers.length === 4, "test the selection");
+        assert.deepEqual(sent[3], ["Bearer synthetic-local", "chosen-vl"]);
+        await choose(0);
+        answers[3](says("Red, blue"));
+        await oldChoice;
+        assert.equal((await prefs()).provider, "gemini");
+        await setup('$("next").click()');
+        await until(() => answers.length === 5, "test the replacement");
+        assert.deepEqual(sent[4], ["Bearer synthetic-local", "first-vl"]);
+        answers[4](says("No idea"));
+        await until(
+          () => setup('view.querySelector(".md")?.disabled'),
+          "disable a failed model",
+        );
+        assert.equal((await prefs()).provider, "gemini");
+        await choose(1);
+        const oldAddress = setup('$("next").onclick()');
+        await until(() => answers.length === 6, "check before saving");
+        await type(0, "http://localhost:4567/v1");
+        answers[5](says("Red, blue"));
+        await oldAddress;
+        assert.equal(await button(), "Connect");
+        assert.equal(await tag(), "");
+        setupWindow().close();
+        await until(() => !setupWindow(), "setup to close");
+        assert.equal((await prefs()).provider, "gemini");
+
+        await openServer();
+        await type(0, "http://localhost:1234/v1");
+        await type(1, "synthetic-local");
+        await setup('$("next").click()');
+        await until(
+          async () => (await button()) === "Continue",
+          "a fresh list",
+        );
+        await choose(1);
+        await setup('$("next").click()');
+        await until(() => answers.length === 7, "check the chosen model");
+        answers[6](says("Red, blue"));
+        await until(() => !setupWindow(), "save the local connection");
+        await check(
+          'prefs.provider === "custom" && prefs.model === "chosen-vl"',
+        );
+        assert.deepEqual(sent[6], ["Bearer synthetic-local", "chosen-vl"]);
+        assert.equal(lists, 2);
+        assert.equal(answers.length, 7);
+
+        // Settings reuses the saved address and key. Searching is free too.
+        await open("models");
+        await check('$("settings").querySelectorAll(".md").length === 2');
+        const search = (query) =>
+          run(
+            `{const f=$("settings").querySelector(".find");f.value=${JSON.stringify(query)};f.oninput()}0`,
+          );
+        await search("missing");
+        await check(
+          '$("settings").innerText.includes("Nothing found. Try another name.")',
+        );
+        await search("first-vl");
+        assert.equal(lists, 3);
+        assert.equal(answers.length, 7);
+        await run('$("settings").querySelector(".md").click()');
+        await until(() => answers.length === 8, "check the Settings choice");
+        assert.deepEqual(sent[7], ["Bearer synthetic-local", "first-vl"]);
+        assert.equal((await prefs()).model, "chosen-vl");
+        answers[7](says("Red, blue"));
+        await check('page === "ai" && prefs.model === "first-vl"');
+        await run("closeSettings()");
+      } finally {
+        global.fetch = originalFetch;
+      }
+      console.log("A server connects only with the inputs that were tested");
+    }
+    // A custom server's key is bound to its address.
+    await assert.rejects(
+      run(
+        'sky.invoke("connect", { connection: "custom", model: "m", address: "http://remote.example.com/v1" })',
+      ),
+      /https:/,
+    );
+    await run(
+      'sky.invoke("connect", { connection: "custom", model: "@org/vision+local", address: "https://gateway.example.com/team/v1" })',
+    );
+    await check(
+      'prefs.provider === "custom" && prefs.model === "@org/vision+local" && prefs.configured',
+    );
+    assert(!JSON.stringify(await prefs()).includes("synthetic-gateway-key"));
+    console.log("Switching AI keeps keys private and bound to their service");
+
     const send = (value) =>
       run(
-        'document.getElementById("prompt").value=' +
+        "closeSettings();closeSheet();show('idle');input.value=" +
           JSON.stringify(value) +
-          ';document.getElementById("command").requestSubmit()',
+          ';$("command").requestSubmit()',
       );
+    const notice = (text) =>
+      check(
+        `$("sheet").dataset.kind === "notice" && $("sheet").innerText.includes(${JSON.stringify(text)})`,
+      );
+    // Opensky says that it updates itself before it asks GitHub anything. The
+    // message never covers Settings or what someone is typing.
+    {
+      const shown = `!$("sheet").hidden && $("sheet").dataset.kind === "offer"`;
+      const { Updates } = require("../app/updates");
+      const { shouldTell, schedule } = Updates.prototype;
+      const reopen = async () => {
+        app.emit("second-instance", {}, [], "", {});
+        await wait(300);
+      };
+      let updates;
+      await run('closeSheet();show("idle")');
+      await reopen();
+      assert(!(await run(shown)), "Only an installed app updates itself");
+      // Pretend to be an installed app that starts after setup. The real
+      // schedule still sees an app that isn't installed and stays off.
+      Updates.prototype.shouldTell = (choice) => typeof choice !== "boolean";
+      Updates.prototype.schedule = function (choice) {
+        updates = this;
+        return schedule.call(this, choice);
+      };
+      assert.equal(saved().automaticUpdates, undefined);
+      await run('closeSheet();show("idle");openSettings()');
+      await reopen();
+      assert(!(await run(shown)), "The message covered Settings");
+      await run('closeSettings();input.value="half a request"');
+      await reopen();
+      assert(!(await run(shown)), "The message covered typing");
+      assert.equal(saved().automaticUpdates, undefined);
+      await run('input.value="";refresh()');
+      await reopen();
+      await check(shown);
+      assert.match(await run('$("sheet").innerText'), /GitHub/);
+      await check("prefs.automaticUpdates === true");
+      assert.equal(saved().automaticUpdates, true);
+      await run('$("sheet").querySelector(".pri").click()');
+      await reopen();
+      assert(!(await run(shown)), "The message came back");
+      // A message that shows up late can't undo a choice made since.
+      await run('set("automaticUpdates", false)');
+      await run('sky.send("next", "daily:on")');
+      await wait(100);
+      assert.equal(saved().automaticUpdates, false);
+      // A waiting update shows in an idle bar. Only Restart installs it.
+      const pressed = [];
+      updates.restart = () => pressed.push("restart");
+      updates.ready = { version: "99.0.0" };
+      updates.propose(updates.ready);
+      await check(shown);
+      assert.match(await run('$("sheet").innerText'), /99\.0\.0/);
+      await run('$("sheet").querySelector(".sec").click()');
+      await wait(100);
+      assert.equal(updates.offer, null);
+      assert.deepEqual(pressed, []);
+      updates.propose(updates.ready);
+      await check(shown);
+      await run('$("sheet").querySelector(".pri").click()');
+      await wait(100);
+      assert.deepEqual(pressed, ["restart"]);
+      updates.propose(updates.ready);
+      await check(shown);
+      updates.ready = null;
+      updates.propose(null);
+      await check('$("sheet").hidden');
+      // Leaving a manual check through Settings has to settle the main
+      // process promise too. A second check can then finish normally.
+      updates.latest = async () => null;
+      const first = updates.check();
+      await notice("Opensky is up to date");
+      await run("openSettings()");
+      await until(() => !updates.checking, "closing the update notice");
+      await first;
+      await run("closeSettings()");
+      const second = updates.check();
+      await notice("Opensky is up to date");
+      await run('$("sheet").querySelector(".pri").click()');
+      await until(() => !updates.checking, "answering the update notice");
+      await second;
+      delete updates.latest;
+      delete updates.restart;
+      Object.assign(Updates.prototype, { shouldTell, schedule });
+      console.log("Updates are explained first and wait for Restart");
+    }
+    await require("./smoke-browser-commands")({
+      send,
+      check,
+      run,
+      driver,
+      until,
+    });
     const t = performance.now();
     await send("label Hello");
-    await check('document.getElementById("answer").textContent==="Done"');
+    await check('mode === "done" && said === "Done"');
     logTiming(
       "Label dispatch observed within",
       Math.round(performance.now() - t),
       "ms",
     );
-    const overlay = BrowserWindow.getAllWindows().find((w) => w !== bar);
+    const overlay = BrowserWindow.getAllWindows().find((w) =>
+      w.webContents.getURL().endsWith("overlay.html"),
+    );
     // The bar and overlay receive separate IPC messages. The bar can display
     // Done before the overlay renderer has inserted the label.
     const waitForLabel = (text) =>
@@ -535,7 +1050,7 @@ app
           { x: 0, y: 0, width: 1000, height: 800 },
         );
       await send("show numbers");
-      await check('$("answer").textContent.includes("hide numbers")');
+      await check('input.placeholder.includes("hide numbers")');
       await waitForLabel("1\n2");
       assert(
         await overlay.webContents.executeJavaScript(`
@@ -545,10 +1060,10 @@ app
         })`),
       );
       await send("hide numbers");
-      await check('$("answer").textContent==="Numbers hidden."');
+      await check('input.placeholder === "Numbers hidden."');
       assert(!overlay.isVisible());
       await send("click two");
-      await check('$("answer").textContent.includes("No matching number")');
+      await check('input.placeholder.includes("No matching number")');
     } finally {
       Guard.prototype.map = originalMap;
     }
@@ -556,7 +1071,7 @@ app
       await overlay.webContents.executeJavaScript(`
       [[500,400],[0,0],[1000,1000],[5,998],[995,1]].every(([x,y])=>{
         const el=document.createElement("div");
-        el.className="label";
+        el.className="mark label";
         el.style.left=x/10+"vw";
         el.style.top=y/10+"vh";
         document.body.append(el);
@@ -570,6 +1085,46 @@ app
         return inside && visible;
       })`),
     );
+    // Freeze Chromium's animations at their first frame. Check the actual
+    // position, even when the pointer is still transparent.
+    const starts = await overlay.webContents.executeJavaScript(`(() => {
+      return [false, true].map(slow => {
+        document.body.replaceChildren();
+        movePointer({ x: 700, y: 600, slow });
+        const pointer = document.querySelector(".pointer");
+        for (const animation of pointer.getAnimations()) {
+          animation.pause();
+          animation.currentTime = 0;
+        }
+        const { e, f } = new DOMMatrix(getComputedStyle(pointer).transform);
+        pointer.remove();
+        return [e - innerWidth * 0.7, f - innerHeight * 0.6];
+      });
+    })()`);
+    for (const offset of starts)
+      assert(
+        Math.hypot(...offset) < 74,
+        "Pointer started too far from its target: " + offset,
+      );
+    // Opensky's own pointer: one at a time, with its tip on the exact place.
+    overlay.webContents.send("mark", { action: "pointer", x: 100, y: 100 });
+    overlay.webContents.send("mark", { action: "pointer", x: 500, y: 400 });
+    overlay.webContents.send("mark", { action: "tap" });
+    await wait(500);
+    const tip = await overlay.webContents.executeJavaScript(`(() => {
+      const all = document.querySelectorAll(".pointer");
+      const path = all[0].querySelector("path");
+      // Where the two edges meet at the top of the drawing.
+      const at = new DOMPoint(68, 26).matrixTransform(path.getScreenCTM());
+      return [all.length, at.x - innerWidth / 2, at.y - innerHeight * 0.4];
+    })()`);
+    assert.equal(tip[0], 1);
+    assert(Math.hypot(tip[1], tip[2]) < 4, "The tip is off by " + tip.slice(1));
+    overlay.webContents.send("clear");
+    if (process.platform === "win32")
+      await require("./check-overlay-pixels").checkOverlayPixels(
+        overlay.webContents,
+      );
     // Level and upright lines are thinner than their stroke. Don't clip them.
     const line = { action: "line", x: 300, y: 300 };
     overlay.webContents.send("mark", { ...line, w: 400, h: 1 });
@@ -583,7 +1138,11 @@ app
             const b = line.ownerSVGElement.getBoundingClientRect();
             const x = b.left + b.width / 2, y = b.top + b.height / 2;
             const level = b.width > b.height;
-            return [-2, 2].every((d) => line ===
+            // The line starts exactly where it was asked for.
+            const mark = line.closest(".mark").getBoundingClientRect();
+            if (Math.abs(b.left - mark.left) > 1 ||
+              Math.abs(b.top - mark.top) > 1) return false;
+            return [-1.5, 1.5].every((d) => line ===
               document.elementFromPoint(level ? x : x + d, level ? y + d : y));
           }));
         }
@@ -612,110 +1171,105 @@ app
     );
     // Save and run through the real command bar before configuring a model.
     await send('save workflow badge ["label Ready"]');
-    await check('$("answer").textContent==="Saved badge"');
+    await check('said === "Saved badge"');
     await send("run workflow badge");
-    await check('$("answer").textContent==="Workflow complete"');
+    await check('said === "Workflow complete"');
     await waitForLabel("Ready");
     await send("delete workflow badge");
-    await check('$("answer").textContent==="Deleted badge"');
+    await check('said === "Deleted badge"');
+    await send("run workflow badge");
+    await check('$("sheet").innerText.includes("Workflow not found")');
     console.log("Offline workflow save, replay and deletion passed");
-    await send("What is this?");
-    await check('!$("settings").hidden && $("prompt").value==="What is this?"');
-    assert.equal(await run('$("pointerMode").value'), "controller");
-    for (const id of ["studio", "minicpm", "ollama"]) {
-      await run('$("provider").value="' + id + '";loadProvider()');
-      await check(
-        '!$("localPanel").hidden && $("api").hidden && !$("save").disabled',
-      );
-      assert.equal(await run("canSpeak()"), id !== "ollama");
-      if (id === "ollama") {
-        await run(
-          '$("modelList").value="custom";$("modelList").onchange();$("model").value="local";const scan=$("rescan").onclick();$("model").value="local:vision";scan',
-        );
-        assert.equal(await run("modelId()"), "local:vision");
-        assert.equal(await run('$("model").hidden'), false);
-        await run(
-          '$("modelList").value="qwen3-vl:8b-instruct";$("modelList").onchange();Promise.all([$("rescan").onclick(),$("rescan").onclick()])',
-        );
-        assert.equal(await run("modelId()"), "qwen3-vl:8b-instruct");
-      }
-      if (id === "studio") {
-        assert.equal(await run("modelId()"), "Qwen Local+adapter");
-        await run('$("language").value="ig";$("language").onchange()');
-        await check(
-          '!canSpeak() && !$("micRow").hidden && $("languageHint").textContent.includes("Text only")',
-        );
-        await run('$("language").value="ar";$("language").onchange()');
-        await check(
-          'canSpeak() && $("languageExamples").textContent.includes("مرر")',
-        );
-      }
-      if (id === "minicpm")
-        assert.equal(
-          await run('$("capability").textContent'),
-          "Live audio + video",
-        );
-    }
-    await run('$("settings").requestSubmit();$("settings").requestSubmit()');
-    await check('$("settings").hidden');
-    assert.equal(
-      await run('sky.invoke("settings").then(p=>p.provider)'),
-      "ollama",
-    );
-    assert.equal(
-      await run('sky.invoke("settings").then(p=>p.models.ollama)'),
-      "qwen3-vl:8b-instruct",
-    );
-    await check('input.lang==="ar" && input.placeholder.includes("مرر")');
-    assert.equal(await run('sky.invoke("settings").then(p=>p.language)'), "ar");
-    assert.equal(
-      await run('sky.invoke("settings").then(p=>p.pointerMode)'),
-      "controller",
-    );
-    assert(!overlay.isVisible());
-    // Exercise the real renderer and the frameless native window together.
-    // An invisible 480px window could still intercept desktop clicks.
-    await check("innerWidth === 360 && innerHeight <= 66");
-    assert.equal(bar.getBounds().width, 360);
-    await check('!$("identity").hidden && $("activeModel").clientWidth > 0');
+
+    // Without an AI, a question keeps its words and opens the choice of one.
     await run(
-      'displayModel("ollama", "very-long-id-".repeat(30)); status("مرحبا ".repeat(200))',
+      'sky.invoke("connect", { connection: "here", model: "qwen3-vl-2b" })',
     );
-    await check("innerHeight > 200 && innerHeight < 310 && innerWidth === 360");
+    await run('sky.invoke("set", "language", "ar")');
+    await check('input.lang === "ar" && prefs.language === "ar"');
+    assert.equal((await prefs()).pointerMode, "controller");
+
+    // The renderer and the frameless native window must agree on the size.
+    // An invisible larger window could still intercept desktop clicks.
+    await run('over = false; closeSheet(); show("idle")');
+    await check("innerWidth === 240 && innerHeight === 42");
+    checkCompactBounds(bar);
+    await run('finish({ kind: "reply", text: "مرحبا ".repeat(200) })');
+    await check("innerHeight > 200 && innerHeight < 340 && innerWidth === 352");
+    const reply = 'document.querySelector(".reply")';
     await check(
-      'panel.scrollWidth <= panel.clientWidth && $("answer").scrollHeight > $("answer").clientHeight && $("activeModel").title === $("activeModel").textContent',
+      `panel.scrollWidth <= panel.clientWidth && ${reply}.scrollHeight > ${reply}.clientHeight`,
     );
     // Streaming replies send the full text so far, then the final answer.
-    const atEnd =
-      '$("answer").scrollHeight - $("answer").clientHeight - $("answer").scrollTop <= 1';
-    const appendReply =
-      'status($("answer").textContent + "مرحبا ".repeat(100))';
-    assert(await run(atEnd));
+    // Neither moves the place someone is reading.
     const reading = await run(
-      '$("answer").scrollTop = 40; $("answer").scrollTop',
+      `${reply}.focus(); ${reply}.scrollTop = 40; ${reply}.scrollTop`,
     );
-    await run(appendReply);
-    assert.equal(await run('$("answer").scrollTop'), reading);
-    await run('status($("answer").textContent)');
-    assert.equal(await run('$("answer").scrollTop'), reading);
-    await run('$("answer").scrollTop = $("answer").scrollHeight');
-    await run(appendReply);
-    assert(await run(atEnd));
-    await run('$("answer").scrollTop = 40; status("New reply ".repeat(100))');
-    assert(await run(atEnd));
-    await run('$("dismiss").click()');
-    await check('innerHeight <= 66 && $("response").hidden');
-    await run('$("gear").click()');
-    await check('innerWidth === 480 && !$("settings").hidden');
-    await run('$("back").click()');
+    bar.webContents.send("ui", "answering", "مرحبا ".repeat(260));
+    await check(`mode === "working" && ${reply}.scrollTop === ${reading}`);
+    assert(
+      await run(`document.activeElement === ${reply}`),
+      "Streaming lost keyboard focus",
+    );
+    bar.webContents.send("ui", "end", {
+      kind: "reply",
+      text: "مرحبا ".repeat(300),
+    });
+    await check(`mode === "idle" && ${reply}.scrollTop === ${reading}`);
+    assert(
+      await run(`document.activeElement === ${reply}`),
+      "Completion lost keyboard focus",
+    );
+    const lead = "See https://example.org first.";
+    bar.webContents.send("ui", "answering", lead);
+    await check(`${reply}.querySelector("a") !== null`);
+    await run(`${reply}.querySelector("a").focus()`);
+    bar.webContents.send("ui", "answering", lead + "\nMore");
+    await check(`${reply}.textContent.endsWith("More")`);
+    assert(await run(`document.activeElement === ${reply}.querySelector("a")`));
+    await run(`getSelection().selectAllChildren(${reply}.firstChild)`);
+    bar.webContents.send("ui", "end", {
+      kind: "reply",
+      text: lead + "\nMore details",
+    });
+    await check(`mode === "idle" && ${reply}.textContent.endsWith("details")`);
+    assert.equal(await run("getSelection().toString()"), lead);
+    // Replies are data. They can't bring markup or run anything.
+    await run(
+      'finish({ kind: "reply", text: "<img src=x onerror=alert(1)> **Safe** [a](javascript:alert(1))" })',
+    );
+    assert(
+      await run(
+        `!${reply}.querySelector("img, a, script") && ${reply}.textContent.includes("<img")`,
+      ),
+    );
+    await run(
+      'document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); document.onkeydown(new KeyboardEvent("keydown", { key: "Escape" }))',
+    );
+    await until(() => !bar.isVisible(), "Esc to close the reply, then hide");
+    secondLaunch([], false);
+    await check('$("sheet").hidden && innerHeight === 42');
+    await run('finish({ kind: "reply", text: "Over budget. ".repeat(200) })');
+    await check(`${reply}.scrollHeight > ${reply}.clientHeight`);
+    await run(`${reply}.scrollTop = ${reply}.scrollHeight`);
     await check(
-      "innerWidth === 360 && innerHeight <= 66 && document.activeElement === input",
+      `${reply}.scrollTop > 0 && $("close-reply").offsetWidth >= 30 && $("stop").hidden`,
     );
-    console.log(
-      "Compact bar, long reply, model label and settings round trip passed",
+    await run('$("close-reply").click()');
+    await until(() => !bar.isVisible(), "Close to hide the reply and bar");
+    secondLaunch([], false);
+    await check(
+      '$("sheet").hidden && innerWidth === 240 && innerHeight === 42',
     );
+    await run('$("gear").click()');
+    await check('innerWidth === 352 && page === "main"');
+    await run('$("gear").click()');
+    await check(
+      "innerWidth === 240 && innerHeight === 42 && document.activeElement === input",
+    );
+    console.log("Compact bar, long reply and settings round trip passed");
     await send("label مرحبًا");
-    await check('$("answer").textContent==="تم"');
+    await check('said === "Done"');
     await waitForLabel("مرحبًا");
     assert.equal(
       await overlay.webContents.executeJavaScript(
@@ -723,49 +1277,82 @@ app
       ),
       "rtl",
     );
+    await run('sky.invoke("set", "language", "auto")');
     console.log("Language selection and RTL labels passed");
-    console.log("Settings, overlay and offline error passed");
-    // macOS asks for microphone permission before checking the voice service.
-    if (process.platform !== "darwin") {
+
+    // Speech that isn’t running yet says so, and typing still works.
+    {
       const originalFetch = global.fetch;
-      const { shell } = require("electron");
-      const originalOpen = shell.openExternal;
-      let guide;
       const requests = [];
       try {
-        shell.openExternal = async (url) => {
-          guide = url;
-        };
-        assert.notEqual(shell.openExternal, originalOpen);
         global.fetch = async (url) => {
           requests.push(url);
           if (requests.length === 1) throw new TypeError("offline");
-          return Response.json({
-            status: requests.length === 3 ? "ok" : "loading",
-          });
+          return Response.json({ status: "loading" });
         };
+        await run('sky.invoke("set", "voice", true)');
+        await run('over = false; closeSheet(); show("idle")');
+        await check('innerWidth === 240 && !$("go").hidden');
+        // Check the actual hit target as Settings appears. The native window and
+        // the microphone must both stay put, including with reduced motion.
+        const micCenter = await run(`(() => {
+          const r = $("go").getBoundingClientRect();
+          panel.onmouseenter();
+          return r.x + r.width / 2;
+        })()`);
+        await check('$("gear").offsetWidth === 30');
+        if (process.platform === "win32") checkCompactBounds(bar);
+        else assert.equal(bar.getBounds().width, 240);
+        await check(
+          `!$("go").hidden && $("go").contains(document.elementFromPoint(${micCenter}, 21))`,
+        );
+        // The bar can change while the button is down. That draws the icon
+        // again, and Chromium drops a click whose first element is gone.
+        await run(`globalThis.presses = [];
+          globalThis.press = (event) => {
+            event.preventDefault();
+            presses.push(event.type);
+          };
+          for (const type of ["mousedown", "click"])
+            $("go").addEventListener(type, press);`);
+        const mouse = (type) =>
+          bar.webContents.sendInputEvent({
+            type,
+            x: Math.round(micCenter),
+            y: 21,
+            button: "left",
+            clickCount: 1,
+          });
+        mouse("mouseMove");
+        mouse("mouseDown");
+        await check('presses.join() === "mousedown"');
+        await run("refresh()");
+        mouse("mouseUp");
+        await check('presses.join() === "mousedown,click"');
+        await run(`for (const type of ["mousedown", "click"])
+          $("go").removeEventListener(type, press);`);
+        await run("panel.onmouseleave()");
+        console.log("Pointing at the microphone keeps its click target");
+        // A microphone that macOS turned off leads to its switch, not to Whisper.
+        if (process.platform === "darwin") {
+          await run("beginVoice()");
+          await notice("can’t hear you");
+          assert.deepEqual(requests, []);
+          access.microphone = "granted";
+        }
         await run("beginVoice()");
-        await check(
-          '!$("whisperHelp").hidden && $("answer").textContent.includes("Cannot reach") && $("whisperGuide").offsetWidth > 0 && $("whisperCheck").getBoundingClientRect().bottom <= innerHeight',
-        );
-        await run('$("whisperGuide").onclick()');
-        assert.equal(
-          guide,
-          "https://github.com/saadkamal/opensky/blob/main/docs/local.md#add-voice-with-whisper",
-        );
-        guide = null;
-        await run('$("whisperCheck").click()');
-        await check('$("answer").textContent.includes("did not report ready")');
-        await run('$("whisperCheck").click()');
-        await check(
-          '$("whisperHelp").hidden && $("answer").textContent.includes("Whisper ready")',
-        );
+        await notice("Voice couldn’t start");
+        await check('$("sheet").innerText.includes("Cannot reach")');
+        await run('$("sheet").querySelector(".pri").click()');
+        await check('$("sheet").innerText.includes("did not report ready")');
+        await run('$("sheet").querySelector(".sec").click()');
+        await check('$("sheet").hidden && mode === "idle"');
         assert(await run("!voice && !stream && !busy && !display"));
-        assert.equal(guide, null, "Refresh must not open a browser");
+        assert.equal(shell.opened.length, 0, "Nothing may open a browser");
         const { endpoint } = require("../app/local-services");
         assert.deepEqual(
           requests,
-          Array(3).fill(endpoint("whisper") + "/health"),
+          Array(2).fill(endpoint("whisper") + "/health"),
         );
         if (process.platform === "win32") {
           const target = new BrowserWindow({ width: 240, height: 120 });
@@ -778,8 +1365,10 @@ app
           const cursor = screen.getCursorScreenPoint;
           const transcript = Promise.withResolvers();
           const keys = [];
+          // The transcript stays pending, so send the full 1.2 seconds of
+          // silence in 20 ms blocks before checking the handoff.
           const speak = () => {
-            for (let i = 0; i < 17; i++)
+            for (let i = 0; i < 4 + 60; i++)
               ipcMain.emit("audio", {}, Buffer.alloc(640, i < 4 ? 8 : 0));
           };
           try {
@@ -829,7 +1418,7 @@ app
               speak();
               assert.equal(session, undefined);
               await check(
-                '$("answer").textContent.startsWith("Paused · Focus") && !busy',
+                '$("sheet").innerText.includes("Click the window") && !busy',
               );
               assert.equal(transcriptions, 0);
               assert.deepEqual(keys, []);
@@ -849,11 +1438,11 @@ app
             driver.typing = () => false;
             screen.getCursorScreenPoint = () => ({ x: 1, y: 1 });
             speak();
-            await check('$("answer").textContent==="Transcribing locally…"');
+            await check('said === "Working"');
             secondLaunch([], false);
             assert(bar.isFocused());
             await check(
-              '$("answer").textContent==="Paused · You took control"',
+              'mode === "paused" && said === "Paused. You took over."',
             );
           } finally {
             bar.blur = blur;
@@ -869,52 +1458,12 @@ app
           }
         }
       } finally {
-        shell.openExternal = originalOpen;
         global.fetch = originalFetch;
       }
       console.log(
         "Whisper recovery checks only local health and leaves voice off",
       );
     }
-    // Use real settings IPC in this isolated profile. No custom server is contacted.
-    await run("openSettings()");
-    await run('$("provider").value="custom";loadProvider()');
-    await run(
-      '$("model").value="@org/vision+local";$("autoListen").checked=true;save(false)',
-    );
-    await check(
-      '$("settings").hidden && $("activeModel").textContent.includes("@org/vision+local")',
-    );
-    await run("openSettings()");
-    await check('$("autoListen").checked && $("key").disabled');
-    await run('$("baseUrl").value+="/";$("baseUrl").oninput()');
-    assert(await run('$("autoListen").checked && $("key").disabled'));
-    await run(
-      '$("baseUrl").value="https://gateway.example.com/other/v1";$("baseUrl").oninput()',
-    );
-    assert(
-      await run(
-        '!$("autoListen").checked && $("autoListen").disabled && !$("key").disabled',
-      ),
-    );
-    await run(
-      '$("key").value="unsaved";$("baseUrl").value="http://127.0.0.1:8081/v1/";$("baseUrl").oninput()',
-    );
-    assert.equal(await run('$("key").value'), "");
-    await run('$("rescan").click()');
-    await check('canSpeak() && modelId()==="@org/vision+local"');
-    await run("save(false)");
-    await run("openSettings()");
-    assert(
-      await run(
-        '!$("autoListen").checked && !$("autoListen").disabled && !$("key").disabled',
-      ),
-    );
-    assert.equal(await run('$("baseUrl").value'), "http://127.0.0.1:8081/v1");
-    await run('$("back").click()');
-    console.log(
-      "Custom gateway validation, credential isolation and keyless save passed",
-    );
     // Exercise video, downsampling, cropping and recording without capturing the user's desktop.
     bar.hide();
     const proof = await run(`(async()=>{
@@ -930,9 +1479,9 @@ app
     const crop=await media('crop',{x:0,y:0,w:500,h:500})
     const previousTrack=display.getVideoTracks()[0], voiceVersion=version
     const data=await media('record',1,true)
-    const isolated = previousTrack.readyState==='ended' && !display && !opening && version===voiceVersion
-    release()
-    return [frame.slice(0,15),crop.slice(0,14),data.byteLength, isolated]
+    const isolated = previousTrack.readyState==='ended' && !display && !opening
+    releaseDisplay()
+    return [frame.slice(0,15),crop.slice(0,14),data.byteLength, isolated && version===voiceVersion]
   })()`);
     bar.showInactive();
     assert.equal(proof[0], "data:image/jpeg");
@@ -969,7 +1518,7 @@ app
       assert.equal(clipboard.write, intercept);
       bar.hide();
       await send("screenshot");
-      await check('$("answer").textContent==="Screenshot copied"');
+      await check('said==="Screenshot copied"');
       const png = await items[0].getType("image/png");
       const bytes = Buffer.from(await png.arrayBuffer());
       assert.deepEqual(nativeImage.createFromBuffer(bytes).getSize(), {
@@ -980,11 +1529,18 @@ app
       offset = 17;
       items = null;
       await send("screenshot");
-      await check('$("answer").textContent==="Paused · You took control"');
+      await until(() => items, "a screenshot while the mouse moves");
+      await check('said==="Screenshot copied"');
+      // Typing takes over everywhere.
+      firstRead = true;
+      offset = 0;
+      items = null;
+      driver.typing = () => true;
+      await send("screenshot");
+      await check('mode==="paused" && said==="Paused. You took over."');
       assert.equal(items, null);
-      console.log(
-        "Controller drift accepted and deliberate takeover stopped input",
-      );
+      driver.typing = () => false;
+      console.log("Moving the mouse is fine, and typing takes over");
       await require("./smoke-workflows")({ bar, driver, send, check });
     } finally {
       screen.getCursorScreenPoint = originalCursor;
@@ -993,6 +1549,49 @@ app
       bar.showInactive();
     }
     console.log("Screenshot clipboard item passed");
+    // The bar steps aside for the picture, then stays in sight with Stop while
+    // a cloud AI thinks. It steps aside again before acting, and clicking it
+    // in between takes over.
+    await run(
+      'sky.invoke("connect", { connection: "custom", model: "@org/vision+local", address: "https://gateway.example.com/team/v1" })',
+    );
+    try {
+      for (const takeover of [false, true]) {
+        const turn = (thinking.turn = {
+          looked: Promise.withResolvers(),
+          answer: Promise.withResolvers(),
+          acted: Promise.withResolvers(),
+          visible: () => bar.isVisible(),
+        });
+        await send("Is this page finished?");
+        await turn.looked.promise;
+        await until(() => bar.isVisible(), "the bar while the AI thinks");
+        assert(!bar.isFocused(), "The bar took the keyboard back");
+        await check('mode === "working" && !$("stop").hidden');
+        if (takeover) {
+          bar.focus();
+          await until(() => bar.isFocused(), "a click on the bar");
+        }
+        turn.answer.resolve();
+        if (takeover) {
+          assert.equal(await turn.acted.promise, "Paused · You took control");
+          await check('mode === "paused"');
+        } else {
+          assert.equal(await turn.acted.promise, false, "Acted in sight");
+          // A wait alone isn't an action, so the words come as a reply.
+          await check('$("sheet").dataset.kind === "reply"');
+        }
+        thinking.turn = null;
+        await run('sky.send("stop")');
+      }
+    } finally {
+      thinking.turn = null;
+      await run(
+        'sky.invoke("connect", { connection: "here", model: "qwen3-vl-2b" })',
+      );
+      bar.showInactive();
+    }
+    console.log("The bar stays in sight while a cloud AI thinks");
     const { patchMatches } = require("../app/controls/review");
     const image = (left) => {
       const width = 640,
@@ -1035,19 +1634,17 @@ app
       })()`);
       return { capture: false, rate };
     });
-    // Persist the opt-in, then reload the actual renderer to test cold initialization.
-    await run(
-      'sky.invoke("save",{provider:"chatgpt",model:"test-model",preferences:"",language:"auto",autoListen:true})',
-    );
-    // A login launch must not start the microphone, screen sharing or Codex,
-    // even when automatic listening is already saved from a manual launch.
-    const saved = await run('sky.invoke("settings")');
-    assert.equal(saved.autoListen, true);
+    // Persist the opt-in, then reload the actual renderer to test cold
+    // initialization with the AI and settings someone already has.
+    await run('sky.invoke("set", "autoListen", true)');
+    const stored = await prefs();
+    assert.equal(stored.autoListen, true);
+    assert.equal(stored.onboarded, true);
     let settingsCalls = 0;
     ipcMain.removeHandler("settings");
     ipcMain.handle("settings", () => {
       settingsCalls++;
-      return { ...saved, startedAtLogin: true };
+      return { ...stored, startedAtLogin: true };
     });
     // Count voice calls in the handler and deny display requests until the
     // manual launch. Both survive the reload, unlike renderer instrumentation.
@@ -1070,22 +1667,51 @@ app
     assert.equal(displayWrapped, true);
     assert.equal(displayRequests, 0);
     assert.equal(await run("!voice && !stream && !context"), true);
-    assert.equal(await run('$("state").textContent'), "");
+    assert.equal(await run('mode === "idle" && $("sheet").hidden'), true);
     // Answering the shortcut after a quiet start still offers voice, and a
     // manual launch keeps honoring automatic listening.
     denyDisplay = false;
     ipcMain.removeHandler("settings");
-    ipcMain.handle("settings", () => saved);
+    ipcMain.handle("settings", () => stored);
     console.log("Login launch stays quiet with automatic listening saved");
     loaded = new Promise((resolve) =>
       bar.webContents.once("did-finish-load", resolve),
     );
     bar.reload();
     await loaded;
-    await check('voice && $("state").textContent==="Listening"');
-    assert.ok(voiceCalls > voiceBefore, "manual launch should call voice");
+    // The microphone can't be read on every test machine, so say it's allowed.
+    await check("settled && prefs.autoListen");
+    await run('prefs.permissions.mic = "ready"; prefs.configured = true');
+    bar.webContents.send("ui", "opened");
+    await check('voice && audioReady && mode === "listening"');
+    assert.ok(voiceCalls > voiceBefore, "opening the bar should call voice");
+    // Typing instead stops listening, and no letter gets lost.
+    await run(
+      'document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "o", bubbles: true }))',
+    );
+    await check('!voice && !stream && mode === "idle" && input.value === "o"');
+    await run('input.value = ""; refresh()');
+    // Coming back to a bar that's already open doesn't start it again.
+    const callsSoFar = voiceCalls;
+    secondLaunch([], false);
+    await wait(300);
+    assert.equal(voiceCalls, callsSoFar);
+    await run(
+      'prefs.permissions.mic = "ready"; prefs.configured = true; prefs.autoListen = true',
+    );
+    bar.webContents.send("ui", "opened");
+    await check('voice && audioReady && mode === "listening"');
+    // Listening is visible and Stop is always in reach.
+    await check(
+      'innerHeight === 42 && !$("wave").hidden && !$("stop").hidden && $("stop").getBoundingClientRect().right <= innerWidth',
+    );
+    bar.webContents.send("ui", "partial", "where did I go over budget");
+    await check(
+      '$("words").offsetWidth > 0 && innerWidth > 240 && $("stop").getBoundingClientRect().right <= innerWidth',
+    );
+    const idle = "!voice && !stream && !context";
     await run('$("stop").click()');
-    await check("!voice && !stream && !context");
+    await check(idle);
     console.log("Automatic listening with synthetic audio and Stop passed");
     // Simulate a worklet rejecting after Stop and a successful restart.
     await run(`{
@@ -1098,13 +1724,91 @@ app
     }`);
     await check('typeof window.abortOld==="function"');
     await run('$("stop").click()');
-    await check("!voice && !stream && !context");
+    await check(idle);
     await run("beginVoice()");
     await run("window.abortOld(); window.oldStart");
     await run('sky.invoke("settings")');
     await check('voice && stream && context?.state==="running"');
     await run('$("stop").click()');
-    await check("!voice && !stream && !context");
+    await check(idle);
+    // A slow share survives the next request and ends with Stop. Simulate
+    // the displays as well as the sources, even on a single-screen runner.
+    {
+      const all = screen.getAllDisplays;
+      const getSources = desktopCapturer.getSources;
+      const { displays, sources: screens } = twoScreens(
+        screen.getPrimaryDisplay(),
+      );
+      let found;
+      let asked = 0;
+      desktopCapturer.getSources = () => {
+        asked++;
+        return new Promise((resolve) => (found = resolve));
+      };
+      displayAnswers = [];
+      try {
+        screen.getAllDisplays = () => displays;
+        // The host's foreground window must not decide this test's target.
+        if (canChooseScreen)
+          await run(`sky.invoke("set", "workScreen", ${displays[0].id})`);
+        const open = () =>
+          run(
+            'window.shareError = ""; capture().catch((e) => { window.shareError = e.message; }); 0',
+          );
+        await open();
+        await until(() => asked === 1, "the share to open");
+        await send("label Sharing");
+        await waitForLabel("Sharing");
+        found(screens);
+        await until(() => displayAnswers.length === 1, "an answer");
+        assert.deepEqual(displayAnswers, [{ video: screens[1] }]);
+        await check("!opening");
+        // Stop withdraws it.
+        await open();
+        await until(() => asked === 2, "the share to open again");
+        await run('sky.send("stop")');
+        await check("!opening");
+        found(screens);
+        await until(() => displayAnswers.length === 2, "an answer after Stop");
+        assert.equal(displayAnswers[1], null);
+        await check('window.shareError === "Cancelled"');
+        // Two screens that can't be told apart: share neither, say so in plain
+        // words, and let the next request start over.
+        await open();
+        await until(() => asked === 3, "the share to open once more");
+        found([screens[0], { ...screens[0], id: "screen:0:1" }]);
+        await until(() => displayAnswers.length === 3, "a refusal");
+        assert.equal(displayAnswers[2], null);
+        await check(
+          'window.shareError === "Opensky couldn’t see the screen." && !opening',
+        );
+      } finally {
+        screen.getAllDisplays = all;
+        desktopCapturer.getSources = getSources;
+        displayAnswers = null;
+        if (canChooseScreen)
+          await run('sky.invoke("set", "workScreen", "auto")');
+      }
+      if (process.platform === "win32") {
+        // Ask this computer which screen is the main one. No picture is taken.
+        const real = await desktopCapturer.getSources({
+          types: ["screen"],
+          thumbnailSize: { width: 0, height: 0 },
+        });
+        const main = require("../app/native").primaryScreen();
+        console.log(
+          "Windows screens:",
+          real.map((s) => [s.id, Boolean(s.display_id)]),
+          "main:",
+          main,
+        );
+        assert(
+          real.some((s) => s.id.startsWith(`screen:${main}:`)),
+          "the main screen's number must match a captured screen",
+        );
+      }
+      console.log("A slow share survives a new request and ends with Stop");
+    }
     // Losing the microphone must also end sharing and leave typing usable.
     await run("beginVoice()");
     await run(`(async () => {
@@ -1122,122 +1826,99 @@ app
     })()`);
     await check('voice && display && window.sharedTrack.readyState==="live"');
     await run('stream.getAudioTracks()[0].dispatchEvent(new Event("ended"))');
+    await notice("can’t hear you");
     await check(
-      '!voice && !stream && !context && !display && window.sharedTrack.readyState==="ended" && !$("response").hidden && $("answer").textContent.includes("Check your microphone")',
+      idle + ' && !display && window.sharedTrack.readyState === "ended"',
     );
     await send("label Hello");
     await waitForLabel("Hello");
-    await check('!voice && !busy && $("answer").textContent==="Done"');
+    await check('!voice && !busy && said === "Done"');
     console.log("Lost microphone ends sharing and leaves typing available");
     // Exercise both Live sample rates through the actual renderer worklet.
-    for (const [provider, sampleRate] of [
-      ["gemini", 16000],
-      ["routerlive", 24000],
-    ]) {
+    for (const sampleRate of [16000, 24000]) {
       rate = sampleRate;
       const block = new Promise((resolve) =>
         ipcMain.once("audio", (_, data) => resolve(data.byteLength)),
       );
-      await run(`prefs.provider="${provider}";beginVoice()`);
-      await check('voice && $("state").textContent==="Sharing mic + screen"');
-      await run('status("Listening…")');
-      await check(
-        'innerHeight <= 66 && !$("stop").hidden && $("response").hidden && $("state").clientWidth >= $("state").scrollWidth && $("activeModel").clientWidth > 0 && $("go").getBoundingClientRect().right <= innerWidth',
-      );
+      await run("beginVoice()");
+      await check('voice && mode === "listening"');
       assert.equal(await block, (rate / 50) * 2);
       await run('$("stop").click()');
-      await check("!voice && !stream && !context");
+      await check(idle);
     }
-    console.log("Gemini Live indicators, PCM rates and Stop passed");
-    ipcMain.removeHandler("permissions");
-    let mic = "allow";
-    let prompts = 0;
-    ipcMain.handle("permissions", (_, action) => {
-      if (action === "mic") {
-        prompts++;
-        mic = "ready";
-      }
-      return { input: "ready", screen: "ready", mic, detail: "Test device" };
-    });
-    await run(
-      'prefs.platform="darwin"; $("settings").hidden=false; tabs("Permissions")',
-    );
-    await check(
-      '!$("micRow").hidden && $("micPerm").textContent.includes("Allow")',
-    );
-    await run('$("checkAll").click()');
-    await check('$("micPerm").textContent.includes("Ready")');
-    assert.equal(prompts, 1);
-    mic = "settings";
-    await run('window.dispatchEvent(new Event("focus"))');
-    await check(
-      '$("micPerm").textContent.includes("Settings") && !$("micPerm").disabled',
-    );
-    assert.equal(prompts, 1);
-    console.log("Microphone permission request and revocation refresh passed");
-    await run(
-      'setUiLanguage("ko-KR"); applyLanguage(prefs); refreshVoice(); refreshPermissions()',
-    );
-    await check(
-      'document.documentElement.lang==="ko" && $("micPerm").textContent==="설정 ↗"',
-    );
-    assert.equal(await run('$("micRow").hidden'), false);
-    assert.equal(await run('$("prompt").placeholder'), "Opensky에 요청하세요…");
-    assert.equal(
-      await run(
-        '$("provider").querySelector("option[value=custom]").textContent',
-      ),
-      "OpenAI 호환 API",
-    );
-    console.log("Korean settings and microphone recovery passed");
-    console.log("Synthetic capture, crop and recording passed");
-    // Closing settings and exiting Opensky are deliberately separate actions.
-    for (const [locale, label] of [
-      ["en", "Quit Opensky"],
-      ["zh-Hans", "退出 Opensky"],
-      ["zh-Hant", "結束 Opensky"],
-      ["ko-KR", "Opensky 종료"],
-    ]) {
-      await run(`setUiLanguage("${locale}"); openSettings()`);
-      assert.equal(await run('$("quitLabel").textContent'), label);
-      assert(
-        await run(`(() => {
-        const header = $("settings").querySelector("header");
-        return header.querySelectorAll("button").length === 1 &&
-          header.contains($("back")) && header.scrollWidth <= header.clientWidth &&
-          $("quit").offsetWidth === 0;
-      })()`),
+    console.log("Live PCM rates and Stop passed");
+    // Access that was taken away shows up when Settings opens again.
+    if (process.platform === "darwin") {
+      ipcMain.removeHandler("settings");
+      ipcMain.handle("settings", async () => ({
+        ...stored,
+        permissions: {
+          input: access.input ? "ready" : "allow",
+          screen: "ready",
+          mic: access.microphone === "denied" ? "settings" : "ready",
+        },
+      }));
+      await run('openSettings("access")');
+      await run('window.dispatchEvent(new Event("focus"))');
+      await check('$("settings").querySelectorAll(".st.ok").length === 3');
+      Object.assign(access, { input: false, microphone: "denied" });
+      await run('window.dispatchEvent(new Event("focus"))');
+      await check(
+        '$("settings").querySelectorAll("button .st.no").length === 2',
       );
-      await run('$("tabOptions").click()');
-      // The native window can still be resizing from the compact command bar.
-      // Check the hit target after scrolling the final layout into view.
-      await check(`(() => {
-        const quit = $("quit");
-        $("settings").scrollTop = $("settings").scrollHeight;
-        const rect = quit.getBoundingClientRect();
-        const help = $("optionsPage").querySelector("summary").getBoundingClientRect();
-        return innerWidth === 480 && quit.type === "button" &&
-          quit.querySelector("svg[aria-hidden=true]") !== null &&
-          rect.height >= 30 && rect.left >= help.right && rect.right <= innerWidth &&
-          rect.bottom <= $("settingsActions").getBoundingClientRect().top &&
-          quit.contains(document.elementFromPoint(rect.left+rect.width/2, rect.top+rect.height/2));
-      })()`);
-      await run('$("back").click()');
-      assert(await run('$("settings").hidden && !$("command").hidden'));
+      await run("closeSettings()");
+      console.log("Revoked access shows in Settings");
     }
-    await run("openSettings()");
-    await run(
-      '$("tabOptions").click(); $("quit").scrollIntoView({block:"center"})',
+    // The bar and its settings follow the language of the computer.
+    for (const [locale, ask, language] of [
+      ["ko-KR", "Opensky에 요청하세요…", "ko"],
+      ["zh-Hans", translate("zh-Hans", "Ask Opensky…"), "zh-Hans"],
+      ["zh-Hant", translate("zh-Hant", "Ask Opensky…"), "zh-Hant"],
+    ]) {
+      await run(
+        `setUiLanguage("${locale}"); prefs.locale = "${locale}"; applyPrefs(prefs)`,
+      );
+      await check(
+        `document.documentElement.lang === "${language}" && input.placeholder === ${JSON.stringify(ask)}`,
+      );
+      await run('openSettings("main")');
+      await check(
+        "panel.scrollWidth <= panel.clientWidth && !/Your AI|Ask before/.test(panel.innerText)",
+      );
+      if (language === "zh-Hant") {
+        await run('openSettings("commands")');
+        await check(
+          'panel.innerText.includes("錄影秒數") && panel.scrollWidth <= panel.clientWidth',
+        );
+      }
+      await run("closeSettings()");
+    }
+    console.log("Korean and Chinese bar and settings passed");
+    // Quit is in the menu. Only an entry the menu offers can do something.
+    const { Presence, entries } = require("../app/presence");
+    assert.equal(
+      entries({ tr: (text) => text, keys: [], settings: true }).at(-1).id,
+      "quit",
     );
+    // Every window has to close first. One that refuses keeps Opensky running.
     const quitting = new Promise((resolve) =>
-      app.once("before-quit", (event) => {
+      app.once("will-quit", (event) => {
         event.preventDefault();
         resolve();
       }),
     );
-    await run('$("quit").click()');
+    const chosen = [];
+    Presence.prototype.pick.call(
+      {
+        state: () => ({ tr: (text) => text, keys: [] }),
+        choose: (id) => chosen.push(id),
+      },
+      "erase",
+    );
+    assert.deepEqual(chosen, []);
+    app.quit();
     await quitting;
-    console.log("Settings Quit Opensky reaches app shutdown");
+    console.log("Quit reaches app shutdown");
     app.exit(process.exitCode || 0);
   })
   .catch((e) => {

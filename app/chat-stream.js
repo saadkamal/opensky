@@ -78,17 +78,28 @@ async function* events(body, signal) {
   }
 }
 
-function appendTool(call, part) {
+// A reply can hold several calls. Each piece names the call it belongs to.
+function appendTool(calls, part) {
+  const index = part?.index ?? 0;
   if (
     !object(part) ||
-    (part.index !== undefined && part.index !== 0) ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index > calls.length ||
     (part.type != null && part.type !== "function")
   )
     throw Error("Unsupported tool request.");
+  const call = (calls[index] ??= {
+    id: "",
+    type: "function",
+    function: { name: "", arguments: "" },
+  });
   if (part.id != null) {
-    if (typeof part.id !== "string" || (call.id && call.id !== part.id))
+    // Some providers send the ID once and leave it blank on later pieces.
+    const other = part.id !== "" && part.id !== call.id;
+    if (typeof part.id !== "string" || (call.id && other))
       throw Error("Unsupported tool request.");
-    call.id = part.id;
+    if (part.id) call.id = part.id;
   }
   const fn = part.function ?? {};
   if (!object(fn)) invalid();
@@ -99,6 +110,40 @@ function appendTool(call, part) {
   }
   // Some providers require a signature on the tool in the next turn.
   if (part.extra_content != null) call.extra_content = part.extra_content;
+}
+
+// The message in a reply that arrived in one piece, if the model finished it.
+function wholeMessage(result) {
+  if (result == null) return;
+  if (!object(result) || result.error != null || result.type === "error")
+    invalid();
+  const { choices } = result;
+  if (choices === undefined) return;
+  if (!Array.isArray(choices) || choices.length > 1) invalid();
+  if (!choices.length) return;
+  const [choice] = choices;
+  if (!object(choice)) invalid();
+  const { message } = choice;
+  if (message != null && !object(message)) invalid();
+  // Some gateways omit finish_reason. When present, it must match the
+  // reply before we save an answer in history or dispatch a tool.
+  const expected = message?.tool_calls?.length ? "tool_calls" : "stop";
+  if (
+    choice.error != null ||
+    (choice.index !== undefined && choice.index !== 0) ||
+    (choice.finish_reason !== undefined && choice.finish_reason !== expected)
+  )
+    invalid();
+  if (message == null) return message;
+  if (
+    message.error != null ||
+    message.refusal ||
+    (message.role != null && message.role !== "assistant") ||
+    message.function_call != null ||
+    (message.tool_calls != null && !Array.isArray(message.tool_calls))
+  )
+    invalid();
+  return message;
 }
 
 async function readMessage(response, signal, onText, label = "the model") {
@@ -113,33 +158,12 @@ async function readMessage(response, signal, onText, label = "the model") {
       throw Error("Invalid response from " + label + ".");
     }
     signal?.throwIfAborted();
-    const choice = result?.choices?.[0];
-    const message = choice?.message;
-    if (!message) return message;
-    // Some gateways omit finish_reason. When present, it must match the
-    // reply before we save an answer in history or dispatch a tool.
-    const expected = message.tool_calls?.length ? "tool_calls" : "stop";
-    if (
-      !Array.isArray(result.choices) ||
-      result.choices.length !== 1 ||
-      result.error != null ||
-      result.type === "error" ||
-      choice.error != null ||
-      (choice.index !== undefined && choice.index !== 0) ||
-      (choice.finish_reason !== undefined &&
-        choice.finish_reason !== expected) ||
-      message.error != null ||
-      message.refusal ||
-      (message.role != null && message.role !== "assistant") ||
-      message.function_call != null ||
-      (message.tool_calls != null && !Array.isArray(message.tool_calls))
-    )
-      invalid();
-    return message;
+    return wholeMessage(result);
   }
 
   const message = { role: "assistant", content: null };
-  let call, generation;
+  const calls = [];
+  let generation;
   for await (const chunk of events(response.body, signal)) {
     signal?.throwIfAborted();
     if (chunk?.error != null || chunk?.type === "error")
@@ -181,16 +205,9 @@ async function readMessage(response, signal, onText, label = "the model") {
         message.reasoning_details.push(detail);
     }
     if (delta.tool_calls != null) {
-      if (!Array.isArray(delta.tool_calls) || delta.tool_calls.length > 1)
+      if (!Array.isArray(delta.tool_calls))
         throw Error("Unsupported tool request.");
-      if (delta.tool_calls.length) {
-        call ??= {
-          id: "",
-          type: "function",
-          function: { name: "", arguments: "" },
-        };
-        appendTool(call, delta.tool_calls[0]);
-      }
+      for (const part of delta.tool_calls) appendTool(calls, part);
     }
     if (delta.content) onText?.(message.content);
     signal?.throwIfAborted();
@@ -198,19 +215,27 @@ async function readMessage(response, signal, onText, label = "the model") {
     // Even valid JSON may be followed by another tool, an error, or more
     // arguments. Only an explicit, matching finish reason commits the choice.
     if (choice.finish_reason == null) continue;
-    if (call) {
+    if (calls.length) {
       if (
         choice.finish_reason !== "tool_calls" ||
-        !call.id.trim() ||
-        !call.function.name.trim() ||
-        !object(parse(call.function.arguments))
+        calls.some(
+          (call) =>
+            !call.id.trim() ||
+            !call.function.name.trim() ||
+            !object(parse(call.function.arguments)),
+        )
       )
         throw Error("Unsupported tool request.");
-      message.tool_calls = [call];
+      message.tool_calls = calls;
     } else if (choice.finish_reason !== "stop") invalid();
     return message;
   }
   throw new IncompleteResponseError("The model response ended early.");
 }
 
-module.exports = { readMessage, IncompleteResponseError };
+module.exports = {
+  events,
+  readMessage,
+  wholeMessage,
+  IncompleteResponseError,
+};

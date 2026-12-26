@@ -102,6 +102,36 @@ test("Whisper can time out while reading the response body", async () => {
   );
 });
 
+test("an expired Whisper request cannot return a command even when the body resolves", async (t) => {
+  const original = AbortSignal.timeout;
+  let deadline;
+  t.mock.method(AbortSignal, "timeout", (ms) =>
+    ms === 30000 ? deadline.signal : original(ms),
+  );
+  for (const phase of ["headers", "body"]) {
+    deadline = new AbortController();
+    const expire = () =>
+      deadline.abort(new DOMException("deadline", "TimeoutError"));
+    let reads = 0;
+    const request = async () => {
+      if (phase === "headers") expire();
+      return {
+        ok: true,
+        async json() {
+          reads++;
+          if (phase === "body") expire();
+          return { text: "Scroll down." };
+        },
+      };
+    };
+    await assert.rejects(
+      transcribe(wav, request, new AbortController().signal, "en"),
+      /Local Whisper took more than 30 seconds/,
+    );
+    assert.equal(reads, phase === "headers" ? 0 : 1);
+  }
+});
+
 test("transcribe keeps the original error when the caller cancelled", async () => {
   const controller = new AbortController();
   controller.abort();
@@ -120,4 +150,46 @@ test("transcribe keeps the original error when the caller cancelled", async () =
     ),
     (error) => error === timedOut,
   );
+});
+
+test("the English hint has no commands in it and never affects another language", async () => {
+  const { LocalCommands } = require("../app/commands");
+  const hints = {};
+  for (const language of ["en", "en-GB", "auto", "es"])
+    await transcribe(
+      wav,
+      async (_, { body }) => {
+        hints[language] = body.get("prompt");
+        return ok({ text: "Scroll down" });
+      },
+      new AbortController().signal,
+      language,
+    );
+  assert.match(hints.en, /tab, window/);
+  // Without this word "Run workflow daily report" becomes one made-up name.
+  assert.match(hints.en, /workflow/);
+  assert.equal(hints.auto, null);
+  assert.equal(hints.es, null);
+  const commands = new LocalCommands();
+  for (const noun of [hints.en, ...hints.en.split(/[,.] ?/)].filter(Boolean))
+    assert.equal(commands.match(noun, "en"), undefined, noun);
+  assert.equal(
+    await transcribe(
+      wav,
+      async () => ok({ text: hints.en }),
+      new AbortController().signal,
+      "en",
+    ),
+    "",
+  );
+});
+
+test("a request that Whisper splits into lines stays one line", async () => {
+  const text = await transcribe(
+    wav,
+    async () => ok({ text: " Relabel the axes to\n month and signups.\n" }),
+    new AbortController().signal,
+    "en",
+  );
+  assert.equal(text, "Relabel the axes to month and signups");
 });

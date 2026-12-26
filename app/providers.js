@@ -1,8 +1,26 @@
 const { languageCode } = require("./languages");
 const { localModel, studioId } = require("./local-services");
 const { normalizeBaseUrl } = require("./gateway-url");
-const reviewModes = ["all", "clicks", "never"];
+// “clicks” is from earlier versions. Settings no longer offers it.
+const reviewModes = ["matters", "all", "never"];
+// Earlier versions also had “clicks”, or saved no answer at all. Both ask only
+// when it matters, like a new setup.
+const reviewLevel = (config) =>
+  reviewModes.includes(config.reviewMode) ? config.reviewMode : "matters";
+// 0.8.0 saved “all” for everyone, so it doesn't show what somebody wants. Move
+// it once. `asksLess` is false until the bar has said so, and true after that or
+// after any choice in Settings, which then stays.
+const askLess = (config) =>
+  config.reviewMode === "all" && config.asksLess === undefined
+    ? { ...config, reviewMode: "matters", asksLess: false }
+    : config;
+// Opening the bar starts listening, unless someone turned that off. A live
+// conversation sends sound and the screen away, so there it waits for a yes.
+const listensOnOpen = (config, { voiceHere, direct }) =>
+  config.voice !== false && (config.autoListen ?? (voiceHere && !direct));
 const names = {
+  openai: "OpenAI",
+  google: "Google",
   api: "OpenAI",
   vercel: "Vercel AI Gateway",
   deepseek: "DeepSeek",
@@ -10,9 +28,12 @@ const names = {
   openrouter: "OpenRouter",
   trustedrouter: "TrustedRouter",
   routerlive: "OpenRouter",
-  gemini: "Google Gemini",
+  gemini: "Google",
 };
+// Two ways to use one service share its key.
 const slots = {
+  openai: "secret",
+  google: "geminiSecret",
   api: "secret",
   vercel: "gatewaySecret",
   deepseek: "deepseekSecret",
@@ -23,6 +44,8 @@ const slots = {
   gemini: "geminiSecret",
 };
 const variables = {
+  openai: "OPENAI_API_KEY",
+  google: "GEMINI_API_KEY",
   api: "OPENAI_API_KEY",
   vercel: "AI_GATEWAY_API_KEY",
   deepseek: "DEEPSEEK_API_KEY",
@@ -51,15 +74,21 @@ const liveModels = {
   gemini: ["gemini-4-live", "gemini-3.8-live"],
   routerlive: ["google/gemini-3.8-live"],
 };
+// Button names make Gemini Live click worse. Where several buttons share a
+// name, it often picks the wrong one. MiniCPM can't click at all.
+const sharesNames = (id) => id !== "gemini" && id !== "minicpm";
 const defaults = {
+  openai: "gpt-6.1-terra",
+  google: "gemini-4-neon",
   api: "gpt-realtime-2.1",
-  vercel: "google/gemini-4-neon-fast",
+  vercel: "openai/gpt-6.1-terra",
   deepseek: "deepseek-flash",
   custom: "",
-  openrouter: "google/gemini-4-neon",
+  openrouter: "openai/gpt-6.1-terra",
   trustedrouter: "anthropic/claude-haiku-5.5",
   gemini: liveModels.gemini[0],
   routerlive: liveModels.routerlive[0],
+  here: "qwen3-vl-2b",
   ollama: "qwen3-vl:2b-instruct",
   studio: "",
   minicpm: "MiniCPM-o 4.5",
@@ -94,13 +123,23 @@ function customEnvRoot(env) {
     return "";
   }
 }
+// A key set on the computer comes before a saved one, unless somebody entered
+// theirs while it was set. Two ways to use one service still share that choice.
 function activeVariable(id, config, env) {
   if (
     id === "custom" &&
     (!config.customBaseUrl || config.customBaseUrl !== customEnvRoot(env))
   )
     return null;
+  const slot = slots[id];
+  if (config[slot] && config.enteredKeys?.includes(slot)) return null;
   return env[variables[id]] ? variables[id] : null;
+}
+// Without the saved key, the one set on the computer counts again.
+function forgetKey(config, slot) {
+  const { [slot]: _, enteredKeys = [], ...next } = config;
+  const rest = enteredKeys.filter((name) => name !== slot);
+  return rest.length ? { ...next, enteredKeys: rest } : next;
 }
 function credentials(config, env = process.env) {
   const result = Object.fromEntries(
@@ -131,7 +170,7 @@ function readKey(id, config, storage, env = process.env) {
 function validModel(id, model) {
   if (typeof model !== "string") return false;
   if (id === "studio") return studioId(model);
-  if (id === "minicpm") return model === defaults.minicpm;
+  if (id === "minicpm" || id === "here") return model === defaults[id];
   // A custom ID is sent as a JSON string. Gateways can use names like @org/model+vision.
   if (id === "custom")
     return !!model.trim() && /^[^\p{Cc}]{1,256}$/u.test(model);
@@ -152,17 +191,15 @@ function saveConfig(config, prefs, storage, env = process.env) {
     !!config.provider &&
     (id !== config.provider ||
       (id === "custom" && customRoot !== config.customBaseUrl));
-  const next = {
+  let next = {
     ...config,
     provider: id,
     models: { ...config.models, [id]: model },
     slow: !!prefs.slow,
     reviewMode: reviewModes.includes(prefs.reviewMode)
       ? prefs.reviewMode
-      : reviewModes.includes(config.reviewMode)
-        ? config.reviewMode
-        : "all",
-    shareControls: id !== "minicpm" && prefs.shareControls === true,
+      : reviewLevel(config),
+    shareControls: sharesNames(id) && prefs.shareControls === true,
     localVoice:
       id === "chatgpt" && typeof prefs.localVoice === "boolean"
         ? prefs.localVoice
@@ -176,23 +213,27 @@ function saveConfig(config, prefs, storage, env = process.env) {
     language: languageCode(prefs.language ?? config.language),
     preferences: prefs.preferences.slice(0, 3000),
     onboarded: true,
-    autoListen: !!prefs.autoListen,
+    autoListen:
+      typeof prefs.autoListen === "boolean"
+        ? prefs.autoListen
+        : config.autoListen,
   };
-  if (connectionChanged) next.reviewMode = "all";
+  if (connectionChanged && next.reviewMode === "never")
+    next.reviewMode = "matters";
   if (id === "custom") {
     next.customBaseUrl = customRoot;
     if (config.customBaseUrl !== next.customBaseUrl) {
-      delete next[slots.custom];
+      next = forgetKey(next, slots.custom);
       if (config.customBaseUrl) next.shareControls = false;
       if (config.customBaseUrl) next.autoListen = false;
     }
   }
   if (slots[id]) {
     const slot = slots[id];
-    if (remove) delete next[slot];
+    if (remove) next = forgetKey(next, slot);
     if (key) {
-      if (activeVariable(id, next, env))
-        throw Error("The environment key is active.");
+      // Someone who enters a key wants that one, whatever is set already.
+      const replaces = activeVariable(id, next, env);
       if (
         id !== "trustedrouter" &&
         id !== "custom" &&
@@ -204,7 +245,7 @@ function saveConfig(config, prefs, storage, env = process.env) {
       if (id === "vercel" && /^(sk-|AIza|AQ\.|vcp_)/.test(key))
         throw Error("Use a Vercel AI Gateway API key.");
       if (
-        ["api", "deepseek", "trustedrouter"].includes(id) &&
+        ["openai", "api", "deepseek", "trustedrouter"].includes(id) &&
         key.startsWith("sk-or-")
       )
         throw Error("Choose OpenRouter for this key.");
@@ -212,16 +253,16 @@ function saveConfig(config, prefs, storage, env = process.env) {
         ["deepseek", "trustedrouter"].includes(id) &&
         key.startsWith("sk-proj-")
       )
-        throw Error("Choose OpenAI API · Realtime for this key.");
+        throw Error("Choose OpenAI for this key.");
       if (slot === "routerSecret" && !key.startsWith("sk-or-"))
         throw Error("Use an OpenRouter key beginning with sk-or-.");
-      if (id === "gemini" && key.startsWith("sk-"))
+      if (["gemini", "google"].includes(id) && key.startsWith("sk-"))
         throw Error("Use a Gemini API key from Google AI Studio.");
       if (
-        ["api", "deepseek", "trustedrouter"].includes(id) &&
+        ["openai", "api", "deepseek", "trustedrouter"].includes(id) &&
         /^(AIza|AQ\.)/.test(key)
       )
-        throw Error("Choose Gemini Live · Google for this key.");
+        throw Error("Choose Google for this key.");
       if (
         !storage.isEncryptionAvailable() ||
         (typeof storage.getSelectedStorageBackend === "function" &&
@@ -234,6 +275,7 @@ function saveConfig(config, prefs, storage, env = process.env) {
         );
       const secret = id === "custom" ? next.customBaseUrl + "\n" + key : key;
       next[slot] = storage.encryptString(secret).toString("base64");
+      if (replaces) next.enteredKeys = [...(next.enteredKeys ?? []), slot];
     }
     if (id !== "custom" && !env[variables[id]] && !next[slot] && !remove)
       throw Error("Enter your " + names[id] + " API key.");
@@ -242,15 +284,24 @@ function saveConfig(config, prefs, storage, env = process.env) {
   return next;
 }
 function codexModels(data) {
+  if (!Array.isArray(data)) return [];
   return data
-    .filter((m) => m.inputModalities?.includes("image") && !m.hidden)
+    .filter(
+      (m) =>
+        validModel("chatgpt", m?.model) &&
+        hasCapability(m.inputModalities, "image") &&
+        !m.hidden,
+    )
     .map((m) => ({
       id: m.model,
       audio: m.inputModalities.includes("audio"),
-      preferred: !!m.isDefault,
-      tiers: (m.serviceTiers || [])
-        .filter((t) => ["priority", "ultrafast"].includes(t.id))
-        .map((t) => ({ id: t.id, name: t.name })),
+      preferred: m.isDefault === true,
+      tiers: (Array.isArray(m.serviceTiers) ? m.serviceTiers : [])
+        .filter((t) => ["priority", "ultrafast"].includes(t?.id))
+        .map((t) => ({
+          id: t.id,
+          name: typeof t.name === "string" ? t.name : t.id,
+        })),
     }))
     .sort(
       (a, b) =>
@@ -287,11 +338,17 @@ module.exports = {
   credentials,
   readKey,
   saveConfig,
+  forgetKey,
   validModel,
   hasCapability,
   codexModels,
   routerModels,
   liveModels,
+  sharesNames,
   defaults,
+  slots,
   reviewModes,
+  reviewLevel,
+  askLess,
+  listensOnOpen,
 };

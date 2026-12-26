@@ -34,7 +34,13 @@ const printable = (text) =>
       ? escapeCodeUnit(c)
       : escapeCodeUnit(c[0]) + escapeCodeUnit(c[1]),
   );
-const quote = (text) => printable(JSON.stringify(text));
+// Match the desktop approval's hidden characters. Keep the quoted text
+// reversible, including a literal backslash followed by an escape.
+const quote = (text) =>
+  printable(JSON.stringify(text)).replace(
+    /[\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0]/gu,
+    escapeCodeUnit,
+  );
 const pointer = (a) => a === "move" || a.includes("click") || a === "scroll";
 
 // Only the fields the runner uses for this action, already validated.
@@ -49,13 +55,36 @@ function describe({ action, x, y, dy, text }) {
     .join(" ");
 }
 
+// As long as the app waits. No answer means no.
+const wait = 24000;
+
+// Null if nobody answered in time.
 function answer(lines, signal) {
   return new Promise((resolve, reject) => {
-    const abort = () => reject(Error("Cancelled"));
+    let settled = false;
+    const asked = Date.now();
+    const timer = setTimeout(() => finish(resolve, null), wait);
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      lines.removeListener("line", onLine);
+      lines.removeListener("close", onClose);
+    };
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      fn(value);
+    };
+    // After the computer slept, an answer can come before the timer runs.
+    const onLine = (line) =>
+      finish(resolve, Date.now() - asked < wait ? line : null);
+    const onClose = () => finish(resolve, "");
+    const abort = () => finish(reject, Error("Cancelled"));
     if (signal?.aborted) return abort();
     signal?.addEventListener("abort", abort, { once: true });
-    lines.once("line", resolve);
-    lines.once("close", () => resolve(""));
+    lines.once("line", onLine);
+    lines.once("close", onClose);
   });
 }
 
@@ -79,8 +108,10 @@ function terminalApprover({
           steps.map((s) => "  " + describe(s) + "\n").join("") +
           `Type ${expected} and press Enter to allow, anything else to refuse: `,
       );
-      if ((await answer(lines, signal)).trim() !== expected)
-        throw Error("Action cancelled");
+      const reply = await answer(lines, signal);
+      if (reply === null)
+        throw Error("Action cancelled. Nobody answered within 24 seconds.");
+      if (reply.trim() !== expected) throw Error("Action cancelled");
     } finally {
       lines.close();
       terminal.input.destroy();

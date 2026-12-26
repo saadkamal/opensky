@@ -35,16 +35,99 @@ function isGnomeWayland(env) {
   );
 }
 
-// Match the portal's logical monitor rectangle exactly. Electron can expose
-// only one screen even if the user selected another in the system dialog.
+// GNOME and Hyprland both position Opensky's windows through XWayland.
+function usesX11Overlay(env, platform = process.platform) {
+  return (
+    platform === "linux" &&
+    Boolean(env.HYPRLAND_INSTANCE_SIGNATURE || isGnomeWayland(env))
+  );
+}
+
+function needsX11Relaunch(env, argv, platform = process.platform) {
+  return (
+    usesX11Overlay(env, platform) &&
+    !argv.includes("--stop") &&
+    !argv.some((arg) => arg.startsWith("--ozone-platform="))
+  );
+}
+
+function relaunchX11(
+  app,
+  {
+    argv = process.argv,
+    env = process.env,
+    execPath = process.execPath,
+    spawn = start,
+  } = {},
+) {
+  const args = [...argv.slice(1), "--ozone-platform=x11"];
+  if (
+    !app.isPackaged ||
+    !path.posix.isAbsolute(env.APPIMAGE || "") ||
+    env.APPDIR !== path.posix.dirname(execPath)
+  ) {
+    app.relaunch({ execPath, args });
+    app.exit();
+    return;
+  }
+  // Electron's relaunch helper lives inside the temporary mount. Start
+  // the outer AppImage before exiting, while that mount is still available.
+  let child;
+  try {
+    child = spawn(env.APPIMAGE, args, { detached: true, stdio: "ignore", env });
+  } catch {
+    app.exit(1);
+    return;
+  }
+  child.once("error", () => app.exit(1));
+  child.once("spawn", () => {
+    child.unref();
+    app.exit();
+  });
+}
+
+// Match the portal's logical monitor rectangle. Electron can expose only one
+// screen even if the user selected another in the system dialog.
+// With larger text, Electron divides the rectangle by the text scale and rounds
+// it outward. Its scale factor is the text scale times the whole number GNOME
+// draws X11 windows at. Compare with what it would report, give or take one.
 function portalDisplay(displays, selected) {
   if (!selected || selected.positioned === false) return null;
-  const matches = displays.filter(({ bounds }) =>
-    ["x", "y", "width", "height"].every(
-      (key) => Number.isFinite(selected[key]) && bounds[key] === selected[key],
-    ),
-  );
+  const { x, y, width, height } = selected;
+  if (![x, y, width, height].every(Number.isFinite)) return null;
+  const matches = displays.filter(({ bounds, scaleFactor }) => {
+    const near = (left, top, right, bottom, by) =>
+      Math.abs(bounds.x - left) <= by &&
+      Math.abs(bounds.y - top) <= by &&
+      Math.abs(bounds.width - (right - left)) <= by &&
+      Math.abs(bounds.height - (bottom - top)) <= by;
+    if (near(x, y, x + width, y + height, 0)) return true;
+    return [1, 2, 3, 4].some((drawn) => {
+      const text = scaleFactor / drawn;
+      return (
+        text > 0.5 &&
+        text <= 3 &&
+        text !== 1 &&
+        near(
+          Math.floor(x / text),
+          Math.floor(y / text),
+          Math.ceil((x + width) / text),
+          Math.ceil((y + height) / text),
+          1,
+        )
+      );
+    });
+  });
   return matches.length === 1 ? matches[0] : null;
+}
+// Where the portal's pointer is in Electron's units.
+function portalPoint(point, selected, display) {
+  if (!point || !selected || !display) return null;
+  const { bounds } = display;
+  return {
+    x: bounds.x + ((point.x - selected.x) * bounds.width) / selected.width,
+    y: bounds.y + ((point.y - selected.y) * bounds.height) / selected.height,
+  };
 }
 
 function portalSource(sources, displays, selected) {
@@ -66,7 +149,8 @@ class Portal {
     // must not start sharing again.
     this.allowed = false;
     // Replaced by the app so a later launch can skip the GNOME dialog.
-    this.token = { load: () => null, save: () => {} };
+    this.token = { load: () => null, save: () => {}, clear: () => {} };
+    this.skipRestore = false;
     // Called if sharing ends without Opensky asking for it.
     this.ended = () => {};
   }
@@ -105,15 +189,16 @@ class Portal {
     const file = path
       .join(__dirname, "gnome-portal.py")
       .replace("app.asar" + path.sep, "app.asar.unpacked" + path.sep);
-    const child = (this.child = this.spawn("/usr/bin/python3", ["-I", file], {
-      env,
-      stdio: ["pipe", "pipe", "pipe"],
-    }));
+    const child = (this.child = this.spawn(
+      "/usr/bin/python3",
+      ["-I", "-B", file],
+      { env, stdio: ["pipe", "pipe", "pipe"] },
+    ));
     this.gone = new Promise((resolve) => {
       child.once("close", resolve);
       child.once("error", resolve);
     });
-    let connected;
+    let connected, restoring;
     const ready = new Promise((resolve) => (connected = resolve));
     let problem = "",
       data = Buffer.alloc(0),
@@ -137,8 +222,8 @@ class Portal {
     );
     child.on("close", () =>
       ended(
-        /No module named|Namespace .* not available|no element/.test(problem)
-          ? "Install python3-gi, gir1.2-gst-plugins-base-1.0 and gstreamer1.0-pipewire."
+        /No module named|Namespace .* not available/.test(problem)
+          ? "Install python3-gi to control GNOME on Wayland."
           : ENDED,
       ),
     );
@@ -184,9 +269,19 @@ class Portal {
               return ended("Invalid GNOME screen frame.");
             header = message;
           } else if (message.event === "ready") connected();
-          else if (message.event === "token") {
+          else if (message.event === "incomplete") {
+            // A late response belongs only to the choice this helper used.
+            try {
+              if (restoring && this.token.load() === restoring)
+                this.token.clear();
+            } catch {
+              // Read-only settings must not trap the next request in a loop.
+              this.skipRestore = true;
+            }
+          } else if (message.event === "token") {
             try {
               this.token.save(message.token);
+              this.skipRestore = false;
             } catch {
               // Sharing can continue. GNOME will ask again next time.
             }
@@ -202,7 +297,9 @@ class Portal {
     await Promise.race([ready, this.gone]);
     if (!current()) throw Error(failure || ENDED);
     this.contacted = true;
-    const { monitor } = await this.send("start", { token: this.token.load() });
+    restoring = this.skipRestore ? null : this.token.load();
+    const { monitor } = await this.send("start", { token: restoring });
+    restoring = null;
     if (!current()) throw Error(ENDED);
     this.bounds = monitor;
     this.rest();
@@ -218,7 +315,11 @@ class Portal {
     const request = this.requests.get(message.id);
     if (!request) return;
     this.requests.delete(message.id);
-    if (message.error) request.reject(Error(message.error));
+    if (message.error === "Unknown keyboard layout")
+      request.reject(
+        Error("Paused · GNOME couldn’t confirm your keyboard layout."),
+      );
+    else if (message.error) request.reject(Error(message.error));
     else request.resolve(image ? { ...message, image } : message);
   }
   send(op, values) {
@@ -263,6 +364,9 @@ function gnome(options) {
   const portal = new Portal(options);
   return {
     gnome: true,
+    // GNOME can forget skipTaskbar when a window hides. Keep both windows
+    // out of the taskbar, but only the bar needs to be movable.
+    windowTypes: { bar: "utility", overlay: "toolbar" },
     portal,
     // Updated by cursor(), which Opensky reads right before this.
     typing: () => portal.touched,
@@ -283,6 +387,11 @@ function gnome(options) {
     async monitor() {
       await portal.resume();
       return portal.bounds;
+    },
+    // Opensky hides its bar right after this. The next picture waits until the
+    // bar has left it. Never start sharing for this.
+    leaving(area) {
+      if (portal.bounds) portal.send("leaving", { area }).catch(() => {});
     },
     // Raw BGRA pixels. There is no image to compress or decode on the way.
     screenshot: () => portal.call("frame"),
@@ -314,4 +423,14 @@ function gnome(options) {
     paste: () => portal.call("paste"),
   };
 }
-module.exports = { gnome, isGnomeWayland, portalDisplay, portalSource, Portal };
+module.exports = {
+  gnome,
+  isGnomeWayland,
+  usesX11Overlay,
+  needsX11Relaunch,
+  portalDisplay,
+  portalPoint,
+  portalSource,
+  Portal,
+  relaunchX11,
+};

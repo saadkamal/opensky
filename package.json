@@ -1,7 +1,7 @@
 {
   "name": "opensky",
   "productName": "Opensky",
-  "version": "0.8.0",
+  "version": "0.9.17",
   "private": true,
   "description": "Control your desktop by voice or text",
   "author": "Saad Kamal and Opensky contributors",
@@ -10,10 +10,17 @@
     "start": "node scripts/start.js",
     "cli": "node bin/opensky-cli.js",
     "test": "node --test",
-    "pack": "node scripts/whisper.js && electron-builder --dir",
-    "dist": "node scripts/whisper.js && electron-builder",
+    "pack": "npm run servers && electron-builder --dir --config.appId=app.opensky.desktop.dev --config.mac.extendInfo.CFBundleDisplayName=\"Opensky Dev\"",
+    "dist": "npm run servers && electron-builder",
+    "servers": "node scripts/whisper.js && node scripts/llama.js && node scripts/windows-helper.js",
+    "servers:arm64": "node scripts/whisper.js --arm64 && node scripts/llama.js --arm64",
     "whisper": "node scripts/whisper.js",
     "test:whisper": "node scripts/check-whisper.js",
+    "test:llama": "node scripts/check-llama.js",
+    "bench:desktop": "node scripts/desktop-bench.js",
+    "bench:desktop:window": "node scripts/run-window.js desktop-bench-window",
+    "bench:scroll": "node scripts/run-window.js check-scroll-pictures",
+    "smoke:browser": "node scripts/run-window.js browser-smoke",
     "smoke": "node scripts/start.js scripts/smoke.js",
     "check": "prettier --check app scripts test design/*.html design/*.json package.json && node --test",
     "design": "node scripts/design.js",
@@ -24,11 +31,13 @@
     "test:gnome": "node scripts/start.js scripts/check-gnome.js",
     "test:gemini": "node scripts/check-gemini.js",
     "test:local": "node scripts/start.js scripts/check-local.js",
+    "test:voice": "node scripts/check-voice.js",
+    "test:understanding": "node scripts/start.js scripts/check-understanding.js",
     "test:scroll": "node scripts/start.js scripts/check-scroll.js",
     "results": "node scripts/results.js",
     "post": "node scripts/post.js",
     "verify:mac": "bash scripts/verify-mac.sh",
-    "assets": "node scripts/assets.js",
+    "assets": "node scripts/assets.js && node scripts/start.js scripts/covers.js",
     "demo-previews": "node scripts/start.js scripts/demo-previews.js",
     "screenshots": "node scripts/start.js scripts/screenshots.js",
     "costs": "node scripts/costs.js"
@@ -54,8 +63,17 @@
           "from": "vendor/whisper/mac-${arch}",
           "to": "whisper",
           "filter": [
-            "**/*",
-            "!.build"
+            "whisper-server",
+            "ggml-base-q5_1.bin",
+            "LICENSE"
+          ]
+        },
+        {
+          "from": "vendor/llama/mac-${arch}",
+          "to": "llama",
+          "filter": [
+            "llama-server",
+            "LICENSE"
           ]
         }
       ],
@@ -86,8 +104,27 @@
           "from": "vendor/whisper/win-${arch}",
           "to": "whisper",
           "filter": [
-            "**/*",
-            "!.build"
+            "whisper-server.exe",
+            "whisper-server-compat.exe",
+            "whisper-server-arm64.exe",
+            "ggml-base-q5_1.bin",
+            "LICENSE"
+          ]
+        },
+        {
+          "from": "vendor/llama/win-${arch}",
+          "to": "llama",
+          "filter": [
+            "llama-server.exe",
+            "llama-server-arm64.exe",
+            "LICENSE"
+          ]
+        },
+        {
+          "from": "vendor/controls/win-${arch}",
+          "to": "controls",
+          "filter": [
+            "opensky-controls.exe"
           ]
         }
       ],
@@ -115,7 +152,8 @@
     "afterPack": "./scripts/verify-package.js",
     "linux": {
       "asarUnpack": [
-        "app/gnome-portal.py"
+        "app/gnome-portal.py",
+        "app/pipewire.py"
       ],
       "target": [
         "AppImage",
@@ -181,6 +219,7 @@
     "@electron/asar": "$@electron/asar",
     "tar": "8.1.8",
     "minimatch@>=7": "11.0.13",
-    "semver@7": "7.8.6"
+    "semver@7": "7.8.6",
+    "plist": "5.0.1"
   }
 }

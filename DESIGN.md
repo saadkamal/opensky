@@ -11,7 +11,7 @@ This is how Opensky looks, reads and behaves, and why. Follow it for anything a 
 | [design/prototype.html](design/prototype.html) | Every screen, working. Open it in a browser |
 | [design/tokens.json](design/tokens.json) | Colors, sizes, corners and timing. `npm run design` turns it into [app/tokens.css](app/tokens.css) |
 
-**Where things stand.** The prototype is the design. The app still has its earlier look, which this replaces completely, on Mac and Windows first and then Linux. [What’s built](#whats-built) lists the gaps. Don’t copy styles from `app/style.css`, `app/label.css` or `app/controls/review.css` into new work.
+**Where things stand.** The prototype is the design, and the app follows it on Mac and Windows. Linux uses the same windows but hasn’t been tested with them yet. [What’s built](#whats-built) lists the gaps.
 
 ## The idea
 
@@ -120,7 +120,7 @@ With Reduce Motion on, things appear in place, the sky doesn’t move, and the v
 
 ### Icons
 
-Draw icons on a 24 px grid with a 1.8 px rounded line and no fill. Always pair an icon with words, except for these four: microphone, stop, back and settings. Those still need an accessible name.
+Draw icons on a 24 px grid with a 1.8 px rounded line and no fill. Always pair an icon with words, except for these five: microphone, stop, back, close and settings. Those still need an accessible name.
 
 ## Accessibility
 
@@ -185,7 +185,7 @@ Checked in December 2026 against the earlier app and the first version of this p
 | Nearly every click needed approval, so people would stop reading | Asks only when a mistake would cost something |
 | While waiting for approval, Opensky stopped listening | Say “Allow” or the other button |
 | “No” at a system prompt left people stuck | Every refusal has its own way back |
-| A 360 by 62 bar covered what people were working on | 240 by 42, wider only when you point at it |
+| A 360 by 62 bar covered what people were working on | 240 by 42, wider when you type. Pointing at the microphone keeps it in place |
 | On Windows, only in the tray. On a Mac, always in two places | People choose |
 | 18 text sizes and 26 corner sizes | 7 and 7, from the tokens |
 | White text on two blues that were too light to read | One darker `accent` for anything with words |
@@ -210,23 +210,27 @@ Checked in December 2026 against the earlier app and the first version of this p
 | Opensky waits 24 seconds, then cancels | Nobody should come back to find something was sent |
 | Practice happens on the real desktop | Dark mode and tidying screenshots are useful, and easy to undo |
 | Opensky never restarts by itself to update | It could be in the middle of something |
+| Updates are on for everyone, after one message that names GitHub | Most people never look for one, and a notification is easy to miss. Nobody should learn later that Opensky contacted someone |
+| A waiting update installs when Opensky quits | Nobody has to do anything, and nothing gets interrupted |
 
 ## What’s built
 
 | Part | In the app today | Still needed |
 | --- | --- | --- |
-| Built-in speech on Mac and Windows | Yes | Test on a real Windows PC |
-| The new look, on every screen | No | All of it |
-| Setup with voice first and practice | No | New setup window |
-| Dragging Opensky into System Settings | No | `webContents.startDrag` with the app’s own path |
-| Approval by voice | No | `app/main.js` drops audio while a question is open |
-| Asking only when it matters | No | Sort actions by what they could cost |
-| ChatGPT connector installed for you | No | Download, check and install it |
-| On-device AI in one click | No | Download with resume, then start it |
-| OpenRouter with built-in speech | No | Vercel already works this way. OpenRouter needs models that hear audio |
-| GPT-6.1 Terra with an OpenAI key | No | Today an OpenAI key only runs live models |
-| Your own server on the home network | Partly | `app/gateway-url.js` allows plain `http` only on the same computer. Allow private addresses, with a warning |
-| Tray, taskbar, Dock choice | No | New setting on each system |
+| The new look, on every screen | Yes | Test on real Windows and Linux desktops |
+| Built-in speech on Mac and Windows | Yes | Test on a real Windows PC. Linux |
+| Setup with voice first and practice | Yes | – |
+| Dragging Opensky into System Settings | Built | Test with a signed app. **+** in the list works too |
+| Approval by voice | Yes | – |
+| Asking only when it matters | Yes | – |
+| ChatGPT connector installed for you | Yes | Test on a computer that never had it |
+| Private AI on this computer | Yes | Measure on a Windows PC without a graphics card |
+| GPT-6.1 Terra, Gemini and others with a key | Yes | – |
+| Your own server on the home network | Yes | – |
+| Tray, taskbar and Dock choice | Yes | Test on Windows |
+| Pointer, box, underline and numbers | Yes | – |
+| [Cursor](design/COMPONENTS.md#cursor) and [highlight ring](design/COMPONENTS.md#highlight-ring) | No | The app uses the pointer mark for both |
+| The helper follows the System Settings window | No | It stays at the bottom of the screen |
 | Keys encrypted on the computer | Yes | – |
 
 Update this table in the same pull request that builds something.

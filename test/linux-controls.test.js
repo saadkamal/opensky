@@ -110,6 +110,17 @@ def invoke(owner, path, interface, method, signature, args, timeout):
     if method == 'GetChildren':
         if owner == 'org.a11y.atspi.Registry': return [(':1.2', '/other'), ref('/app')]
         assert path not in ('/password', '/inactive', '/hidden', '/editable')
+        if scene.startswith('focus-'):
+            if path == '/win': return [ref('/panel')]
+            if path == '/panel':
+                if scene == 'focus-cycle': return [ref('/panel')] * 405 + [ref('/editable')]
+                if scene == 'focus-foreign': return [(':1.2', '/other')] * 405 + [ref('/editable')]
+                if scene in ('focus-limit', 'focus-beyond'):
+                    count = 397 if scene == 'focus-limit' else 398
+                    return [ref('/cell' + str(i)) for i in range(count)] + [ref('/editable')]
+                return [ref('/old'), ref('/editable')]
+        if path == '/panel' and scene in ('many', 'cut'):
+            return [ref('/cell' + str(i)) for i in range(65 if scene == 'many' else 257)]
         return list(map(ref, {
             '/app': ['/win', '/inactive'],
             '/win': ['/panel', '/password', '/hidden', '/editable', '/outside', '/sensitive'],
@@ -122,22 +133,36 @@ def invoke(owner, path, interface, method, signature, args, timeout):
         if path == '/win' or path == '/inactive' and scene == 'ambiguous': flags |= 2
         if path == '/hidden': flags &= ~(1 << 25)
         if path == '/editable': flags |= 1 << 7
+        if scene.startswith('focus-') and path in ('/old', '/editable'):
+            flags |= 1 << 12
+            if path == '/old':
+                flags |= {'focus-defunct': 1 << 6, 'focus-iconified': 1 << 15,
+                          'focus-stale': 1 << 27}.get(scene, 0)
         if path == '/button' and scene == 'disabled': flags &= ~enabled
+        if path == '/button' and scene == 'checked': flags |= 1 << 4
+        if path == '/button' and scene == 'mixed': return [flags, 1]
+        if path == scene: flags |= 1 << 12
         return [flags, 0]
     if method == 'GetRole':
+        if path == '/button' and scene in ('unchecked', 'checked', 'mixed'): return 7
         return {'/win':23, '/inactive':16, '/password':40, '/link':88, '/panel':39}.get(path, 43)
     if method == 'GetExtents':
         assert args == (0,)
         if path == '/win': return (10, 10, 780, 580)
+        if path.startswith('/cell'):
+            n = int(path[5:])
+            return (20 + n % 20 * 30, 20 + n // 20 * 30, 20, 20)
         return ({'/link':180, '/outside':790, '/sensitive':300}.get(path, 31 if scene == 'moved' else 30), 50, 80, 24)
     if method == 'Get':
         if args[1] == 'NActions': return 2 if scene == 'multiple' else 1
         assert args[1] == 'Name'
+        if path.startswith('/cell'): return 'Save' if path in ('/cell0', '/cell64') else 'Other'
         return {'/app':'Opensky' if scene == 'self' else 'Demo', '/link':'Help',
                 '/sensitive':'sk-private', '/button':'Send' if scene == 'renamed' else 'Save'}[path]
     if method == 'GetAccessibleAtPoint':
         if path == '/win': return ref('/panel')
         if path != '/panel': return ('', '/org/a11y/atspi/null')
+        if scene in ('many', 'cut'): return ref('/cell' + str((args[1] // 30 - 1) * 20 + args[0] // 30 - 1))
         if scene == 'overlay': return ref('/overlay')
         return ref('/link' if args[0] == 220 else '/button')
     if method == 'GetName': return 'delete' if scene == 'unsafe' else 'click'
@@ -221,6 +246,33 @@ test(
       }),
       false,
     );
+    // Where keys go is an opaque ID and a place, never a name. The fixture fails
+    // if a name or the inside of a password field is asked for.
+    scene = "/link";
+    const at = await driver.focus();
+    assert.deepEqual(at, {
+      window,
+      source: "17",
+      frame: { x: 10, y: 10, width: 780, height: 580 },
+      field: { id: controls[1].id, x: 180, y: 50, width: 80, height: 24 },
+    });
+    scene = "/editable";
+    const editor = await driver.focus();
+    assert.notEqual(editor.field.id, at.field.id);
+    for (scene of [
+      "focus-cycle",
+      "focus-foreign",
+      "focus-defunct",
+      "focus-iconified",
+      "focus-stale",
+      "focus-limit",
+    ])
+      assert.deepEqual(await driver.focus(), editor, scene);
+    // Ambiguous or incomplete trees require the whole-window check.
+    for (scene of ["normal", "/win", "focus-both", "focus-beyond"])
+      assert.deepEqual(await driver.focus(), { ...at, field: null }, scene);
+    for (scene of ["blur", "self"]) assert.equal(await driver.focus(), null);
+    assert.deepEqual(errors, []);
     for (scene of [
       "blur",
       "covered",
@@ -243,6 +295,25 @@ test(
     scene = "normal";
     assert.equal(await driver.press(target), true);
     assert.deepEqual(calls, ["invoke", "invoke"]);
+    scene = "unchecked";
+    const box = (await driver.snapshot()).controls[0];
+    assert.equal(box.state, false);
+    const checked = { window, control: { ...box, state: true } };
+    assert.equal(await driver.matches(checked), false);
+    scene = "checked";
+    assert.equal(await driver.matches(checked), true);
+    assert.equal(await driver.matches({ window, control: box }), false);
+    scene = "mixed";
+    assert.equal(await driver.matches(checked), false);
+    assert.equal(await driver.matches({ window, control: box }), false);
+    assert.equal((await driver.snapshot()).controls[0].state, undefined);
+    scene = "many";
+    assert.equal((await driver.snapshot()).controls.length, 64);
+    const all = await driver.snapshot({ named: true });
+    assert.equal(all.controls.filter((c) => c.name === "Save").length, 2);
+    assert(!all.truncated);
+    scene = "cut";
+    assert.equal((await driver.snapshot({ named: true })).truncated, true);
     assert.deepEqual(errors, []);
   },
 );

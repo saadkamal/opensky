@@ -2,19 +2,19 @@
 
 # Every screen
 
-99 screens. Open [the prototype](prototype.html) in a browser to use them, or add a name to its address to go straight to one, such as `prototype.html#ask-send`. [FLOWS.md](FLOWS.md) explains the order, and [DESIGN.md](../DESIGN.md) the rules.
+111 screens. Open [the prototype](prototype.html) in a browser to use them, or add a name to its address to go straight to one, such as `prototype.html#ask-send`. [FLOWS.md](FLOWS.md) explains the order, and [DESIGN.md](../DESIGN.md) the rules.
 
 - [Setup](#setup) (8)
-- [Choose your AI](#choose-your-ai) (15)
+- [Choose your AI](#choose-your-ai) (16)
 - [Permissions](#permissions) (5)
 - [Practice](#practice) (5)
-- [The bar](#the-bar) (10)
+- [The bar](#the-bar) (11)
 - [Asking first](#asking-first) (8)
 - [On screen marks](#on-screen-marks) (4)
-- [Settings](#settings) (16)
+- [Settings](#settings) (21)
 - [Menus](#menus) (6)
-- [When something is off](#when-something-is-off) (14)
-- [Updates](#updates) (2)
+- [When something is off](#when-something-is-off) (16)
+- [Updates](#updates) (5)
 - [Windows](#windows) (6)
 
 ## Setup
@@ -81,11 +81,11 @@
 
 <img src="screens/chatgpt.jpg" width="500" alt="ChatGPT: sign in" />
 
-### ChatGPT: connected
+### ChatGPT: ready
 
-`chatgpt-done` · The model is chosen for them.
+`chatgpt-done` · The model is chosen, and waits for confirmation.
 
-<img src="screens/chatgpt-done.jpg" width="500" alt="ChatGPT: connected" />
+<img src="screens/chatgpt-done.jpg" width="500" alt="ChatGPT: ready" />
 
 ### On this computer
 
@@ -152,6 +152,12 @@
 `server-done` · Lists its models and marks the ones that can’t see.
 
 <img src="screens/server-done.jpg" width="500" alt="Your own server: connected" />
+
+### Your own server: type the model
+
+`server-name` · Some services list models under names that don’t work.
+
+<img src="screens/server-name.jpg" width="500" alt="Your own server: type the model" />
 
 ### Your own server: no answer
 
@@ -227,7 +233,7 @@
 
 ### Idle
 
-`bar` · 240 by 42. Widens when pointed at.
+`bar` · 240 by 42. Pointing at it shows Settings without moving the microphone.
 
 <img src="screens/bar.jpg" width="500" alt="Idle" />
 
@@ -248,6 +254,12 @@
 `bar-working` · Says what it is doing, with Stop always there.
 
 <img src="screens/bar-working.jpg" width="500" alt="Working" />
+
+### Its own pointer
+
+`bar-pointer` · Opensky shows where it acts. Your mouse stays yours.
+
+<img src="screens/bar-pointer.jpg" width="500" alt="Its own pointer" />
 
 ### Done
 
@@ -275,7 +287,7 @@
 
 ### Paused
 
-`bar-paused` · Moving the mouse takes control back.
+`bar-paused` · Typing takes control back. Moving the mouse doesn’t.
 
 <img src="screens/bar-paused.jpg" width="500" alt="Paused" />
 
@@ -393,6 +405,18 @@
 
 <img src="screens/settings-voice.jpg" width="500" alt="Voice" />
 
+### Voice heard by ChatGPT
+
+`settings-voice-chatgpt` · Only with ChatGPT. On Linux it starts this way.
+
+<img src="screens/settings-voice-chatgpt.jpg" width="500" alt="Voice heard by ChatGPT" />
+
+### Voice with a live conversation
+
+`settings-voice-google` · Any other AI: one line says who hears you.
+
+<img src="screens/settings-voice-google.jpg" width="500" alt="Voice with a live conversation" />
+
 ### Language
 
 `settings-language` · Each language in its own script. Search for the rest.
@@ -417,6 +441,18 @@
 
 <img src="screens/settings-access.jpg" width="500" alt="Access" />
 
+### Computer check
+
+`settings-checks` · Checks the desktop without sending input.
+
+<img src="screens/settings-checks.jpg" width="500" alt="Computer check" />
+
+### Computer check with a problem
+
+`settings-checks-off` · If a check fails, the others still run and the row offers a way back.
+
+<img src="screens/settings-checks-off.jpg" width="500" alt="Computer check with a problem" />
+
 ### Shortcut
 
 `settings-shortcut` · Shows real keys, so people recognize them on the keyboard.
@@ -440,6 +476,12 @@
 `settings-more` · Everything most people never need.
 
 <img src="screens/settings-more.jpg" width="500" alt="More" />
+
+### One window only
+
+`settings-window` · Until you choose a window, nothing can be shared.
+
+<img src="screens/settings-window.jpg" width="500" alt="One window only" />
 
 ### What you can say
 
@@ -565,17 +607,29 @@
 
 <img src="screens/off-signed-out.jpg" width="500" alt="Signed out" />
 
+### ChatGPT connector too old
+
+`off-old-connector` · One press gets a newer one. Their own Codex stays as it is.
+
+<img src="screens/off-old-connector.jpg" width="500" alt="ChatGPT connector too old" />
+
 ### Server not answering
 
 `off-server` · The two likely causes, then Try again.
 
 <img src="screens/off-server.jpg" width="500" alt="Server not answering" />
 
-### Nothing changed after a click
+### The AI’s answer can’t be used
+
+`off-answer` · Normal words instead of the technical reason.
+
+<img src="screens/off-answer.jpg" width="500" alt="The AI’s answer can’t be used" />
+
+### Couldn’t confirm a click
 
 `off-unsure` · Stops instead of clicking twice.
 
-<img src="screens/off-unsure.jpg" width="500" alt="Nothing changed after a click" />
+<img src="screens/off-unsure.jpg" width="500" alt="Couldn’t confirm a click" />
 
 ### Protected window
 
@@ -584,6 +638,18 @@
 <img src="screens/off-protected.jpg" width="500" alt="Protected window" />
 
 ## Updates
+
+### Fewer questions
+
+`update-asks-less` · Said once to people whose earlier version saved every click.
+
+<img src="screens/update-asks-less.jpg" width="500" alt="Fewer questions" />
+
+### Automatic updates
+
+`update-daily` · Names GitHub before Opensky contacts it for the first time.
+
+<img src="screens/update-daily.jpg" width="500" alt="Automatic updates" />
 
 ### Downloading
 
@@ -596,6 +662,12 @@
 `update-ready` · Never restarts by itself.
 
 <img src="screens/update-ready.jpg" width="500" alt="Ready to restart" />
+
+### Can’t update itself
+
+`update-manual` · For a copy that runs from a disk image or an unpacked archive.
+
+<img src="screens/update-manual.jpg" width="500" alt="Can’t update itself" />
 
 ## Windows
 

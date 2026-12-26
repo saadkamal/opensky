@@ -19,6 +19,14 @@
   --color-ok: #4fe0b0;
   --color-warn: #ffc861;
   --color-stop: #ff8d85;
+  --color-shadow: #020715a6;
+  --color-glow: #7cc4ff80;
+  --color-outline: #ffffff80;
+  --color-off: #59637a;
+  --color-key-face: #d7e7fa;
+  --color-key-side: #7f9fc6;
+  --color-daylight: #eef6ff;
+  --color-on-light-2: #2b4a76;
   --size-display: 36px;
   --size-title: 26px;
   --size-heading: 17px;

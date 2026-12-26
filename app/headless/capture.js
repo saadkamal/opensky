@@ -19,15 +19,23 @@ function run(file, args, signal) {
         maxBuffer: 64 * 1024 * 1024,
         signal,
       },
-      (error, out) => {
+      (error, out, stderr) => {
         if (!error) return resolve(out);
         if (signal?.aborted) return reject(Error("Cancelled"));
+        if (error.code === "ENOENT")
+          return reject(Error("Install " + file + " to use screen capture."));
+        // PowerShell can include script text in stderr. Only use its error ID.
+        if (
+          file === "powershell.exe" &&
+          /^[ \t]*\+[ \t]*FullyQualifiedErrorId[ \t]*:[ \t]*ScriptContainedMaliciousContent[ \t]*\r?$/m.test(
+            String(stderr ?? ""),
+          )
+        )
+          return reject(
+            Error("Windows security software blocked screen capture."),
+          );
         reject(
-          Error(
-            error.code === "ENOENT"
-              ? "Install " + file + " to use screen capture."
-              : file + " failed. Check your desktop session and permissions.",
-          ),
+          Error(file + " failed. Check your desktop session and permissions."),
         );
       },
     );
@@ -115,6 +123,10 @@ function x11(exec, env) {
         String(await exec("xdotool", ["getactivewindow"])).trim(),
         /^\d+$/,
       ),
+    // The process it belongs to.
+    owner: async (window) =>
+      Number(String(await exec("xdotool", ["getwindowpid", window])).trim()) ||
+      null,
     async cursor() {
       const out = String(
         await exec("xdotool", ["getmouselocation", "--shell"]),
@@ -174,6 +186,12 @@ function hyprland(exec, env) {
         ),
         /^0x[0-9a-f]+$/i,
       ),
+    owner: async (window) => {
+      const { address, pid } = JSON.parse(
+        await exec("hyprctl", ["-j", "activewindow"]),
+      );
+      return address === window && pid > 0 ? pid : null;
+    },
     async frame(signal) {
       const m = await driver.monitor();
       const scale = Math.min(1, 1440 / Math.max(m.width, m.height));

@@ -5,7 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { EventEmitter } = require("node:events");
 const { createRunner } = require("../app/headless/runner");
-const { createOpen } = require("../app/headless/open");
+const { createOpen, linuxFolder } = require("../app/headless/open");
 const { windowsApps } = require("../app/windows-apps");
 
 const bounds = { x: 100, y: 50, width: 1280, height: 800 };
@@ -133,6 +133,72 @@ test("Linux clicks only with the pointer exactly on target", async () => {
   assert.deepEqual(checked, ["move", "move", "click"]);
 });
 
+test("a positioned scroll corrects a small landing error before one wheel event", async () => {
+  for (const platform of ["linux", "darwin", "win32"]) {
+    const d = desk();
+    const move = d.driver.move;
+    d.driver.move = async (p) => {
+      await move(p);
+      if (d.log.length === 1) d.state.pointer = { ...p, x: p.x + 2 };
+    };
+    const checked = [];
+    await runner(d, { platform }).act(
+      [{ action: "scroll", x: 500, y: 500, dy: 300 }],
+      { verify: async (_, method) => checked.push(method) },
+    );
+    assert.deepEqual(checked, ["move", "move", "scroll"], platform);
+    assert.deepEqual(d.state.pointer, { x: 740, y: 450 }, platform);
+    assert.deepEqual(input(d.log), [["scroll", 300]], platform);
+  }
+});
+
+test("on Windows the mouse rests before a scroll, so it isn't counted twice", async () => {
+  const before = async (platform, action) => {
+    const d = desk();
+    const delay = async (ms) => d.log.push(["wait", ms]);
+    await runner(d, { platform, delay }).act([
+      { action, x: 500, y: 500, ...(action === "scroll" ? { dy: 300 } : {}) },
+    ]);
+    const sent = d.log.findIndex(([kind]) => kind === action);
+    return d.log.slice(0, sent).filter(([kind]) => kind === "wait");
+  };
+  assert.deepEqual(await before("win32", "scroll"), [["wait", 100]]);
+  assert.deepEqual(await before("win32", "click"), [["wait", 15]]);
+  assert.deepEqual(await before("darwin", "scroll"), []);
+  assert.deepEqual(await before("linux", "scroll"), []);
+});
+
+test("a scroll cannot correct past Stop, a changed target or a large movement", async () => {
+  for (const cause of ["stop", "target", "takeover", "stuck"]) {
+    const d = desk();
+    const move = d.driver.move;
+    const control = new AbortController();
+    d.driver.move = async (p) => {
+      await move(p);
+      d.state.pointer = { ...p, y: p.y + (cause === "takeover" ? 40 : 2) };
+    };
+    const errors = {
+      stop: /Cancelled/,
+      target: /target changed/,
+      takeover: /You took control/,
+      stuck: /moved off target/,
+    };
+    await assert.rejects(
+      runner(d).act([{ action: "scroll", x: 500, y: 500, dy: 300 }], {
+        signal: control.signal,
+        verify: async (_, method) => {
+          if (method !== "move" || !d.log.length) return;
+          if (cause === "stop") control.abort();
+          if (cause === "target") throw Error("target changed");
+        },
+      }),
+      errors[cause],
+    );
+    assert.deepEqual(input(d.log), [], cause);
+    assert.equal(d.log.length, cause === "stuck" ? 3 : 1, cause);
+  }
+});
+
 test("a positioned scroll stops on even a small nudge during the final target check", async () => {
   for (const platform of ["linux", "win32", "darwin"]) {
     const d = desk();
@@ -218,11 +284,24 @@ test("typing is chunked on macOS and sent per character elsewhere", async () => 
     const d = desk();
     d.driver.active = () => "editor";
     await runner(d, { platform }).act([{ action: "type", text }]);
+    // A Mac gets the key events themselves, as the app sends them.
+    assert.equal(
+      d.log.every(([, t]) => Array.isArray(t) === (platform === "darwin")),
+      true,
+      platform,
+    );
     assert.deepEqual(
-      d.log.map(([, t]) => t.length),
+      d.log.map(([, t]) => [].concat(t).join("").length),
       sizes,
     );
   }
+  // A line break alone could press a button.
+  const d = desk();
+  const note = "Hi Anna,\nsee you";
+  await runner(d, { platform: "darwin" }).act([{ action: "type", text: note }]);
+  const events = d.log.flatMap(([, t]) => t);
+  assert.equal(events.join(""), note);
+  assert(!events.includes("\n"), JSON.stringify(events));
 });
 
 test("a click without a position stays where the pointer was", async () => {
@@ -427,6 +506,136 @@ function fakeSpawn(calls) {
   };
 }
 
+test("open videos uses Movies only on a Mac", async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-open-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const calls = [];
+  const open = (platform) =>
+    createOpen({
+      platform,
+      home,
+      env: {},
+      exec: async (file, args) => calls.push([file, ...args]),
+      run: fakeSpawn(calls),
+    })("videos");
+  const movies = path.join(home, "Movies");
+  const videos = path.join(home, "Videos");
+  fs.mkdirSync(videos);
+  await assert.rejects(open("darwin"), /Could not open the videos folder/);
+  fs.mkdirSync(movies);
+  await open("darwin");
+  await open("win32");
+  await open("linux");
+  assert.deepEqual(calls, [
+    ["/usr/bin/open", movies],
+    ["explorer.exe", videos],
+    ["xdg-open", videos],
+  ]);
+});
+
+test("open on Linux finds folders the desktop renamed, like the app", async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-open-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const write = (dir, lines) => {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "user-dirs.dirs"), lines.join("\n"));
+  };
+  write(path.join(home, ".config"), [
+    "# Written by xdg-user-dirs-update",
+    'XDG_DESKTOP_DIR="$HOME/Schreibtisch"',
+    'XDG_VIDEOS_DIR="$HOME/Vidéos"',
+    'XDG_PICTURES_DIR="$HOME/Shared pictures"',
+  ]);
+  const custom = path.join(home, "elsewhere");
+  write(custom, [
+    'XDG_DOCUMENTS_DIR="$HOME/Dokumente"',
+    'XDG_DOWNLOAD_DIR="$HOME/Téléchargements"',
+  ]);
+  for (const dir of [
+    "Schreibtisch",
+    "Vidéos",
+    "Shared pictures",
+    "Downloads",
+    "Desktop",
+    "Dokumente",
+    "Téléchargements",
+  ])
+    fs.mkdirSync(path.join(home, dir));
+  const calls = [];
+  const open = (platform, name, env = {}) =>
+    createOpen({
+      platform,
+      home,
+      env,
+      exec: async (file, args) => calls.push([file, ...args]),
+      run: fakeSpawn(calls),
+    })(name);
+  for (const name of ["desktop", "videos", "pictures", "downloads"])
+    await open("linux", name, { XDG_CONFIG_HOME: "relative" });
+  for (const name of ["documents", "downloads"])
+    await open("linux", name, { XDG_CONFIG_HOME: custom });
+  await open("win32", "desktop");
+  await open("darwin", "desktop");
+  assert.deepEqual(calls, [
+    ["xdg-open", path.join(home, "Schreibtisch")],
+    ["xdg-open", path.join(home, "Vidéos")],
+    ["xdg-open", path.join(home, "Shared pictures")],
+    ["xdg-open", path.join(home, "Downloads")],
+    ["xdg-open", path.join(home, "Dokumente")],
+    ["xdg-open", path.join(home, "Téléchargements")],
+    ["explorer.exe", path.join(home, "Desktop")],
+    ["/usr/bin/open", path.join(home, "Desktop")],
+  ]);
+});
+
+test("Linux config uses POSIX paths even when tested on Windows", () => {
+  const pictures = (text) => linuxFolder(text, "pictures", "/home/user");
+  assert.equal(
+    pictures('XDG_PICTURES_DIR="/srv/Shared photos"'),
+    "/srv/Shared photos",
+  );
+  assert.equal(
+    pictures('  XDG_PICTURES_DIR = "/srv/Photos \\"A\\"" # shared'),
+    '/srv/Photos "A"',
+  );
+  for (const bad of [
+    "../Pictures",
+    "D:/Pictures",
+    "$OTHER/photos",
+    "https://example.org",
+    "one\ntwo",
+  ])
+    assert.equal(pictures('XDG_PICTURES_DIR="' + bad + '"'), null);
+  assert.equal(pictures('XDG_PICTURES_DIR="/srv/Pictures"; other'), null);
+});
+
+test("a configured folder must exist and be a directory before launch", async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-open-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(home, "Downloads"));
+  fs.writeFileSync(
+    path.join(home, "user-dirs.dirs"),
+    'XDG_DOWNLOAD_DIR="$HOME/Chosen"',
+  );
+  const calls = [];
+  const open = createOpen({
+    platform: "linux",
+    home,
+    env: { XDG_CONFIG_HOME: home },
+    run: fakeSpawn(calls),
+  });
+  await assert.rejects(
+    open("downloads"),
+    /Could not open the downloads folder/,
+  );
+  fs.writeFileSync(path.join(home, "Chosen"), "not a folder");
+  await assert.rejects(
+    open("downloads"),
+    /Could not open the downloads folder/,
+  );
+  assert.deepEqual(calls, []);
+});
+
 test("open uses fixed tables per platform without a shell", async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-open-"));
   fs.mkdirSync(path.join(home, "Downloads"));
@@ -440,7 +649,9 @@ test("open uses fixed tables per platform without a shell", async () => {
   await createOpen({ platform: "darwin", home, exec, run })("downloads");
   await createOpen({ platform: "win32", home, exec, run })("notes");
   await createOpen({ platform: "win32", home, exec, run })("settings");
-  await createOpen({ platform: "linux", home, exec, run })("downloads");
+  await createOpen({ platform: "linux", home, env: {}, exec, run })(
+    "downloads",
+  );
   await createOpen({ platform: "linux", home, exec, run, driver })("files");
   assert.deepEqual(calls, [
     ["/usr/bin/open", "-a", "Calculator"],
@@ -451,7 +662,7 @@ test("open uses fixed tables per platform without a shell", async () => {
   ]);
   assert.deepEqual(launched, ["files"]);
   await assert.rejects(
-    createOpen({ platform: "linux", home, exec, run })("videos"),
+    createOpen({ platform: "linux", home, env: {}, exec, run })("videos"),
     /Could not open the videos folder/,
   );
   await assert.rejects(

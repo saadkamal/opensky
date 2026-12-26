@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
-const { local, validate, tool } = require("../app/commands");
+const { local, validate, tool, programs } = require("../app/commands");
 const { openWindowsApp } = require("../app/windows-apps");
 
 test("only Windows advertises and accepts these installed apps", () => {
@@ -73,6 +73,65 @@ function launch(file, args = []) {
     return child;
   };
 }
+
+test("Chrome remains a single known app on every desktop", () => {
+  const names =
+    tool.parameters.properties.steps.items.properties.text.description
+      .split(": ")[1]
+      .split(", ");
+  assert.equal(names.filter((name) => name === "chrome").length, 1);
+  for (const platform of ["win32", "darwin", "linux"])
+    assert.deepEqual(local("Open Google Chrome", "en", platform), {
+      action: "open",
+      text: "chrome",
+    });
+});
+
+test("Discord is a known app on every desktop", () => {
+  const step = { action: "open", text: "discord" };
+  for (const platform of ["win32", "darwin", "linux"])
+    assert.deepEqual(local("Open Discord", "en", platform), step);
+  assert.deepEqual(validate([{ action: "open", text: "Discord" }]), [step]);
+  assert.deepEqual(programs.discord, ["Discord", "discord:"]);
+});
+
+for (const key of [
+  "ProgramFiles",
+  "ProgramW6432",
+  "ProgramFiles(x86)",
+  "LOCALAPPDATA",
+]) {
+  test("find Chrome outside PATH via " + key, async () => {
+    const root = key === "LOCALAPPDATA" ? "D:\\Profile" : "C:\\Program Files";
+    const file = root + "\\Google\\Chrome\\Application\\chrome.exe";
+    const app = await openWindowsApp("chrome", {
+      env: { [key]: root, PATH: "D:\\Tools" },
+      exists: (candidate) => candidate === file,
+      run: launch(file),
+    });
+    assert.equal(app, "chrome.exe");
+  });
+}
+
+test("a missing Chrome install never launches a namesake from PATH", async () => {
+  await assert.rejects(
+    openWindowsApp("chrome", {
+      env,
+      exists: (candidate) => candidate === env.PATH + "\\chrome.exe",
+      run: assert.fail,
+    }),
+    /Google Chrome was not found/,
+  );
+});
+
+test("a system Chrome install takes precedence over a user copy", async () => {
+  await openWindowsApp("chrome", {
+    env,
+    exists: () => true,
+    run: launch(env.ProgramFiles + "\\Google\\Chrome\\Application\\chrome.exe"),
+  });
+});
+
 test("Edge, Office and VS Code use fixed executable paths with no arguments", async () => {
   for (const [name, file] of [
     [
@@ -86,11 +145,14 @@ test("Edge, Office and VS Code use fixed executable paths with no arguments", as
     ["excel", "C:\\Program Files (x86)\\Microsoft Office\\Office16\\EXCEL.EXE"],
     ["vscode", "D:\\Profile\\Programs\\Microsoft VS Code\\Code.exe"],
   ])
-    await openWindowsApp(name, {
-      env,
-      exists: (path) => path === file,
-      run: launch(file),
-    });
+    assert.equal(
+      await openWindowsApp(name, {
+        env,
+        exists: (path) => path === file,
+        run: launch(file),
+      }),
+      file.split("\\").at(-1),
+    );
 });
 
 test("Store apps require registration and launch only by their fixed identifier", async () => {
@@ -100,12 +162,13 @@ test("Store apps require registration and launch only by their fixed identifier"
     ["teams", "MSTeams_8wekyb3d8bbwe!MSTeams"],
   ]) {
     const exists = (path) => path === explorer;
-    await openWindowsApp(name, {
+    const app = await openWindowsApp(name, {
       env,
       exists,
       installed: (family) => family === id.split("!")[0],
       run: launch(explorer, ["shell:AppsFolder\\" + id]),
     });
+    assert.equal(app, undefined);
     await assert.rejects(
       openWindowsApp(name, {
         env,
@@ -142,21 +205,29 @@ test("missing files and invalid install folders never fall back to PATH", async 
 });
 
 test("launch errors omit local paths and never try another program", async () => {
-  let attempts = 0;
-  await assert.rejects(
-    openWindowsApp("vscode", {
-      env,
-      exists: () => true,
-      run(file) {
-        attempts++;
-        const child = new EventEmitter();
-        queueMicrotask(() => child.emit("error", Error("spawn " + file)));
-        return child;
-      },
-    }),
-    { message: "Could not open VS Code." },
-  );
-  assert.equal(attempts, 1);
+  for (const [name, label] of [
+    ["vscode", "VS Code"],
+    ["chrome", "Google Chrome"],
+  ]) {
+    let attempts = 0;
+    await assert.rejects(
+      openWindowsApp(name, {
+        env,
+        exists: (file) =>
+          name === "vscode" || file.startsWith(env.LOCALAPPDATA + "\\"),
+        run(file) {
+          attempts++;
+          const child = new EventEmitter();
+          queueMicrotask(() =>
+            child.emit("error", Error("spawn " + file + " EACCES")),
+          );
+          return child;
+        },
+      }),
+      { message: "Could not open " + label + "." },
+    );
+    assert.equal(attempts, 1);
+  }
 });
 
 test("package lookup errors omit system details", async () => {

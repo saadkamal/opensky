@@ -4,11 +4,14 @@ const { defaults, takeProviderEnvironment } = require("../providers");
 const { LocalCommands } = require("../commands");
 const { isWorkflow } = require("../workflows");
 const { numberCommand } = require("../controls/numbers");
+const { desktopCommand } = require("../diagnostics");
+const { browserCommand } = require("../browser-commands");
 const { languageCode, languageInstructions } = require("../languages");
 const { watchMovement } = require("../input-guard");
 const { needsReview } = require("../controls/guard");
 const { supported } = require("./runner");
 const { bindTarget, keyboard } = require("./target");
+const { safeToType } = require("./remote");
 const { terminalApprover, printable } = require("./approve");
 
 // Detected in this order. `env` both selects a provider and must be set to use
@@ -67,7 +70,10 @@ function parse(argv) {
   } catch (e) {
     throw usageError(e.message);
   }
-  return { ...parsed.values, request: parsed.positionals.join(" ").trim() };
+  return {
+    ...parsed.values,
+    request: parsed.positionals.join(" ").trimStart(),
+  };
 }
 
 function selectProvider(options, env = process.env, table = providers) {
@@ -100,8 +106,15 @@ function selectProvider(options, env = process.env, table = providers) {
   if (entry.env && !env[entry.env])
     throw usageError("Set " + entry.env + " to use " + id + ".");
   const model = options.model ?? entry.model ?? defaults[id] ?? "";
-  if (id === "custom" && !model)
-    throw usageError("Pass --model with the model ID your gateway uses.");
+  if (id === "custom" && !model) {
+    const error = usageError(
+      "Pass --model with the model ID your gateway uses.",
+    );
+    // Only an auto-detected gateway may be ignored for local commands.
+    if (options.provider === undefined && options.model === undefined)
+      error.unconfigured = true;
+    throw error;
+  }
   return {
     id,
     model,
@@ -166,6 +179,7 @@ function createSession({
   createScreen = require("./capture").createScreen,
   createRunner = require("./runner").createRunner,
   approve = terminalApprover(),
+  remote = safeToType,
   interval = 100,
   patience = 15000,
 }) {
@@ -313,6 +327,7 @@ function createSession({
       await target.ready({
         patience,
         interval,
+        remote: (window) => remote(window, screen),
         onWait: () =>
           callbacks.status(
             "Allowed. Waiting until the target is visible and focused again…",
@@ -333,17 +348,27 @@ function createSession({
       }
     }
   }
-  async function start(request, text) {
-    // Reserved for the app even when malformed. Workflow inputs can hold
-    // private text, so none of this may reach the model.
+  async function start(request, input) {
+    // Match before trimming so the built-in type command keeps its payload.
+    const step = shortcuts.match(input, language);
+    const text = input.trimEnd();
+    if (desktopCommand(text))
+      return settle(request, {
+        ok: false,
+        message: "Type computer commands in the bar.",
+      });
+    // Also keeps an incomplete one out of an existing conversation.
+    if (browserCommand(text))
+      return settle(request, {
+        ok: false,
+        message: "Type browser commands in the bar.",
+      });
     if (isWorkflow(text) || numberCommand(text) !== undefined) {
-      shortcuts.reset();
       return settle(request, {
         ok: false,
         message: "Workflows and numbered controls need the desktop app.",
       });
     }
-    const step = shortcuts.match(text, language);
     if (step) {
       const result = await callbacks.act([step], true);
       if (request !== current) return;
@@ -409,17 +434,17 @@ async function main({
     stdout.write(usage(table));
     return 0;
   }
+  const emit = reporter({ json: options.json, stdout, stderr });
   try {
     provider = selectProvider(options, settings, table);
   } catch (e) {
     // Built-in commands need no model, so only a request that does fails.
     if (!e.unconfigured) {
-      stderr.write(e.message + "\n");
+      emit({ type: "error", message: e.message });
       return e.exit ?? 1;
     }
     provider = { missing: e };
   }
-  const emit = reporter({ json: options.json, stdout, stderr });
   const { approve = terminalApprover() } = deps;
   let session, input;
   try {
@@ -465,7 +490,7 @@ async function main({
   try {
     for await (const line of input ?? [options.request]) {
       if (exiting) break;
-      const text = line.trim();
+      const text = line.trimStart();
       if (!text) continue;
       const result = await session.run(text);
       if (!result.ok)

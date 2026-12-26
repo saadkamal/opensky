@@ -84,7 +84,6 @@ ${items
 
 // Styles written before this design. A file's number can only go down.
 const styled = [
-  "app/style.css",
   "app/label.css",
   "app/controls/review.css",
   "app/bar.html",
