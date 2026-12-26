@@ -676,6 +676,9 @@ const unusable = {
   "arguments that are a list": (id) => planned(id, "[]"),
   "an unknown tool": (id) => planned(id, clickAt(5), "shell"),
   "a position outside the screen": (id) => planned(id, clickAt(1920)),
+  // It would land wherever the person's mouse is.
+  "a click that only names its target": (id) =>
+    planned(id, '{"steps":[{"action":"click","text":"Save","effect":"none"}]}'),
   "an empty answer": () => [{ content: "" }, "stop"],
 };
 for (const streamed of [false, true]) {
