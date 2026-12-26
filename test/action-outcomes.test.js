@@ -45,6 +45,8 @@ const sheet = ({
   still = 0,
   light = 1,
   list = null,
+  box = null,
+  loaded = 0,
 } = {}) => {
   const width = 600,
     height = 400;
@@ -65,7 +67,12 @@ const sheet = ({
       if (inside && x >= list.x + list.words) continue;
       const row =
         y + (inside ? 7000 + list.shift : x >= still && !list ? shift : 0);
-      const line = Math.floor(row / 20) % period;
+      // Once another picture has `loaded`, this part of the page or of the
+      // window shows something else.
+      const there = box?.fixed ? y : row;
+      const other =
+        box && x >= box.x && x < box.x + box.w && there % box.every < box.h;
+      const line = (Math.floor(row / 20) % period) + (other ? loaded : 0);
       // Letters are 10 pixels tall with 10 pixels between the lines.
       const letter =
         row % 20 < 10 &&
@@ -102,6 +109,41 @@ test("a scroll is noticed on pale text, dark pages and beside empty space", () =
       );
     }
   }
+});
+test("a long scroll is noticed on a page where pictures and ads change", () => {
+  const page = (shift, loaded) => (box) =>
+    sheet({ left: 0, right: 600, shift, loaded, box });
+  for (const [name, box, shifts] of [
+    // Two thirds of the page, over its whole width.
+    ["most of the page", { x: 0, w: 600, h: 200, every: 300 }, [150, 230]],
+    // The columns next to the pointer show little of what was there before.
+    ["around the pointer", { x: 200, w: 200, h: 340, every: 400 }, [150, 230]],
+  ])
+    for (const shift of shifts) {
+      const [before, after] = [page(0, 0)(box), page(shift, 9000)(box)];
+      const at = { x: 500, y: 500, dy: 300 };
+      const why = `${name} ${shift}`;
+      assert.equal(scrollMoved(before, after, at), true, why);
+      assert.equal(scrollMoved(after, before, at), false, why);
+      assert.equal(scrollMoved(before, after, { ...at, dy: -300 }), false, why);
+      assert.equal(scrollMoved(after, before, { ...at, dy: -300 }), true, why);
+      // The rest is new as well, so nothing shows where it went.
+      const other = page(shift + 5000, 9000)(box);
+      assert.equal(scrollMoved(before, other, at), false, why);
+    }
+});
+test("a page that scrolls beside a video isn't a scroll of the video", () => {
+  const box = { x: 200, w: 200, h: 400, every: 400, fixed: true };
+  const page = (shift, loaded) =>
+    sheet({ left: 0, right: 600, shift, loaded, box });
+  for (const shift of [33, 90, 150])
+    for (const dy of [300, -300]) {
+      const at = { x: 500, y: 500, dy };
+      assert.equal(scrollMoved(page(0, 0), page(shift, 9000), at), false);
+    }
+  // The pointer is on the page itself.
+  const at = { x: 850, y: 500, dy: 300 };
+  assert.equal(scrollMoved(page(0, 0), page(90, 9000), at), true);
 });
 test("a scroll is noticed in a small list with other text all around it", () => {
   const box = { x: 200, y: 140, w: 240, h: 120, words: 240 };
