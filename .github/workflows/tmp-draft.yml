@@ -1,0 +1,154 @@
+name: Draft test (temporary)
+on: { push: { branches: [test/real-app] } }
+permissions: { contents: read }
+jobs:
+  # Only this job can read a draft. It runs nothing it downloads.
+  files:
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    outputs: { os: "${{ steps.s.outputs.os }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, sparse-checkout: tmp-real }
+      - id: s
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -euo pipefail
+          id=$(cat tmp-real/draft); mkdir release quiet
+          echo "os=$(cat tmp-real/os.json)" >> "$GITHUB_OUTPUT"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq '.assets[]|[.id,.name]|@tsv' | while read -r a name; do
+            case "$name" in *0.9.17*) to=quiet;; *) to=release;; esac
+            gh api "repos/$GITHUB_REPOSITORY/releases/assets/$a" -H 'Accept: application/octet-stream' > "$to/$name"
+          done
+          ls -la release quiet
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: files, path: "release\nquiet", retention-days: 1, compression-level: 0 }
+  update:
+    needs: files
+    # public: the 0.9.17 people have.
+    strategy: { fail-fast: false, matrix: { os: "${{ fromJSON(needs.files.outputs.os) }}", from: [public], mode: [old, quiet, quick] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: files, path: files }
+      - shell: bash
+        run: bash tmp-real/certs.sh certs
+      - if: runner.os == 'macOS'
+        env: { FROM: "${{ matrix.from }}" }
+        run: |
+          set -euo pipefail
+          if [ "$FROM" = public ]; then curl -fsSL https://github.com/saadkamal/opensky/releases/download/v0.9.17/Opensky-0.9.17-mac-arm64.zip -o old.zip; else cp files/quiet/*mac*.zip old.zip; fi
+          ditto -x -k old.zip /Applications
+          codesign --verify --strict /Applications/Opensky.app
+          sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain certs/ca.pem
+          printf '\n127.0.0.1 github.com\n127.0.0.1 api.github.com\n' | sudo tee -a /etc/hosts >/dev/null
+          sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
+      - if: runner.os == 'Windows'
+        env: { FROM: "${{ matrix.from }}" }
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:FROM -eq 'public') { Invoke-WebRequest https://github.com/saadkamal/opensky/releases/download/v0.9.17/Opensky-0.9.17-win-x64-Setup.exe -OutFile old.exe } else { Copy-Item files/quiet/*Setup.exe old.exe }
+          $p = Start-Process ./old.exe -ArgumentList '/S' -Wait -PassThru; if ($p.ExitCode) { throw $p.ExitCode }
+          Import-Certificate -FilePath certs/ca.pem -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          Add-Content C:\Windows\System32\drivers\etc\hosts "`n127.0.0.1 github.com`n127.0.0.1 api.github.com"
+          ipconfig /flushdns | Out-Null
+      - shell: bash
+        run: node tmp-real/update.js ${{ matrix.mode }} files/release certs
+      - if: always() && runner.os == 'macOS'
+        run: |
+          sudo sed -i '' '/127.0.0.1 .*github.com/d' /etc/hosts; sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
+          tail -30 ~/Library/Caches/com.*/ShipIt*/*.log ~/Library/Caches/*ShipIt*/*.log 2>/dev/null | tail -30 || true
+      - if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: (Get-Content C:\Windows\System32\drivers\etc\hosts) -notmatch 'github.com' | Set-Content C:\Windows\System32\drivers\etc\hosts
+  helper:
+    needs: files
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, windows-2022] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: files, path: files }
+      - run: npm ci --ignore-scripts && node node_modules/electron/install.js
+        shell: bash
+      - shell: pwsh
+        run: |
+          Expand-Archive files/release/Opensky-0.9.18-win-x64.zip portable
+          node tmp-real/helper.js (Resolve-Path portable/Opensky.exe).Path
+  app:
+    needs: files
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest, windows-2022, ubuntu-22.04, ubuntu-24.04] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: files, path: files }
+      - run: npm ci --ignore-scripts && node node_modules/electron/install.js
+        shell: bash
+      - if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          cp files/release/Opensky-0.9.18-mac-arm64.zip a.zip; ditto -x -k a.zip /Applications; codesign --verify --strict /Applications/Opensky.app
+          export EXE=/Applications/Opensky.app/Contents/MacOS/Opensky
+          node tmp-real/run.js . || f=1; sleep 3; pkill -9 -i electron || true; pkill -9 Opensky || true; sleep 5; MOVE=1 node tmp-real/run.js . || f=1; sleep 3; pkill -9 -i electron || true; pkill -9 Opensky || true; sleep 5; node tmp-real/scroll.js . || f=1; sleep 3; pkill -9 -i electron || true; pkill -9 Opensky || true; sleep 5; node tmp-real/actions.js . || f=1; exit ${f:-0}
+      - if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cp files/release/Opensky-0.9.18-win-x64.zip a.zip; mkdir -p "$RUNNER_TEMP/José 李"; powershell -c "Expand-Archive a.zip -DestinationPath '$(cygpath -w "$RUNNER_TEMP/José 李")'"
+          export EXE="$(cygpath -w "$RUNNER_TEMP/José 李/Opensky.exe")"; ls -la "$RUNNER_TEMP/José 李" | head -5
+          cat > scale.ps1 <<'PS'
+          Add-Type -Path tmp-real/displays.cs
+          Add-Type -AssemblyName System.Windows.Forms
+          $n = [System.Windows.Forms.Screen]::PrimaryScreen.DeviceName
+          [Displays]::Size($n, 1920, 1080)
+          Start-Sleep 3
+          [Displays]::Scale($n, [int]$args[0])
+          Start-Sleep 3
+          PS
+          for p in 150 125; do powershell -ExecutionPolicy Bypass -File scale.ps1 $p; node tmp-real/run.js . || f=1; MOVE=1 node tmp-real/run.js . || f=1; done; node tmp-real/scroll.js . || f=1; node tmp-real/actions.js . || f=1; exit ${f:-0}
+      - if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo -n apt-get update -qq; sudo -n apt-get install -y --no-install-recommends xvfb xdotool openbox dbus-x11 at-spi2-core python3-dbus python3-xlib python3-gi >/dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          tar xzf files/release/Opensky-0.9.18-linux-x64.tar.gz
+          export EXE="$PWD/Opensky-0.9.18-linux-x64/opensky"; test -x "$EXE"
+          go() { xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" dbus-run-session -- bash -c 'openbox & sleep 1; "$@"' bash node tmp-real/${1:-run}.js .; }
+          go || f=1; MOVE=1 go || f=1; go scroll || f=1; go actions || f=1; exit ${f:-0}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: "shots-${{ matrix.os }}", path: "shots*", retention-days: 1 }
+  arm:
+    needs: files
+    runs-on: windows-11-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: files, path: files }
+      - shell: pwsh
+        run: Expand-Archive files/release/Opensky-0.9.18-win-x64.zip packed
+      - shell: bash
+        run: |
+          curl -sLo jfk.wav https://raw.githubusercontent.com/ggml-org/whisper.cpp/96ec4d9823e9d0211944172da35f9f29134af990/samples/jfk.wav
+          npm ci --ignore-scripts; npm_config_arch=x64 node node_modules/electron/install.js
+          node_modules/electron/dist/electron.exe tmp-arm/e2e.js "$(cygpath -w $PWD/packed/resources)"
+          node tmp-arm/old-chip.js packed/resources/whisper/whisper-server-arm64.exe packed/resources/llama/llama-server-arm64.exe
+          node_modules/electron/dist/electron.exe tmp-arm/e2e.js "$(cygpath -w $PWD/packed/resources)"

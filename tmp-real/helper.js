@@ -1,0 +1,21 @@
+const { spawn, execFileSync } = require("node:child_process"), fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const [, , exe] = process.argv;
+(async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "osky-"));
+  fs.writeFileSync(path.join(data, "preferences.json"), JSON.stringify({ onboarded: true, automaticUpdates: false, provider: "custom", customBaseUrl: "http://127.0.0.1:8765/v1", models: { custom: "x" }, voice: false }));
+  const app = spawn(exe, ["--user-data-dir=" + data, "--inspect=9229"], { stdio: "ignore" }); await wait(6000);
+  const l = await fetch("http://127.0.0.1:9229/json/list").then((r) => r.json()); const ws = new WebSocket(l[0].webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r)); let id = 0;
+  const run = (expression) => new Promise((resolve) => { const mine = ++id; ws.addEventListener("message", (e) => { const m = JSON.parse(e.data); if (m.id === mine) resolve(m.result?.result?.value ?? JSON.stringify(m).slice(0, 600)); }); ws.send(JSON.stringify({ id: mine, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true, includeCommandLineAPI: true } })); });
+  const target = spawn(require("electron"), [path.resolve("tmp-real/target-helper.js")], { stdio: ["ignore", "pipe", "ignore"] }); let said = ""; target.stdout.on("data", (d) => (said += d)); await wait(5000);
+  await run("globalThis.w = process.mainModule.require(process.mainModule.path + '/controls/windows'); globalThis.k = w.createKeys(); 1");
+  console.log("version", await run("process.mainModule.require('electron').app.getVersion()"), "helper", await run("w.helperPath()"));
+  const names = () => execFileSync("powershell", ["-NoProfile", "-Command", "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'opensky|powershell|csc|conhost' } | ForEach-Object { $_.Name + ' parent ' + $_.ParentProcessId + ' id ' + $_.ProcessId }"]).toString().trim().split(/\r?\n/);
+  let t = Date.now(); console.log("ready", await run("k.warm().then(Boolean)"), Date.now() - t, "ms");
+  const mine = names(); console.log("processes", app.pid, JSON.stringify(mine));
+  const view = JSON.parse(await run("w.snapshot({}).then((v) => JSON.stringify(v))")); console.log("controls", JSON.stringify(view?.controls?.map((c) => [c.role, c.name])));
+  const save = view.controls.find((c) => c.name === "Save draft"); const at = JSON.stringify({ window: view.window, control: save });
+  console.log("matches", await run(`w.matches(${at})`), "wrong name", await run(`w.matches(${at.replace("Save draft", "Delete all")})`));
+  console.log("press", await run(`w.press(${at})`)); await wait(800); console.log(said.trim().split(/\r?\n/).join(" | "));
+  const good = /Pressed 1/.test(said) && !/Pressed 2/.test(said) && mine.some((n) => /^opensky-controls\.exe/i.test(n)) && !mine.some((n) => new RegExp("^(powershell|csc)\\.exe parent (" + app.pid + ") ", "i").test(n));
+  console.log(good ? "ALL PASSED" : "FAILED"); app.kill(); target.kill(); process.exit(good ? 0 : 1);
+})().catch((e) => { console.log("FAILED", e.stack); process.exit(1); });
