@@ -871,6 +871,12 @@ test("a problem with your own server is worded for it in every language", () => 
       );
     }
     assert.equal(
+      ask("Custom gateway returned 503.").text,
+      tr("{service} isn’t answering. Try again soon.", {
+        service: tr("Your server"),
+      }),
+    );
+    assert.equal(
       ask("Check your Custom gateway API key.").title,
       tr("{service} didn’t accept your key", { service: tr("Your server") }),
     );
