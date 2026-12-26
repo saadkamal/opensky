@@ -6,8 +6,11 @@ const child = spawn(
   require("electron"),
   [
     // Pass this here so the app doesn't have to relaunch and leave the terminal.
-    ...(process.platform === "linux" && isGnomeWayland(env)
-      ? ["--ozone-platform=x11"]
+    ...(process.platform === "linux"
+      ? [
+          "--disable-gpu",
+          ...(isGnomeWayland(env) ? ["--ozone-platform=x11"] : []),
+        ]
       : []),
     process.argv[2] || ".",
     ...process.argv.slice(3),
