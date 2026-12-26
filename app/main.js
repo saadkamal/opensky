@@ -1062,6 +1062,8 @@ handle("connector", async () => {
         space: "There isn’t enough free space for the ChatGPT connector.",
         changed:
           "The ChatGPT connector didn’t arrive intact, so Opensky threw it away. Try again.",
+        certificate:
+          "Opensky couldn’t verify the server’s certificate. Check this computer’s clock, or ask whoever runs your network.",
       }[error.kind] ||
         "The ChatGPT connector couldn’t be downloaded. Check your internet connection.",
     );

@@ -200,11 +200,13 @@ test("setup replaces a missing, broken or old Codex and keeps a current one", as
   assert.equal(installs.length, 2);
   Object.assign(codex, { works: false, outdated: false });
   await assert.rejects(invoke("connector"), /couldn’t be downloaded/);
+  codex.download.kind = "certificate";
+  await assert.rejects(invoke("connector"), /server’s certificate/);
   codex.download.kind = "space";
   await assert.rejects(invoke("connector"), /enough free space/);
   delete codex.download;
   await invoke("connector");
-  assert.equal(installs.length, 5);
+  assert.equal(installs.length, 6);
 });
 
 test("a partial settings write or failed replacement preserves the saved preferences", async (t) => {
