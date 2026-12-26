@@ -71,6 +71,10 @@ function noTranscript(client, pending) {
 const thinkingBlocks = 60;
 const onsetBlocks = 4;
 const previewBlocks = 15;
+// Early guesses read a clip again after each short gap. Past half a minute,
+// wait for the end instead. A room that never goes quiet can't record forever.
+const guessBlocks = 1500;
+const longestBlocks = 6000;
 // Less sound than this, without any words in it, wasn't somebody speaking.
 const briefBlocks = 15;
 // A computer that needs this many milliseconds for a clip has none to spare for
@@ -95,6 +99,9 @@ class Speech {
     this.start = start;
     this.submit = submit;
     this.late = [];
+    // Set when the longest clip was sent while somebody was still talking. What
+    // they say until they pause belongs to it, so it can't replace it.
+    this.overflow = false;
     this.reset();
   }
   // `complete` says whether these words are a whole built-in command. It must
@@ -238,7 +245,8 @@ class Speech {
   decide() {
     if (this.quiet < this.pauseBlocks || this.loud) return;
     const { pending } = this;
-    if (!pending) return this.hear(true);
+    if (!pending)
+      return this.parts.length > guessBlocks ? undefined : this.hear(true);
     if (!pending.settled || pending.stale) return;
     const { text, error, last } = pending;
     if (text) {
@@ -300,7 +308,13 @@ class Speech {
     if (data.length !== this.rate / 25) return;
     const loud = this.room.loud(data, !this.active && !!this.recognize);
     this.parts.push(data);
-    if (!this.active) {
+    if (this.overflow) {
+      this.parts = this.parts.slice(-14);
+      this.quiet = loud ? 0 : this.quiet + 1;
+      if (this.quiet < thinkingBlocks) return;
+      this.overflow = false;
+      this.quiet = 0;
+    } else if (!this.active) {
       if (this.parts.length > 14) this.parts.shift();
       this.loud = loud ? this.loud + 1 : 0;
       if (this.loud >= onsetBlocks) {
@@ -353,9 +367,11 @@ class Speech {
         this.attempts++;
         this.hear(false);
       }
-      if ((!loud && this.quiet >= limit) || this.parts.length >= 1500)
+      const paused = !loud && this.quiet >= limit;
+      if (paused || this.parts.length >= longestBlocks) {
         this.end();
-      else if (this.recognize) this.decide();
+        this.overflow = !paused;
+      } else if (this.recognize) this.decide();
     }
   }
 }
