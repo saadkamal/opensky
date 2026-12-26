@@ -1,0 +1,16 @@
+name: Why test (temporary)
+on: { push: { branches: [test/why-mac] } }
+permissions: { contents: read }
+jobs:
+  why:
+    strategy: { fail-fast: false, matrix: { part: [1, 2] } }
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts && node node_modules/electron/install.js
+      - run: |
+          for i in 1 2; do ROUNDS=90 N=1 ONLY="hover, then choose|replace text" node tmp-real/actions.js . || f=1; pkill -9 -i electron || true; sleep 3; done; exit ${f:-0}

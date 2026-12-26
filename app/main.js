@@ -2533,7 +2533,7 @@ async function keyboardTarget(signal, check, expected) {
   else if (driver.keyboardTarget) target = await driver.keyboardTarget(signal);
   else return null;
   signal.throwIfAborted();
-  if (!target) throw Error("Paused · The target changed. Ask again.");
+  if (!target) throw (console.log("MAIN WHY 1"), Error)("Paused · The target changed. Ask again.");
   return target;
 }
 // Choosing a screen or pausing ends the previous Windows reader. A picture
@@ -2763,7 +2763,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     // A wait or a workflow lookup can separate the launch from the first
     // input. Check the app again once that input has its own target.
     if (physical && atApp) {
-      if (!atApp()) throw Error("Paused · The target changed. Ask again.");
+      if (!atApp()) throw (console.log("MAIN WHY 2"), Error)("Paused · The target changed. Ask again.");
       atApp = null;
     }
     const checkKeys = async () => {
@@ -2773,7 +2773,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
         process.platform !== "win32" &&
         (await keyboardTarget(signal, check, target)) !== target
       )
-        throw Error(changed);
+        throw (console.log("MAIN WHY changed"), Error)(changed);
       await stays?.();
       // A focus lookup can itself await a helper. Check takeover again.
       await check();
@@ -2786,7 +2786,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
         process.platform === "win32" &&
         (await inFront(both, target)) !== target
       )
-        throw Error(changed);
+        throw (console.log("MAIN WHY changed"), Error)(changed);
       await stays?.();
       checkCapture?.();
     };

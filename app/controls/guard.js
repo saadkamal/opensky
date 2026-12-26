@@ -86,7 +86,8 @@ function repeats(attempt, retry) {
   );
 }
 const asClick = ({ x, y }) => ({ action: "click", x, y });
-const stale = () => {
+const stale = (why) => {
+  console.log("WHY", Math.round(performance.now()), JSON.stringify(why ?? null), Error().stack.split("\n").slice(2, 5).join(" | "));
   throw Error("Paused · The target changed. Ask again.");
 };
 // The same window or control, but its picture changed before anything was sent.
@@ -95,6 +96,7 @@ const stale = () => {
 // lookAgain.
 const redrawn = (step, area = null, lively = false, pressed = false) => {
   const error = Error("Paused · The target changed. Ask again.");
+  console.log("REDRAWN", Math.round(performance.now()), JSON.stringify({ step, area, lively, pressed }));
   throw Object.assign(error, { redrawn: { step, area, lively, pressed } });
 };
 const needsFocus =
@@ -879,7 +881,8 @@ class Guard {
           at[what] - seen[what] > (allowed?.[what] ?? 0);
         const touched = did("clicks") || did("strokes");
         area = keyArea(seen, at, touched);
-        if (area === false) stale();
+        console.log("AIM", step.action, Math.round(performance.now()), JSON.stringify({ seen, at }));
+        if (area === false) stale({ seen, at });
         // They can go on to another box that looks the same. If the app doesn't
         // name it, X11 can still tell that they pressed something after Opensky.
         const { placed } = this;
@@ -1419,6 +1422,7 @@ class Guard {
       same = unchanged(frame);
     }
     const atFirst = same;
+    console.log("AFTER", step.action, Math.round(performance.now()), same);
     // A click can fade something in, such as the ring around a text box. An app
     // that opens draws itself bit by bit, and a text box completes a word. Let it
     // finish, or the next step takes it for a change made by someone else. The
@@ -1730,6 +1734,7 @@ class Guard {
         this.held = null;
       }
     }
+    console.log("AFTER END", step.action, Math.round(performance.now()), JSON.stringify({ same, at, lost }));
     this.cached = { frame, hands, at: captured };
     // Another complete call can arrive in this same model response.
     // Keep its baseline, but never reuse the previous control identities.
