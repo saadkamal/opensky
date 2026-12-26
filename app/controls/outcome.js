@@ -18,7 +18,9 @@ const still = 2; // This many pieces that stayed are where a pane ends.
 // `mouse` is where the person's own rests, if that isn't where Opensky scrolled.
 const cursor = { left: 12, right: 24, above: 16, below: 28 };
 
-function scrollMoved(a, b, { x, y, dy, mouse }) {
+// Returns true if it scrolled and false if it didn't. If much changed there and
+// nobody can tell how far it went, such as after a whole page, returns null.
+function compare(a, b, { x, y, dy, mouse }) {
   if (!a || !b || !(x >= 0 && y >= 0 && x <= 1000 && y <= 1000) || !dy)
     return false;
   const { width, height } = a;
@@ -243,8 +245,7 @@ function scrollMoved(a, b, { x, y, dy, mouse }) {
   // A long scroll leaves less to compare, so the share that fits counts too. On
   // many pages, pictures and ads change meanwhile, and a smaller share fits. It
   // must then be much, in more parts, and far ahead of any other distance.
-  function moved() {
-    const way = Math.sign(dy);
+  function moved(way) {
     const forward = best(way),
       back = best(-way);
     // A page can scroll beside a video. What's around the pointer must take
@@ -271,6 +272,7 @@ function scrollMoved(a, b, { x, y, dy, mouse }) {
       forward.score > second(forward.distance, votes) * 3
     );
   }
+  const way = Math.sign(dy);
   let near = null;
   // Start at the pointer and look outward, also across blank space. Whatever
   // stayed belongs to another pane, or to one that didn't scroll. Stop there.
@@ -285,7 +287,7 @@ function scrollMoved(a, b, { x, y, dy, mouse }) {
   for (let i = 1; open.includes(true); i++) {
     // The first columns can be full of what came into view with a long scroll.
     if (i > 2 && total >= enough) {
-      if (moved()) return true;
+      if (moved(way)) return true;
       near ??= { votes: votes.slice(), total };
     }
     for (const side of [0, 1]) {
@@ -298,14 +300,15 @@ function scrollMoved(a, b, { x, y, dy, mouse }) {
       if (!total) rooms[side] = [top, bottom];
     }
   }
-  return moved();
+  return moved(way) || (near && !moved(-way) ? null : false);
 }
+const scrollMoved = (...pictures) => compare(...pictures) === true;
 function scrollCheck(nativeImage) {
   function decode(frame) {
     const image = nativeImage.createFromDataURL(frame);
     if (image.isEmpty()) return null;
     return { ...image.getSize(), bytes: image.toBitmap() };
   }
-  return (before, after, at) => scrollMoved(decode(before), decode(after), at);
+  return (before, after, at) => compare(decode(before), decode(after), at);
 }
-module.exports = { scrollCheck, scrollMoved };
+module.exports = { compare, scrollCheck, scrollMoved };

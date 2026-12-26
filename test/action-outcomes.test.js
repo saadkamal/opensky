@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { Guard } = require("../app/controls/guard");
-const { scrollMoved } = require("../app/controls/outcome");
+const { compare, scrollMoved } = require("../app/controls/outcome");
 const { unsure } = require("../app/trouble");
 const frame = (shift = 0, side = "all", noise = 0) => {
   const width = 240,
@@ -268,6 +268,29 @@ function desk(read, extra = {}) {
   });
 }
 const noop = async () => {};
+test("the scroll check knows when it can't tell", () => {
+  const page = { left: 0, right: 600 };
+  const list = { x: 200, y: 140, w: 240, h: 120, words: 240, shift: 0 };
+  const at = { x: 500, y: 500, dy: 300 };
+  const before = sheet(page);
+  // Further than the page is high, so nothing on it was there before.
+  assert.equal(compare(before, sheet({ ...page, shift: 5000 }), at), null);
+  assert.equal(compare(before, sheet({ ...page, shift: 90 }), at), true);
+  // It stayed, went the other way, or something else moved.
+  assert.equal(compare(before, sheet(page), at), false);
+  assert.equal(
+    compare(before, sheet({ ...page, shift: 90 }), { ...at, dy: -300 }),
+    false,
+  );
+  assert.equal(
+    compare(
+      sheet({ ...page, list }),
+      sheet({ ...page, list: { ...list, shift: 5000 } }),
+      { ...at, y: 850 },
+    ),
+    false,
+  );
+});
 const down = { action: "scroll", dy: 300 };
 test("a failed wheel action holds back typing even when a clock changes", async () => {
   const guard = desk(async () => "clock", { scrollChanged: () => false });
@@ -286,6 +309,50 @@ test("a failed wheel action holds back typing even when a clock changes", async 
     /Waiting/,
   );
   assert.match(unsure((s) => s, guard.reason).text, /scroll/i);
+});
+test("the AI can go on after scrolls that can't be measured, but not forever", async () => {
+  const scroll = async (guard, result, step = down) => {
+    guard.scrollChanged = () => result;
+    await guard.observe("page " + result);
+    await guard.before(step, noop);
+    return guard.after(step, null, {
+      settle: true,
+      hand: { scroll: { x: 500, y: 500 } },
+    });
+  };
+  const make = () => desk(async () => "changed", { scrollChanged: () => null });
+  const guard = make();
+  for (let round = 0; round < 2; round++) {
+    for (let i = 0; i < 5; i++) {
+      assert.match(await scroll(guard, null), /changed.*Look where it is now/);
+      // The AI's answer can stand, but nothing is confirmed.
+      assert.deepEqual([guard.unverified, guard.doubtful], [true, false]);
+    }
+    // One that is sure starts again.
+    if (round) break;
+    await scroll(guard, true);
+    assert.deepEqual([guard.unverified, guard.doubtful], [false, false]);
+  }
+  assert.match(await scroll(guard, null), /Do not repeat this input/);
+  assert.equal(guard.doubtful, true);
+  await assert.rejects(scroll(guard, null), /no visible effect/);
+
+  // A pane that stayed the same pauses the second time, as before.
+  const stuck = make();
+  assert.match(await scroll(stuck, false), /Do not repeat this input/);
+  assert.equal(stuck.doubtful, true);
+  await assert.rejects(scroll(stuck, null), /no visible effect/);
+
+  // Other steps in the same call still wait for a new look.
+  const held = make();
+  await held.observe("first");
+  await held.before(down, noop);
+  const next = { action: "type", text: "private" };
+  const said = await held.after(down, next, {
+    hand: { scroll: { x: 500, y: 500 } },
+  });
+  assert.match(said, /Remaining actions were skipped/);
+  await assert.rejects(held.before(next, noop), /Waiting/);
 });
 test("a late scroll is verified with reads only", async () => {
   let reads = 0;

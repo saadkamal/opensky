@@ -1958,11 +1958,11 @@ const ranHere = (request) =>
   !!request && (request.number !== undefined || isWorkflow(request.text));
 function finish(message, kind = "done") {
   clearThinkingBar();
-  if (guard.unverified || guard.unverifiedClick) {
+  const here =
+    lesson || request === null || (!request && voice) || ranHere(request);
+  if (guard.doubtful || (here && guard.unverified)) {
     kind = "notice";
     // It held the rest back, because the keys would have gone somewhere else.
-    const here =
-      lesson || request === null || (!request && voice) || ranHere(request);
     if (here) request = null;
     else if (request) request.inspect = true;
     message =
