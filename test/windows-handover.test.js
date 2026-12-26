@@ -345,6 +345,7 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
         set asks(value) { config.reviewMode = value; },
         set previous(value) { previous = value; },
         get voice() { return voice; },
+        get connected() { return !!live; },
       };`,
     [
       "require",
@@ -419,6 +420,41 @@ test("Windows distinguishes listening from a Live request on the same screen str
     ["frame", "request"],
     ["frame", undefined],
   ]);
+});
+
+test("a connection that drops after the answer doesn’t replace it with a problem", async (t) => {
+  const lost = "Gemini Live disconnected. Start again to reconnect.";
+  const desk = desktop(t);
+  const connected = () => {
+    const client = desk.api.liveVideo();
+    client.voiceReady = async () => {};
+    return client;
+  };
+  connected().fail(lost);
+  assert.deepEqual(desk.ended, []);
+  assert.equal(desk.api.connected, false, "the next request connects again");
+  // During a request or a conversation, people have to know.
+  const working = connected();
+  desk.api.busy = true;
+  working.fail(lost);
+  assert.deepEqual(ends(desk), ["notice"]);
+  const listening = connected();
+  await desk.api.listen();
+  assert.equal(desk.api.voice, true);
+  listening.fail(lost);
+  assert.equal(desk.api.voice, false);
+  assert.deepEqual(ends(desk), ["notice", "notice"]);
+});
+
+test("voice doesn’t start listening on a connection that just dropped", async (t) => {
+  const desk = desktop(t);
+  const client = desk.api.liveVideo();
+  client.voiceReady = async () => {};
+  // It connects, and drops while the window underneath gets the keyboard back.
+  desk.driver.cloaked = () => client.fail("Gemini Live connection timed out.");
+  await desk.api.listen();
+  assert.equal(desk.api.voice, false);
+  assert.deepEqual(ends(desk), ["notice"]);
 });
 
 test("a paused local lookup cannot start a new AI request", async (t) => {

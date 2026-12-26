@@ -262,6 +262,7 @@ let bar,
   escapeTime = 0,
   escapeTimer,
   idleTimer,
+  dropped, // Why the last connection ended while nothing was going on.
   clearMarks,
   stopActiveWatch;
 // A custom port means someone runs their own speech server.
@@ -3258,7 +3259,7 @@ function connect() {
         beforeNextStep = showStop();
     }, 600);
   }
-  return (live = new Client(key, {
+  const client = new Client(key, {
     prepare,
     tr: trace,
     provider: mode,
@@ -3391,7 +3392,13 @@ function connect() {
       clearThinkingBar();
       return hide ?? showStop();
     },
-    error: stop,
+    error: (message) => {
+      if (busy || voice) return stop(message);
+      // Nobody asked for anything. An answer stays, and the next request
+      // connects again.
+      dropped = message;
+      if (live === client) live = null;
+    },
     status: (text) => {
       if (text === "Listening…") {
         // New speech interrupts the previous task before it can finish and
@@ -3453,7 +3460,8 @@ function connect() {
       return frame;
     },
     arm,
-  }));
+  });
+  return (live = client);
 }
 ipcMain.handle("settings", (event) => {
   if (ours(event)) return settings();
@@ -3604,6 +3612,11 @@ async function startListening(requested, automatic) {
     stop("Paused · Click the window you want to use, then try again.");
     return;
   }
+  // The connection can drop while the window gets the keyboard back.
+  if (live !== client) {
+    stop(dropped);
+    return;
+  }
   voice = true;
   ui("busy", false);
   presence?.setToolTip(listeningTip());
@@ -3619,13 +3632,6 @@ ipcMain.on("warm", () => {
     return;
   try {
     const candidate = connect();
-    const report = candidate.error;
-    candidate.error = (message) => {
-      if (busy || voice) report(message);
-      else if (live === candidate) {
-        live = null;
-      }
-    };
     idleTimer = setTimeout(() => {
       if (live === candidate) {
         candidate.close();
