@@ -6,6 +6,7 @@ const {
   validateModel,
   local,
   longPause,
+  nextLook,
 } = require("../app/commands");
 const Live = require("../app/realtime");
 class Socket extends EventEmitter {
@@ -83,11 +84,15 @@ test("an AI can't click a named target without saying where it is", () => {
   const steps = (...list) => list.map((s) => ({ effect: "none", ...s }));
   for (const action of ["click", "double_click", "right_click"]) {
     const named = { action, text: "YouTube" };
-    for (const before of [[], [{ action: "press", text: "tab" }]])
+    for (const before of [[], [{ action: "wait", ms: 200 }]])
       assert.throws(() => validateModel(steps(...before, named)), {
         message: "Invalid position",
         hint: /^Give x and y from 0 to 1000/,
       });
+    // It can't know yet where a later one will be. That one isn't sent.
+    const field = { action: "click", x: 300, y: 200 };
+    const plan = steps(field, { action: "type", text: "Ana" }, named);
+    assert.equal(nextLook(validateModel(plan)), 2);
     // With a place, right after its own move, or meant for the pointer itself.
     validateModel(steps({ ...named, x: 50, y: 60 }));
     validateModel(steps({ action: "move", x: 50, y: 60 }, named));

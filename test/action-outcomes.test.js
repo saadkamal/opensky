@@ -144,6 +144,14 @@ test("the scroll check gives up in time, so Stop still works", (t) => {
   assert.equal(compare(...pictures), true);
   step = 300;
   assert.equal(compare(...pictures), null);
+  // Lines that repeat can look like a scroll the other way so far. That isn't
+  // sure either.
+  const rows = (shift, loaded) =>
+    sheet({ left: 0, right: 600, shift, loaded, box, period: 7 });
+  const alike = [rows(0, 0), rows(20, 9000), { x: 500, y: 500, dy: 300 }];
+  assert.equal(compare(...alike), null);
+  step = 0;
+  assert.equal(compare(...alike), null);
 });
 test("a page that scrolls beside a video isn't a scroll of the video", () => {
   const box = { x: 200, w: 200, h: 400, every: 400, fixed: true };
