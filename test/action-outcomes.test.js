@@ -132,6 +132,19 @@ test("a long scroll is noticed on a page where pictures and ads change", () => {
       assert.equal(scrollMoved(before, other, at), false, why);
     }
 });
+test("the scroll check gives up in time, so Stop still works", (t) => {
+  // It has to go far from the pointer here before it can tell.
+  const box = { x: 200, w: 200, h: 340, every: 400 };
+  const page = (shift, loaded) =>
+    sheet({ left: 0, right: 600, shift, loaded, box });
+  const pictures = [page(0, 0), page(150, 9000), { x: 500, y: 500, dy: 300 }];
+  let now = 0,
+    step = 0;
+  t.mock.method(performance, "now", () => (now += step));
+  assert.equal(compare(...pictures), true);
+  step = 300;
+  assert.equal(compare(...pictures), null);
+});
 test("a page that scrolls beside a video isn't a scroll of the video", () => {
   const box = { x: 200, w: 200, h: 400, every: 400, fixed: true };
   const page = (shift, loaded) =>
