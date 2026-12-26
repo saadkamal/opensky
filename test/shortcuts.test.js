@@ -256,6 +256,15 @@ test("spoken modifiers keep an exact shortcut local without widening the model c
     ["press option arrow right", "alt+right"],
     ["press Ctrl page down", "ctrl+pagedown"],
     ["press command .", "primary+."],
+    ["Press Ctrl-C.", "ctrl+c"],
+    ["Hey Opensky, press Command-Shift-P", "primary+shift+p"],
+    ["Press Control-Shift T.", "ctrl+shift+t"],
+    ["Press Alt-Tab, please.", "alt+tab"],
+    ["Press Page-Down.", "pagedown"],
+    ["press ctrl+page-down", "ctrl+pagedown"],
+    // Here the hyphen is the key itself.
+    ["Press Ctrl -.", "ctrl+-"],
+    ["press ctrl+-", "ctrl+-"],
   ]) {
     assert.deepEqual(local(input), { action: "press", text }, input);
   }
@@ -266,12 +275,19 @@ test("spoken modifiers keep an exact shortcut local without widening the model c
     "press control a and click",
     "don't press command a",
     "press ctrl ++ a",
+    "press a-b",
+    "press ctrl-",
+    "press ctrl--c",
+    "press ctrl-c and click",
+    "don't press ctrl-c",
   ])
     assert.equal(local(input), undefined, input);
-  assert.throws(
-    () => validate([{ action: "press", text: "command a" }]),
-    /Unsupported shortcut/,
-  );
+  for (const text of ["command a", "ctrl-c"])
+    assert.throws(
+      () => validate([{ action: "press", text }]),
+      /Unsupported shortcut/,
+      text,
+    );
   assert.deepEqual(local("type press Command A"), {
     action: "type",
     text: "press Command A",

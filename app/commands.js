@@ -210,7 +210,10 @@ function local(input, language, platform = process.platform) {
     if (!chord) continue;
     // Speech often omits the plus signs. Only split leading modifiers,
     // leaving names like "page down" and the model's grammar intact.
-    let press = normalizeShortcut(chord[1]);
+    // A hyphen between words joins them, as in "Ctrl-C" or "Page-Down".
+    let press = normalizeShortcut(
+      chord[1].replace(/([a-z])-(?=[a-z0-9])/gi, "$1 "),
+    );
     if (!press.includes("+") && press.includes(" ")) {
       const words = press.split(" ");
       const modifiers = [];
