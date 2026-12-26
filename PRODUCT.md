@@ -496,7 +496,7 @@ Opensky understands many short requests by itself. They run at once, don’t nee
 | **CMD-4** | What comes after `type` is typed as it is, even if it looks like a command. |
 | **CMD-5** | “A little more” only works within 15 seconds of scrolling, and it scrolls the same way. |
 | **CMD-6** | `open` only starts apps on a fixed list. Opensky never searches for a program by a name it was given. For an unlisted app, the AI can use a clearly identified icon on the screen or explain the limit. On Windows, `open chrome` checks Chrome’s standard system folders first, then the current user’s installation. On Linux it starts Google Chrome, or Chromium if Chrome isn’t installed, and `open settings` follows the desktop in use. A local launch says **Done** only if Opensky can identify the requested app in front. Otherwise it asks **Did that work?** without taking a picture or trying again. |
-| **CMD-7** | “Press Command A”, “Press Command+A” and “Press Command-A” mean the same local shortcut. A shortcut must end with exactly one key, which can have a name like “Page Down”. |
+| **CMD-7** | “Press Command A”, “Press Command+A” and “Press Command-A” mean the same local shortcut. A shortcut must end with exactly one key, which can have a name like “Page Down”. “Press Next” means a button on the screen, so it goes to your AI. |
 | **CMD-8** | Sentence endings such as 。, ！ and ？ work on complete commands. A period that names a key, as in `press primary+.`, stays part of the shortcut. In Chinese, “往上滑” and “往下滑” scroll up and down locally. Spanish “Desplázate hacia abajo” and “Desplázate hacia arriba” stay local when Whisper writes the verb as “desplazate” or “desplásate”. Only complete commands match. |
 
 ### Screens

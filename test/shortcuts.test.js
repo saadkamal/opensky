@@ -247,6 +247,22 @@ test("press commands accept key aliases and stay strict about non-chords", () =>
   for (const input of ["press enter then click", "press shift", "press f5"])
     assert.equal(local(input), undefined, input);
 });
+test("“Press Next” means a button, not the Page Down key", () => {
+  for (const input of [
+    "Press Next.",
+    "press next",
+    "Hey Opensky, please press Next",
+    "press prior",
+  ])
+    assert.equal(local(input), undefined, input);
+  assert.deepEqual(local("press page down"), {
+    action: "press",
+    text: "pagedown",
+  });
+  // An AI can still use the key's other name.
+  const [step] = validate([{ action: "press", text: "next" }]);
+  assert.equal(step.text, "pagedown");
+});
 test("spoken modifiers keep an exact shortcut local without widening the model contract", () => {
   for (const [input, text] of [
     ["Press Command A", "primary+a"],

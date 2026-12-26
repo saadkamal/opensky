@@ -198,6 +198,9 @@ function local(input, language, platform = process.platform) {
   }
   const step = shortcut(text, platform);
   if (step) return step;
+  // A person who says "Press Next" means a button. These names for Page Down
+  // and Page Up are only for shortcuts that a model writes.
+  if (/^press (?:next|prior)$/.test(text)) return;
   // Keep punctuation keys (press primary+.) intact and accept key aliases.
   // Normalize and validate each candidate in order: the raw text, then
   // prefixes stripped with the literal period kept, then the spoken form.
