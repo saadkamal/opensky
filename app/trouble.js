@@ -21,17 +21,22 @@ function googleLocationError(reason) {
 // Technical reasons for the AI, or for a log. People get normal words instead.
 // The AI sent something that isn’t a plan, or nothing at all.
 const unusable =
-  /^(?:Invalid (?:region|position|text|response from|tool arguments|(?:local )?model response|OpenAI Realtime response|(?:Gemini Live|Realtime) tool call)|Unsupported tool request|Unknown tool|Expected 1–\d+ actions|A pointing request can only|The model (?:sent an invalid response|stream failed|response (?:ended early|was too large))|No (?:answer|response) from|Missing local model response|The local model didn’t return valid JSON)/;
+  /^(?:Invalid (?:region|position|text|response from|tool arguments|(?:local )?model response|OpenAI Realtime response|(?:Gemini Live|Realtime) tool call)|Unsupported tool request|Unknown tool|Expected 1–\d+ actions|A pointing request can only|The model (?:sent an invalid response|stream failed|response (?:ended early|was too large))|No (?:answer|response) from|Missing local model response|The local model (?:didn’t return valid JSON|stopped before finishing))/;
 // Somebody can ask for these as well, such as an unknown shortcut.
 const impossible =
   /^(?:Unsupported (?:action|app|shortcut)|Invalid scroll amount|Record 1–15 seconds)/;
 const unseen =
   /^(?:Missing (?:Gemini Live screen frame|screen image)|No screen image from the desktop|Expected a PNG screenshot|(?:Gemini Live|MiniCPM) needs a|Cannot check the current screen)/;
 
+// The service or its program stopped, and neither the internet, the key nor the
+// sign-in has to do with it.
+const silent = /^(?:Gemini Live stopped|Codex disconnected)/;
+
 function kind(message, connection) {
   if (unusable.test(message)) return "unusable";
   if (impossible.test(message)) return "impossible";
   if (unseen.test(message)) return "unseen";
+  if (silent.test(message)) return "failed";
   if (/microphone/i.test(message)) return "microphone";
   if (/Accessibility in Settings/.test(message)) return "access";
   if (/Windows blocked input/.test(message)) return "protected";
@@ -174,6 +179,12 @@ function trouble(message, { connection, platform, tr, original = message }) {
       text: ["ollama", "studio", "minicpm"].includes(connection)
         ? "Check that {service} is open on {computer}."
         : "Check that it’s on and on the same network as {computer}.",
+      left: another,
+      right: retry,
+    },
+    failed: {
+      title: "That didn’t work",
+      text: "{service} isn’t answering. Try again soon.",
       left: another,
       right: retry,
     },

@@ -818,6 +818,75 @@ test("Gemini Live keeps other close reasons private and ignores a late rejection
   await pending;
   assert.deepEqual(errors, []);
 });
+// What Google really sends when it ends a conversation, as developers report it.
+test("Gemini Live tells a used-up quota and a failing service from a lost connection", async (t) => {
+  const quota =
+    "You exceeded your current quota, please check your plan and billing details.";
+  for (const [code, reason, id] of [
+    [1011, quota, "limit"],
+    [1011, "Resource has been exhausted (e.g. check quota).", "limit"],
+    [1011, "Your prepayment credits are depleted.", "limit"],
+    [1011, "Internal error encountered.", "failed"],
+    [1011, "The service is currently unavailable.", "failed"],
+    [1007, "Request contains an invalid argument.", "failed"],
+    [1008, "Operation is not implemented, or supported, or enabled.", "failed"],
+    [1008, "BidiGenerateContent session not found or expired", "failed"],
+    [1007, "API key not valid. Please pass a valid API key.", "key"],
+    [1008, "Your project has been denied access.", "key"],
+    [1008, "", "key"],
+    [1001, "", "failed"],
+    // Nobody said goodbye.
+    [1006, "", "offline"],
+    [undefined, undefined, "offline"],
+  ])
+    for (const provider of ["gemini", "routerlive"]) {
+      const { bot, errors } = setup(t, provider);
+      const ws = await start(bot);
+      ws.emit("close", code, reason && Buffer.from(reason));
+      assert.equal(errors.length, 1);
+      assert(!reason || !errors[0].includes(reason), "it stays private");
+      for (const locale of ["en", "ko", "zh-Hans", "zh-Hant"]) {
+        const tr = (text, values) => translate(locale, text, values);
+        const page = trouble(errors[0], { connection: provider, tr });
+        assert.equal(page.id, id, `${code} ${reason}`);
+        if (locale !== "en") assert.doesNotMatch(page.text, /Try again|Check/);
+      }
+    }
+});
+test("an error during a Gemini Live request is a limit only if it says so", async (t) => {
+  const failed = (error) => ({
+    type: "response.done",
+    response: { status: "failed", status_details: { error } },
+  });
+  for (const [provider, event, id] of [
+    ["routerlive", { type: "error", error: { code: 429 } }, "limit"],
+    [
+      "routerlive",
+      { type: "error", error: { code: "insufficient_quota" } },
+      "limit",
+    ],
+    ["routerlive", failed({ code: "rate_limit_exceeded" }), "limit"],
+    [
+      "routerlive",
+      { type: "error", error: { type: "server_error", message: "Oops" } },
+      "failed",
+    ],
+    ["routerlive", { type: "error" }, "failed"],
+    ["routerlive", failed(), "failed"],
+    ["gemini", { error: { code: 429, status: "RESOURCE_EXHAUSTED" } }, "limit"],
+    ["gemini", { error: { code: 500, message: "Internal" } }, "failed"],
+  ]) {
+    const { bot, errors } = setup(t, provider);
+    const ws = await start(bot);
+    ws.message(event);
+    const page = trouble(errors[0], {
+      connection: provider,
+      tr: (text) => text,
+    });
+    assert.equal(page.id, id, JSON.stringify(event));
+    assert.equal(page.right.act, id === "limit" ? "setup:ai" : "retry");
+  }
+});
 test("Gemini Live keeps key guidance for authentication failures", async (t) => {
   for (const provider of ["gemini", "routerlive"]) {
     for (const statusCode of [401, 403]) {
