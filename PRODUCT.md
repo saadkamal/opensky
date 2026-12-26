@@ -1021,6 +1021,7 @@ Things go wrong: the internet drops, a key expires, a plan runs out. Opensky say
 | You reached your plan’s limit | Use another AI |
 | ChatGPT signed you out | Sign in |
 | Your Codex is too old for the ChatGPT model | Let Opensky add its own copy |
+| The AI’s service fails, or ChatGPT’s connector stops | Try again, or use another AI. It isn’t shown as a problem with your internet, key or sign-in |
 | Your server doesn’t answer, or answers with an error of its own | Try again, or use another AI |
 | Voice stopped or couldn’t start | Try again, or type |
 | The speech server you run yourself drops the connection before it answers | Restart it, then try again |

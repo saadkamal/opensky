@@ -13,7 +13,13 @@ const {
 } = require("./commands");
 const { matchLabel, readWords } = require("./pointing");
 const { isLoud } = require("./speech");
-const { google, router, nextStep, spokenAgain } = require("./gemini-wire");
+const {
+  google,
+  router,
+  usedUp,
+  nextStep,
+  spokenAgain,
+} = require("./gemini-wire");
 const { liveModels } = require("./providers");
 const { untrusted } = require("./certificates");
 const { googleLocationError } = require("./trouble");
@@ -51,6 +57,21 @@ function openingFailure(code) {
     default:
       return "Gemini Live connection failed. Try again.";
   }
+}
+
+const limitReached = "Gemini Live rate limit reached. Try again shortly.";
+const stopped = "Gemini Live stopped. Try again soon.";
+// Why a conversation ended. A used-up quota comes with the same code as any
+// other failure at Google, so only the reason tells them apart.
+function ending(code, reason, model) {
+  if (usedUp(reason)) return limitReached;
+  const refused = code === 1007 || code === 1008;
+  if (refused && !/invalid argument|not implemented|session not/i.test(reason))
+    return "Check your API key and access to " + model + ".";
+  // 1006 means that the connection broke off without a word.
+  return code && code !== 1006
+    ? stopped
+    : "Gemini Live disconnected. Start again to reconnect.";
 }
 
 // One capture at a time. Skip unchanged background frames.
@@ -232,7 +253,7 @@ class Gemini {
             401: "Check your Gemini Live provider key.",
             402: "OpenRouter needs more credits.",
             403: "Check your API key and access to this Live model.",
-            429: "Gemini Live rate limit reached. Try again shortly.",
+            429: limitReached,
             503: "Gemini Live is temporarily unavailable. Try again shortly.",
           }[res.statusCode] ||
             "Gemini Live refused the connection (" + res.statusCode + ").",
@@ -244,11 +265,7 @@ class Gemini {
           const message = googleLocationError(reason?.toString());
           if (message) return fail(this.tr?.(message) ?? message);
         }
-        fail(
-          code === 1008 || code === 1007
-            ? "Check your API key and access to " + this.model + "."
-            : "Gemini Live disconnected. Start again to reconnect.",
-        );
+        fail(ending(code, String(reason ?? ""), this.model));
       });
       ws.on("message", (data) => {
         if (!current()) return;
@@ -258,10 +275,7 @@ class Gemini {
         } catch {
           return fail("Invalid Gemini Live message.");
         }
-        if (event.error)
-          return fail(
-            "Gemini Live request failed. Check model access and quota.",
-          );
+        if (event.error) return fail(event.limit ? limitReached : stopped);
         if (event.setup) return setup();
         if (event.ready && !this.ready) {
           clearTimeout(this.timeout);

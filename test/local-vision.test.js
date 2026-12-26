@@ -259,6 +259,12 @@ test("LocalVision ignores parseable steps when generation stopped early", async 
     assert.deepEqual(errors, [
       "The local model stopped before finishing its reply.",
     ]);
+    // The server is on, so nobody has to check that.
+    for (const connection of ["ollama", "studio", "here"])
+      assert.equal(
+        trouble(errors[0], { connection, tr: (text) => text }).id,
+        "unusable",
+      );
   }
 });
 
