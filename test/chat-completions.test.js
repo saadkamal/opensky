@@ -689,10 +689,8 @@ for (const streamed of [false, true]) {
       ]);
       const saved = [{ content: "Saved" }, "stop"];
       const log = await answered([...replies, saved], { streamed });
-      // An empty reply after a click is no mistake. The AI is finished.
-      const [acts, done] =
-        why === "an empty answer" ? [[100], ["Done"]] : [right, ["Saved"]];
-      assert.deepEqual([log.errors, log.acts, log.done], [[], acts, done], why);
+      const { errors, acts, done } = log;
+      assert.deepEqual([errors, acts, done], [[], right, ["Saved"]], why);
       // It hears why, on the same screen, and never what it sent.
       assert.deepEqual(log.sent[1].slice(0, -1), log.sent[0], why);
       assert.match(
@@ -702,15 +700,21 @@ for (const streamed of [false, true]) {
       assert.doesNotMatch(JSON.stringify(log.sent), /private words/);
 
       for (const before of [[], [planned("first", clickAt(100))]]) {
-        const start =
-          why === "an empty answer" ? "a plan that was cut off" : why;
         const twice = await answered(
-          [...before, unusable[start]("a"), wrong("b"), saved],
-          { streamed },
+          [...before, wrong("a"), wrong("b"), saved],
+          {
+            streamed,
+          },
         );
         assert.equal(twice.sent.length, before.length + 2, why);
-        assert.equal(twice.errors.length, 1, why);
         assert.deepEqual(twice.acts, before.length ? [100] : [], why);
+        // Silence after a step that worked can mean that the AI is finished.
+        if (before.length && why === "an empty answer") {
+          assert.deepEqual([twice.errors, twice.done.length], [[], 1]);
+          assert.match(twice.done[0], /can’t tell if it’s finished/);
+          continue;
+        }
+        assert.equal(twice.errors.length, 1, why);
         assert.deepEqual(twice.done, [], why);
       }
     }

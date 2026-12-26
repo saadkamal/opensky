@@ -199,6 +199,11 @@ class ChatCompletions {
       let box,
         correctionRound,
         acted = false;
+      const cannotTell = () => {
+        this.unfinished = null;
+        this.remember(text, unsure);
+        this.done(this.tr?.(unsure) ?? unsure);
+      };
       for (let i = 0; i < maxRounds; i++) {
         // A correction keeps the original screen binding and input baseline.
         if (i !== correctionRound) this.arm();
@@ -272,12 +277,12 @@ class ChatCompletions {
           } else {
             const { content } = message;
             answer = typeof content === "string" && content.trim() && content;
-            // After a step that worked, an AI can have nothing to add.
-            if (!answer && acted && i !== correctionRound) answer = "Done";
+            // Asked again after a step that worked, it still has nothing to say.
+            if (!answer && acted && i === correctionRound) return cannotTell();
             if (!answer)
               throw new InvalidPlan(
                 "No answer from this model.",
-                "Answer in text or call desktop.",
+                "If the request is finished, say what you did or answer the question. If it isn’t, call desktop.",
               );
           }
         } catch (error) {
@@ -321,11 +326,7 @@ class ChatCompletions {
           (movesOn(steps) ||
             (steps.length === 1 && steps[0].action === "click")) &&
           past.slice(-known).every(same);
-        if (known >= (inARow ? mostInARow : mostRepeats)) {
-          this.unfinished = null;
-          this.remember(text, unsure);
-          return this.done(this.tr?.(unsure) ?? unsure);
-        }
+        if (known >= (inARow ? mostInARow : mostRepeats)) return cannotTell();
         const result = box
           ? "Read only. No input sent."
           : await view.act(next.steps);

@@ -141,7 +141,7 @@ With every step, the AI must also say what the step causes: pay, delete, send, m
 
 Except in a live conversation, an AI gets one chance to correct a plan that Opensky can’t run, such as one with an app that isn’t on the list, a position outside the screen, a missing effect, too many steps or a close-up that isn’t possible. Opensky discards the entire plan before any action runs and tells the AI what was wrong. After a plan that can run, the AI gets a new chance for a later mistake. Two mistakes in a row end the request. The correction uses the same screen and counts toward the 20 rounds. Stop and the usual target checks still apply.
 
-An AI behind an API key or your own server can also correct a reply that was cut off, is empty or has a broken or unknown call. An empty reply after a step that worked means that the AI is finished. A call that Opensky has seen before and a reply that the AI’s safety filter blocked always end the request.
+An AI behind an API key or your own server can also correct a reply that was cut off, is empty or has a broken or unknown call. If a step worked and the AI then sends an empty reply twice, Opensky says that it can’t tell if the task is finished. It never calls that done. A call that Opensky has seen before and a reply that the AI’s safety filter blocked always end the request.
 
 ### Rules
 
