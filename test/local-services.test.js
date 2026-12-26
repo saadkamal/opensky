@@ -114,6 +114,31 @@ test("a speech server that stops isn’t shown as a lost connection to the AI", 
     }
 });
 
+// The private AI stops for want of memory. Speech is another program, so closing
+// other apps because of it would be the wrong advice.
+test("any speech problem is about speech, also with the private AI", async () => {
+  const { message: rejected } = await transcribe(
+    wav,
+    async () => ({ ok: false }),
+    new AbortController().signal,
+    "en",
+  ).catch((error) => error);
+  assert.match(rejected, /^Local speech recognition failed/);
+  for (const message of [
+    rejected,
+    "Voice couldn’t start. Try again, or reopen Opensky. You can still type.",
+    "Voice stopped unexpectedly. Try again.",
+  ])
+    for (const connection of ["here", "ollama", "custom", "openai"])
+      for (const locale of ["en", "ko", "zh-Hans", "zh-Hant"]) {
+        const tr = (text, values) => translate(locale, text, values);
+        const page = trouble(message, { connection, platform: "darwin", tr });
+        assert.equal(page.text, tr(message), connection);
+        if (locale !== "en") assert.notEqual(page.text, message, locale);
+        assert.equal(page.right.act, "retry");
+      }
+});
+
 test("Whisper can time out while reading the response body", async () => {
   const request = async () => ({
     ok: true,
