@@ -8,7 +8,12 @@ const {
   pointTarget,
   findLabel,
 } = require("./map");
-const { referenceStep, usesReference } = require("../commands");
+const {
+  mutates,
+  nextLook,
+  referenceStep,
+  usesReference,
+} = require("../commands");
 const { unsupported } = require("../window-only");
 const { cost, needsHand } = require("./cost");
 
@@ -51,20 +56,9 @@ function needsReview(step) {
   if (step.action === "press") return !safeKey.test(step.text);
   return ["record", "copy_region", "type"].includes(step.action);
 }
-const mutates = (s) =>
-  s.action.includes("click") ||
-  ["type", "press", "scroll", "open"].includes(s.action);
-// The result of a click, scroll or app change cannot be the picture used to
-// choose a subsequent point. So a plan runs up to that click, and the AI looks
-// again before it decides about the rest.
 function upToNextLook(steps) {
-  let changes = false;
-  const end = steps.findIndex((step) => {
-    if (changes && step.action.includes("click")) return true;
-    changes ||= mutates(step);
-    return false;
-  });
-  if (end < 0) return { steps };
+  const end = nextLook(steps);
+  if (end === steps.length) return { steps };
   return {
     steps: steps.slice(0, end),
     note: `Step ${end + 1} and later were not sent. A click needs a picture from after the last change. Inspect the new image and decide about the rest again.`,

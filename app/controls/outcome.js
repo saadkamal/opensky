@@ -291,7 +291,7 @@ function compare(a, b, { x, y, dy, mouse }) {
     if (i > 2 && total >= enough) {
       if (moved(way)) return true;
       near ??= { votes: votes.slice(), total };
-      if (performance.now() - began > patience) break;
+      if (performance.now() - began > patience) return null;
     }
     for (const side of [0, 1]) {
       const left = start + (side ? i : -i) * wide;

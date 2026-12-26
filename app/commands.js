@@ -554,6 +554,21 @@ function validate(steps) {
   }
   return steps;
 }
+const mutates = (s) =>
+  s.action.includes("click") ||
+  ["type", "press", "scroll", "open"].includes(s.action);
+// The result of a click, scroll or app change cannot be the picture used to
+// choose a subsequent point. So a plan runs up to that click, and the AI looks
+// again before it decides about the rest.
+function nextLook(steps) {
+  let changes = false;
+  const end = steps.findIndex((step) => {
+    if (changes && step.action.includes("click")) return true;
+    changes ||= mutates(step);
+    return false;
+  });
+  return end < 0 ? steps.length : end;
+}
 // Only model tool calls must declare an effect. Opensky's own commands
 // are checked locally without a model supplying their consequences.
 function validateModel(steps) {
@@ -562,8 +577,9 @@ function validateModel(steps) {
     throw new InvalidEffect("The model sent an invalid response.");
   // A click without a place lands wherever the person's mouse is. If it names
   // a target, that isn't what the AI meant, unless it moved there itself.
+  // Later clicks can't have a place yet. They aren't sent.
   let moved = false;
-  for (const { action, x, text } of steps) {
+  for (const { action, x, text } of steps.slice(0, nextLook(steps))) {
     const named = typeof text === "string" && text.trim();
     if (action.includes("click") && x == null && named && !moved)
       throw new InvalidPosition("Invalid position");
@@ -600,6 +616,8 @@ module.exports = {
   modelTool,
   validate,
   validateModel,
+  mutates,
+  nextLook,
   tool,
   maxSteps,
   maxRounds,
