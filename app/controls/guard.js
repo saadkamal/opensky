@@ -174,6 +174,8 @@ const left = (from, to) =>
 // A spreadsheet edits a cell in a box of its own, right on top of the cell.
 const elsewhereNow = (from, to) =>
   left(from, to) && (!sameWindow(from, to) || !overlap(from.field, to.field));
+// This many scrolls in a row can change what's there without a clear direction.
+const mostUnclear = 5;
 const keys = (step) => step.action === "type" || step.action === "press";
 const kindOf = ({ action, text }) =>
   action === "press" ? "press " + String(text).trim().toLowerCase() : action;
@@ -276,7 +278,8 @@ class Guard {
     this.awaited = null;
     this.lost = this.unseen = this.strayed = false;
     this.skipped = this.unplaced = this.answered = this.unfinished = false;
-    this.looks = 0;
+    this.looks = this.unclear = 0;
+    this.unmeasured = false;
     // Where Opensky's own click put the cursor, while nothing can have moved it.
     this.placed = null;
     // The text or key that still has to get through before that counts again.
@@ -664,12 +667,20 @@ class Guard {
     if (!seen || (seen === "elsewhere" && this.unverified)) return;
     this.awaited = this.reason = null;
     this.unverified = this.unverifiedClick = this.unseen = false;
+    this.unmeasured = false;
     // After a click or a key, something else can have changed meanwhile. Only
     // text or a scroll that is there for sure lets the AI do the same again.
     if (seen === "certain") {
       this.retry = null;
       this.stalled = [];
+      this.unclear = 0;
     }
+  }
+  // Whether to ask the person if the last step worked. The AI saw what a scroll
+  // changed before it finished, so its answer can stand.
+  get doubtful() {
+    const unclear = this.unmeasured && !this.lost;
+    return (this.unverified && !unclear) || this.unverifiedClick;
   }
   // Whether nothing shows yet for the last step.
   get uncertain() {
@@ -1387,16 +1398,24 @@ class Guard {
       // The text goes on from there, so look for it in the whole window.
       if (tiny(field)) field = overlap(frame, everything);
     }
-    const unchanged = (frame) =>
-      frame === earlier ||
-      (local && this.patchMatches(earlier, frame, step)) ||
-      (scrolling &&
-        !this.scrollChanged(earlier, frame, {
+    // Null if much changed where it scrolled, but nobody can tell how far.
+    let scrolled = false;
+    const unchanged = (frame) => {
+      scrolled =
+        !!scrolling &&
+        frame !== earlier &&
+        this.scrollChanged(earlier, frame, {
           ...scrolling,
           mouse: scrolling.mouse?.(),
           dy: step.dy,
-        })) ||
-      (field && !this.leftText(earlier, frame, field, step.text));
+        });
+      return (
+        frame === earlier ||
+        (local && this.patchMatches(earlier, frame, step)) ||
+        (scrolling && !scrolled) ||
+        (field && !this.leftText(earlier, frame, field, step.text))
+      );
+    };
     let frame = await next();
     let same = unchanged(frame);
     // If pictures are late, the first one can still be from before.
@@ -1680,12 +1699,24 @@ class Guard {
             return local ? "elsewhere" : "here";
           }
         : null;
+    // A long scroll can leave nothing to compare. The AI sees where it went, so
+    // it may go on, but not forever.
+    const unmeasured = same && scrolled === null;
+    this.unclear = unmeasured ? this.unclear + 1 : same ? this.unclear : 0;
+    this.unmeasured = unmeasured && this.unclear <= mostUnclear;
     this.retry =
-      (same && !anew && !beside) || unconfirmed ? this.attempt : null;
+      (same && !anew && !beside && !this.unmeasured) || unconfirmed
+        ? this.attempt
+        : null;
     this.retryPoint = unconfirmed ? signature(step) : null;
     if (this.unverified || this.unverifiedClick) {
       this.reason = unconfirmed ? "state" : local ? "click" : step.action;
-      if (this.attempt && !anew && this.stalled.length < 3) {
+      if (
+        this.attempt &&
+        !anew &&
+        !this.unmeasured &&
+        this.stalled.length < 3
+      ) {
         // Store no extra typed text. A failed typing action is enough to
         // require the person to check the field before any more typing.
         this.stalled.push({
@@ -1727,7 +1758,9 @@ class Guard {
       );
     if (this.unverified && scrolling)
       return (
-        "Could not verify scrolling in the requested direction. Check the pane or its boundary. Do not repeat this input." +
+        (this.unmeasured
+          ? "The content there changed, but Opensky could not verify how far it scrolled. Look where it is now before you decide whether to scroll again."
+          : "Could not verify scrolling in the requested direction. Check the pane or its boundary. Do not repeat this input.") +
         (more ? " Remaining actions were skipped." : "")
       );
     if (sent) return beside ? nearby : uncertainClick;
