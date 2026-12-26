@@ -1235,7 +1235,7 @@ handle("models", async () => {
           config.customBaseUrl,
           readSavedServerKey(config.customBaseUrl),
         )
-      ).models.filter((m) => m.sees !== false),
+      ).models.filter((m) => m.sees !== false && !m.busy),
   }[id];
   return list ? (await list()).map((m) => ({ id: m.id })) : [];
 });
