@@ -127,10 +127,14 @@ const patterns = Object.entries(latin).map(([kind, words]) => [
 // These look expensive but only open a page or sort a list.
 const harmless =
   /^(?:orders|order (?:by|history)|posts$|bookings$|payments?$|shared|move (?:up|down))/i;
+// “Allow all cookies” gives a website nothing that another click can't take back.
+const cookies =
+  /\ballow\b.*\bcookies\b|(?:允许|允許).*cookie|쿠키.*허용|(?:クッキー|cookie).*許可/i;
 function named(name) {
   if (!name || harmless.test(name)) return null;
   for (const [kind, pattern] of patterns)
-    if (pattern.test(name) || unspaced[kind]?.test(name)) return kind;
+    if (pattern.test(name) || unspaced[kind]?.test(name))
+      return kind === "agree" && cookies.test(name) ? null : kind;
   return null;
 }
 

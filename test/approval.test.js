@@ -84,6 +84,37 @@ test("a model can add a question but never remove one", () => {
   assert.equal(cost(click("made up"), { item: item("Continue") }), null);
 });
 
+test("answering a cookie notice isn’t accepting terms", () => {
+  for (const name of [
+    "Accept All",
+    "Accept cookies",
+    "Allow all cookies",
+    "Allow Cookies",
+    "允许所有 Cookie",
+    "모든 쿠키 허용",
+    "クッキーを許可",
+  ])
+    assert.equal(cost(click("none"), { item: item(name) }), null, name);
+  // The word alone excuses nothing else.
+  for (const [name, kind] of [
+    ["Delete all cookies", "delete"],
+    ["Pay to browse without cookies", "pay"],
+    ["Share cookies with partners", "send"],
+    ["Allow all", "agree"],
+    ["Install Cookie Helper", "agree"],
+    ["Allow Cookie Helper", "agree"],
+  ])
+    assert.equal(cost(click("none"), { item: item(name) }), kind, name);
+  // An AI can still add a question.
+  assert.equal(
+    cost(click("agree"), { item: item("Allow all cookies") }),
+    "agree",
+  );
+  const { tool } = require("../app/commands");
+  const { effect } = tool.parameters.properties.steps.items.properties;
+  assert.match(effect.description, /Accepting cookies is none, not agree\./);
+});
+
 test("the AI hears what every effect means, and what has none", () => {
   const { effects } = require("../app/controls/cost");
   const { tool } = require("../app/commands");
