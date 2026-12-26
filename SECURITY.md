@@ -43,7 +43,7 @@ Opensky can click and type in apps with your desktop permissions. A model can mi
 | Gemini Live · Google AI Studio | Google receives your microphone audio and updates from your selected screen throughout a listening session. |
 | Gemini Live · OpenRouter | OpenRouter and Google receive the same kinds of audio and screen updates. |
 
-If an AI behind an API key or your own server sends steps that Opensky can’t run, Opensky can send that same view to the same service once more to ask for a corrected plan.
+If an AI behind an API key or your own server sends a reply that Opensky can’t use, Opensky can send that same view to the same service once more to ask for a correction. This can happen several times in a request, but never twice in a row.
 
 ### Custom gateways
 

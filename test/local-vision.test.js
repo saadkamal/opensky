@@ -331,6 +331,30 @@ test("LocalVision gives the model one retry when Opensky rejects its steps", asy
   );
 });
 
+test("LocalVision gets a new retry after every batch that can run", async () => {
+  const open = (text) => ({
+    answer: "",
+    steps: [{ action: "open", effect: "none", text }],
+  });
+  const names = ["YouTube", "Safari", "YouTube", "Calculator"];
+  const replies = [...names.map(open), { answer: "Opened", steps: [] }];
+  const acted = [];
+  const { client, errors, done } = setup(
+    {
+      provider: "ollama",
+      model: "qwen3-vl:2b-instruct",
+      act: async (steps) => acted.push(steps[0].text),
+    },
+    async (url) => {
+      if (url.endsWith("/api/show")) return ok({ capabilities: ["vision"] });
+      return ok({ message: { content: JSON.stringify(replies.shift()) } });
+    },
+  );
+  await client.ask("open youtube and the calculator");
+  assert.deepEqual([errors, done], [[], ["Opened"]]);
+  assert.deepEqual(acted, ["browser", "calculator"]);
+});
+
 test("LocalVision stops after a second rejected batch without acting", async () => {
   const acted = [];
   const { client, errors } = setup(
