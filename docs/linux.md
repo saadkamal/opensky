@@ -1,6 +1,6 @@
 # Linux and Omarchy
 
-The 0.9.16 Linux x64 downloads support **X11**, and **Omarchy with Hyprland** on one active display. On X11 with several displays, Opensky works on the one you’re using. You can also use the [GNOME desktop portal on Wayland](#gnome-on-wayland) or try a limited local mode on [niri and Sway](#niri-and-sway). KDE Plasma and COSMIC on Wayland aren’t supported yet. If your login screen offers an X11 session, use that one. Run Opensky as your regular user.
+The 0.9.16 Linux x64 downloads support **X11**, and **Omarchy with Hyprland** on one active display. On X11 with several displays, Opensky works on the one you’re using. You can also use the [GNOME desktop portal on Wayland](#gnome-on-wayland) or try a limited local mode on [niri and Sway](#niri-and-sway). [COSMIC](#cosmic) works through its own portal and is new, so expect rough edges. KDE Plasma on Wayland isn’t supported yet. If your login screen offers an X11 session, use that one. Run Opensky as your regular user.
 
 ## 1. Install the desktop tools
 
@@ -91,6 +91,22 @@ Opensky waits for GNOME to confirm the pointer position before clicking. Questio
 **If typing pauses while something moves.** GNOME doesn’t say which window has the keyboard, so Opensky makes sure the whole shared screen still looks the same before it types. A video or animation anywhere on it can pause the request. Pause the video, then choose **Carry on**. A single change, such as a notification, doesn’t pause it if you left the mouse and keyboard alone. Opensky can look again, click the box and type.
 
 **If Electron reports a sandbox error**, keep the sandbox enabled. Ask your system administrator to check the sandbox policy for your installation.
+
+## COSMIC
+
+This needs COSMIC 1.12 or later, on Pop!_OS or another system. Install the portal and its Python library if they’re missing, then log out and back in.
+
+```sh
+sudo apt install python3-gi xdg-desktop-portal-cosmic
+```
+
+1. When setup reaches **Let Opensky help on screen**, press **Choose a screen**.
+2. In COSMIC’s dialog, click the picture of the display you want to share.
+3. Choose **Always allow**, or **Allow once** to be asked again next time.
+
+[What applies to GNOME](#gnome-on-wayland) applies here too: how to take back control, when sharing ends and how text in other languages gets pasted. With Caps Lock on, Opensky pastes letters as well. If an input method such as Pinyin is on, switch it off before Opensky types. COSMIC doesn’t tell Opensky about it.
+
+Use a display at 100% that isn’t rotated. Others haven’t been tested, and Opensky pauses if it can’t confirm where the pointer is. Some messages in setup still say GNOME.
 
 ## niri and Sway
 

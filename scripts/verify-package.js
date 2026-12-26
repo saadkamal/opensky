@@ -91,7 +91,7 @@ function verifyResources(root, electronPlatformName, cpu, projectDir) {
       throw Error("Missing application file: " + file);
   }
   if (electronPlatformName === "linux") {
-    for (const name of ["gnome-portal.py", "pipewire.py"])
+    for (const name of ["cosmic.py", "gnome-portal.py", "pipewire.py"])
       if (!existsSync(join(root, "app.asar.unpacked", "app", name)))
         throw Error(
           "The GNOME desktop portal helper must be available to Python.",

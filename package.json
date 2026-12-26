@@ -152,6 +152,7 @@
     "afterPack": "./scripts/verify-package.js",
     "linux": {
       "asarUnpack": [
+        "app/cosmic.py",
         "app/gnome-portal.py",
         "app/pipewire.py"
       ],

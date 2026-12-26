@@ -23,7 +23,7 @@ ENUM_FORMAT, FORMAT, BUFFERS, META = 3, 4, 5, 6
 # Fields of a format
 MEDIA_TYPE, MEDIA_SUBTYPE = 1, 2
 VIDEO_FORMAT, VIDEO_SIZE, FRAMERATE, MAX_FRAMERATE = 0x20001, 0x20003, 0x20004, 0x20005
-VIDEO, RAW, BGRX, BGRA = 2, 1, 8, 12
+VIDEO, RAW, BGRX, RGBA, BGRA = 2, 1, 8, 11, 12
 # Fields of the buffers and what comes with them
 DATA_TYPE, MEMORY, MEMORY_FILE = 6, 1, 2
 META_TYPE, META_SIZE, CURSOR = 1, 2, 5
@@ -200,9 +200,11 @@ def pointers(values):
     return array
 
 
-def formats():
+def formats(rgba=False):
     """Pixels Opensky can read, in any size and at most 30 times a second."""
-    kinds = (number(n, ID) for n in (BGRX, BGRX, BGRA))
+    # COSMIC 1.12.0 only puts RGBA in ordinary memory. GNOME never needs it.
+    order = (BGRX, BGRX, BGRA, RGBA) if rgba else (BGRX, BGRX, BGRA)
+    kinds = (number(n, ID) for n in order)
     sizes = ((1920, 1080), (1, 1), (16384, 16384))
     rates = ((0, 1), (0, 1), (1000, 1))
     limits = ((30, 1), (1, 1), (30, 1))
@@ -249,9 +251,10 @@ def pointed(contents):
 
 
 class Picture:
-    def __init__(self, width, height, stride, pixels):
+    def __init__(self, width, height, stride, pixels, rgba=False):
         self.width, self.height = width, height
         self.stride, self.pixels = stride, pixels
+        self.rgba = rgba
 
 
 class Stream:
@@ -261,9 +264,10 @@ class Stream:
     its own.
     """
 
-    def __init__(self, fd, node, receive, ended, pipewire=None):
+    def __init__(self, fd, node, receive, ended, pipewire=None, rgba=False):
         self.receive, self.ended = receive, ended
         self.size = None
+        self.rgba = False
         self.streamed = False
         self.pipewire = pw = pipewire or library()
         pw.pw_init(None, None)
@@ -290,7 +294,7 @@ class Stream:
         )
         # If the screen goes away, never move on to another source like a camera.
         flags = AUTOCONNECT | MAP_BUFFERS | DONT_RECONNECT
-        offer = pointers(formats())
+        offer = pointers(formats(rgba))
         if pw.pw_stream_connect(self.stream, 0, node, flags, offer, len(offer)) < 0:
             raise RuntimeError(PROBLEM)
         pw.pw_thread_loop_start(self.loop)
@@ -304,7 +308,9 @@ class Stream:
     def agreed(self, _data, purpose, address):
         if purpose != FORMAT or not address:
             return
-        self.size = struct.unpack("=II", read_table(address)[VIDEO_SIZE])
+        chosen = read_table(address)
+        self.size = struct.unpack("=II", chosen[VIDEO_SIZE])
+        self.rgba = chosen.get(VIDEO_FORMAT) == struct.pack("=I", RGBA)
         wanted = pointers(needs())
         self.pipewire.pw_stream_update_params(self.stream, wanted, len(wanted))
 
@@ -333,7 +339,7 @@ class Stream:
         offset = min(chunk.offset, data.maxsize)
         size = min(chunk.size, data.maxsize - offset)
         pixels = ctypes.string_at(data.data + offset, size)
-        return Picture(*self.size, chunk.stride, pixels)
+        return Picture(*self.size, chunk.stride, pixels, self.rgba)
 
     def refresh(self):
         """Have GNOME draw the whole screen again, with the pointer's place."""
