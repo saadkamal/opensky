@@ -1,0 +1,27 @@
+name: Focus test (temporary)
+on: { push: { branches: [test/mac-focus] } }
+permissions: { contents: read }
+jobs:
+  focus:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts && node node_modules/electron/install.js
+      - run: |
+          sw_vers | sed -n 2p
+          echo '<title>x</title><input autofocus><button>One</button>' > /tmp/x.html
+          for app in TextEdit Safari "Google Chrome" "Microsoft Edge" Firefox Finder; do
+            case "$app" in TextEdit|Finder) open -a "$app" ;; *) open -a "$app" /tmp/x.html ;; esac
+            sleep 9; echo "== $app"; node tmp-real/ask.js . 4
+          done
+          node_modules/.bin/electron tmp-real/action-target.js > /dev/null 2>&1 &
+          sleep 8; echo "== Electron"; node tmp-real/ask.js . 4
+          screencapture -x /tmp/shot.png || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "shot-${{ matrix.os }}", path: /tmp/shot.png }
