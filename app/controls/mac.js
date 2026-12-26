@@ -177,6 +177,12 @@ function createAdapter(lib) {
     saved = undefined;
   }
 
+  const note = (what, more) => {
+    try {
+      require("node:fs").appendFileSync("/tmp/why-focus.log", Math.round(performance.timeOrigin + performance.now()) + " " + what + " " + JSON.stringify(more ?? null) + "\n");
+    } catch {}
+    return null;
+  };
   function run(
     target,
     press,
@@ -241,6 +247,8 @@ function createAdapter(lib) {
       // With a screen reader, or another app that reads Opensky's windows, that
       // ends Opensky. An app only answers for itself, so the caller checks what
       // is on top.
+      const began = performance.now();
+      const no = (what, more) => (asking ? note("NO " + what, { ms: Math.round(performance.now() - began), ...more }) : null);
       function focus() {
         // The user is in a different app. Resolve the visible window at the
         // chosen point without raising it or sending a mouse event.
@@ -257,7 +265,7 @@ function createAdapter(lib) {
         // Setting a timeout on the system-wide object changes the entire
         // process. Limit individual application/element calls instead.
         if (owner <= 0 || owner === process.pid || timeout(app, 0.04))
-          return null;
+          return no("owner", { owner, own: process.pid, app: !!app });
         const [front, hidden, focused] = read(
           app,
           "AXFrontmost",
@@ -271,7 +279,7 @@ function createAdapter(lib) {
           pid(win) !== owner ||
           timeout(win, 0.04)
         )
-          return null;
+          return no("front", { owner, front: flag(front), hidden: flag(hidden), focused: !!focused, win: pid(win) });
         const [role, minimized, pos, size] = read(
           win,
           "AXRole",
@@ -281,7 +289,7 @@ function createAdapter(lib) {
         );
         const rect = bounds(pos, size);
         // While a window asks something in a sheet, the sheet has the keyboard.
-        if (!rect || !windows.has(string(role)) || flag(minimized)) return null;
+        if (!rect || !windows.has(string(role)) || flag(minimized)) return no("window", { role: string(role), rect, minimized: flag(minimized) });
         return { app, win, owner, rect, sheet: string(role) === "AXSheet" };
       }
       const active = focus();
@@ -312,7 +320,8 @@ function createAdapter(lib) {
           box = bounds(...read(el, "AXPosition", "AXSize"));
         }
         if (!box) el = null;
-        if (!stillFocused()) return null;
+        if (!stillFocused()) return no("moved");
+        note("OK", { ms: Math.round(performance.now() - began), field: !!box });
         return {
           window: remember(kept.win, win),
           frame: { ...rect },
@@ -506,7 +515,8 @@ function createAdapter(lib) {
         truncated,
         controls: items.map(({ control }) => ({ ...control })),
       };
-    } catch {
+    } catch (error) {
+      if (asking) note("ERR " + error.message);
       return fail;
     } finally {
       if (reading && saved === previousSnapshot) drop();

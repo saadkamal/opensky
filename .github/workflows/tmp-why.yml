@@ -13,4 +13,4 @@ jobs:
         with: { node-version: 24 }
       - run: npm ci --ignore-scripts && node node_modules/electron/install.js
       - run: |
-          for i in 1 2; do ROUNDS=90 N=1 ONLY="hover, then choose|replace text" node tmp-real/actions.js . || f=1; pkill -9 -i electron || true; sleep 3; done; exit ${f:-0}
+          for i in $(seq 1 12); do echo "ROUND $i"; rm -f /tmp/why-focus.log; ROUNDS=6 N=1 ONLY="hover, then choose|replace text" node tmp-real/actions.js . || f=1; sed 's/^/LOG /' /tmp/why-focus.log | head -400; pkill -9 -i electron || true; sleep 3; done; exit ${f:-0}

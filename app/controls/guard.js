@@ -1734,7 +1734,7 @@ class Guard {
         this.held = null;
       }
     }
-    console.log("AFTER END", step.action, Math.round(performance.now()), JSON.stringify({ same, at, lost }));
+    require("node:fs").appendFileSync("/tmp/why-focus.log", Math.round(performance.timeOrigin + performance.now()) + " STEP " + step.action + " " + (at ? "known" : "UNKNOWN") + " " + (at?.field ? "box" : "nobox") + "\n"); console.log("AFTER END", step.action, Math.round(performance.now()), JSON.stringify({ same, at, lost }));
     this.cached = { frame, hands, at: captured };
     // Another complete call can arrive in this same model response.
     // Keep its baseline, but never reuse the previous control identities.
