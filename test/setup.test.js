@@ -798,6 +798,32 @@ test("a certificate that can’t be verified isn’t shown as a lost connection"
       }
 });
 
+test("a problem with your own server is worded for it in every language", () => {
+  const { tables, translate } = require("../app/i18n");
+  for (const locale of ["en", ...Object.keys(tables)]) {
+    const tr = (text, values) => translate(locale, text, values);
+    const ask = (message) =>
+      trouble(message, { connection: "custom", platform: "linux", tr });
+    for (const message of [
+      "Custom gateway rate limit reached. Try again shortly.",
+      "Custom gateway needs more credits.",
+    ]) {
+      const { title, text } = ask(message);
+      assert.equal(title, tr("Your server reached its limit"));
+      assert.equal(
+        text,
+        tr(
+          "Check your credit there, or try again soon. Quick commands still work.",
+        ),
+      );
+    }
+    assert.equal(
+      ask("Check your Custom gateway API key.").title,
+      tr("{service} didn’t accept your key", { service: tr("Your server") }),
+    );
+  }
+});
+
 test("a window can only store the settings it is meant to change", () => {
   assert.equal(setOption({}, "reviewMode", "all").reviewMode, "all");
   assert.equal(setOption({ a: 1 }, "show", "dock").a, 1);

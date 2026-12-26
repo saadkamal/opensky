@@ -94,7 +94,9 @@ function kind(message, connection) {
 }
 
 function trouble(message, { connection, platform, tr, original = message }) {
-  const service = serviceName(connection);
+  const own = connection === "custom";
+  // The others are names, which stay the same in every language.
+  const service = own ? tr(serviceName(connection)) : serviceName(connection);
   const computer = tr(
     platform === "darwin"
       ? "this Mac"
@@ -142,11 +144,15 @@ function trouble(message, { connection, platform, tr, original = message }) {
       right: { label: "Add it", act: "setup:chatgpt" },
     },
     limit: {
-      title: "You’ve reached your {service} limit",
+      title: own
+        ? "Your server reached its limit"
+        : "You’ve reached your {service} limit",
       text:
         connection === "chatgpt"
           ? "It comes back when your plan resets. Quick commands still work."
-          : "Check your credit with {service}, or try again soon. Quick commands still work.",
+          : own
+            ? "Check your credit there, or try again soon. Quick commands still work."
+            : "Check your credit with {service}, or try again soon. Quick commands still work.",
       left: dismiss("OK"),
       right: another,
     },
