@@ -921,10 +921,15 @@ test(
     const access = new Access(null, undefined, new Access(adapter));
     for (const ready of [false, true]) {
       // Warming the reader never asks about an actual desktop window.
-      access.warm();
+      // Wait for the helper's own answer, not the next stdout chunk: the
+      // reply can already have arrived before this test starts listening.
+      const warming = access.warm();
       const child = children.at(-1);
+      // The helper unrefs itself so it cannot keep Opensky alive. After it
+      // has answered, that can empty the event loop before Stop's close.
+      child.ref();
       const closed = once(child, "close");
-      if (ready) await once(child.stdout, "data");
+      if (ready) assert.equal(await warming, true);
       access.close({ keepWarm: true });
       assert.equal(child.killed, false);
       access.close();
