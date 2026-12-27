@@ -853,6 +853,8 @@ const korean = {
     "일시 중지 · 시간이 오래 걸리고 있습니다. 화면을 확인하고 잘 진행되고 있으면 계속하세요.",
   "Paused · GNOME couldn’t confirm your keyboard layout.":
     "일시 중지 · GNOME에서 키보드 배열을 확인할 수 없습니다.",
+  "Paused · Plasma couldn’t confirm your keyboard layout.":
+    "일시 중지 · Plasma에서 키보드 배열을 확인할 수 없습니다.",
 
   "Focus a window before opening Opensky.":
     "Opensky를 열기 전에 대상 창을 선택하세요.",
@@ -1038,8 +1040,8 @@ const korean = {
     "“로그인할 때 열기” 설정을 켜지 못했습니다.",
   "Opensky could not disable start at login.":
     "“로그인할 때 열기” 설정을 끄지 못했습니다.",
-  "Can't verify the display selected in GNOME.":
-    "GNOME에서 선택한 화면을 확인할 수 없습니다.",
+  "Opensky can’t match the shared screen to this computer’s displays. Check your display settings, then try again.":
+    "Opensky가 공유 화면을 이 컴퓨터의 디스플레이와 일치시키지 못했습니다. 디스플레이 설정을 확인한 뒤 다시 시도하세요.",
   "Input requires GNOME, Hyprland or an X11 session.":
     "클릭과 입력은 GNOME, Hyprland 또는 X11 세션에서만 사용할 수 있습니다.",
   "Hyprland rejected the action. Check your Hyprland version.":
@@ -1841,6 +1843,8 @@ const simplifiedChinese = {
     "已暂停 · 这个任务用时较长。请查看屏幕，如果进展顺利，请选择“继续”。",
   "Paused · GNOME couldn’t confirm your keyboard layout.":
     "已暂停 · GNOME 无法确认当前的键盘布局。",
+  "Paused · Plasma couldn’t confirm your keyboard layout.":
+    "已暂停 · Plasma 无法确认当前的键盘布局。",
 
   "Focus a window before opening Opensky.":
     "打开 Opensky 前，请先选中目标窗口。",
@@ -2084,8 +2088,8 @@ const simplifiedChinese = {
   "Couldn’t put your clipboard back.": "无法恢复剪贴板中原来的内容。",
   "Opensky could not enable start at login.": "无法打开“登录时打开”设置。",
   "Opensky could not disable start at login.": "无法关闭“登录时打开”设置。",
-  "Can't verify the display selected in GNOME.":
-    "无法确认在 GNOME 中选择的显示器。",
+  "Opensky can’t match the shared screen to this computer’s displays. Check your display settings, then try again.":
+    "Opensky 无法将共享画面与此电脑的显示器对应。请检查显示设置，然后重试。",
   "Input requires GNOME, Hyprland or an X11 session.":
     "只有在 GNOME、Hyprland 或 X11 会话中才能点击和输入。",
   "Hyprland rejected the action. Check your Hyprland version.":
@@ -2885,6 +2889,8 @@ const traditionalChinese = {
     "已暫停 · 這項工作需要較長時間。請查看螢幕，如果進展順利，請選擇「繼續」。",
   "Paused · GNOME couldn’t confirm your keyboard layout.":
     "已暫停 · GNOME 無法確認目前的鍵盤配置。",
+  "Paused · Plasma couldn’t confirm your keyboard layout.":
+    "已暫停 · Plasma 無法確認目前的鍵盤配置。",
 
   "Focus a window before opening Opensky.":
     "開啟 Opensky 前，請先選取目標視窗。",
@@ -3128,8 +3134,8 @@ const traditionalChinese = {
   "Couldn’t put your clipboard back.": "無法還原剪貼簿中原來的內容。",
   "Opensky could not enable start at login.": "無法開啟「登入時開啟」設定。",
   "Opensky could not disable start at login.": "無法關閉「登入時開啟」設定。",
-  "Can't verify the display selected in GNOME.":
-    "無法確認在 GNOME 中選擇的顯示器。",
+  "Opensky can’t match the shared screen to this computer’s displays. Check your display settings, then try again.":
+    "Opensky 無法將共享畫面與此電腦的顯示器對應。請檢查顯示設定，然後重試。",
   "Input requires GNOME, Hyprland or an X11 session.":
     "只有在 GNOME、Hyprland 或 X11 工作階段中才能點按和輸入。",
   "Hyprland rejected the action. Check your Hyprland version.":

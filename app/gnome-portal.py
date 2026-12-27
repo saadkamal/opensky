@@ -6,6 +6,7 @@ GNOME asks the person before a session starts and shows an indicator while it is
 open. Nothing here needs root, a uinput device or a shell extension.
 """
 
+import configparser
 import ctypes
 import importlib.util
 import json
@@ -29,6 +30,10 @@ PATH = "/org/freedesktop/portal/desktop"
 REMOTE = "org.freedesktop.portal.RemoteDesktop"
 CAST = "org.freedesktop.portal.ScreenCast"
 IDLE = "org.gnome.Mutter.IdleMonitor"
+KDE_KEYBOARD = "org.kde.keyboard"
+KDE_LAYOUTS_PATH = "/Layouts"
+KDE_LAYOUTS_IFACE = "org.kde.KeyboardLayouts"
+INPUT_SOURCES = "org.gnome.desktop.input-sources"
 KEYBOARD, POINTER = 1, 2
 REQUIRED_DEVICES = KEYBOARD | POINTER
 MONITOR = 1
@@ -47,9 +52,17 @@ KEEP_UNTIL_REVOKED = 2
 BUTTONS = {"left": 0x110, "right": 0x111}
 CONTROL = {"\n": 0xFF0D, "\t": 0xFF09}
 SHIFT, INSERT = 0xFFE1, 0xFF63
-INPUT_SOURCES = "org.gnome.desktop.input-sources"
 LAYOUT_ERROR = "Unknown keyboard layout"
-NO_PORTAL = "Install xdg-desktop-portal-gnome, then log out and back in."
+
+
+def no_portal():
+    return (
+        "Install xdg-desktop-portal-kde, then log out and back in."
+        if is_plasma()
+        else "Install xdg-desktop-portal-gnome, then log out and back in."
+    )
+
+
 V = GLib.Variant
 
 
@@ -62,6 +75,8 @@ class Names(ctypes.Structure):
 
 def layout_keys(layout, variant=""):
     """Map each character a layout types, with or without Shift, to its key."""
+    if not layout or not layout.strip():
+        return None
     xkb = ctypes.CDLL("libxkbcommon.so.0")
     pointer, number = ctypes.c_void_p, ctypes.c_uint32
     for name, result, *args in (
@@ -87,8 +102,9 @@ def layout_keys(layout, variant=""):
     context = xkb.xkb_context_new(0)
     names = Names(None, None, layout.encode(), variant.encode(), None)
     keymap = xkb.xkb_keymap_new_from_names(context, ctypes.byref(names), 0)
-    found = {}
+    found = None
     if keymap:
+        found = {}
         first = xkb.xkb_keymap_min_keycode(keymap)
         last = xkb.xkb_keymap_max_keycode(keymap)
         symbols = ctypes.POINTER(number)()
@@ -108,24 +124,136 @@ def layout_keys(layout, variant=""):
     return found
 
 
-class Keyboard:
-    """GNOME ignores a key that the active layout doesn't have, without an error."""
+def is_plasma():
+    return "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")
 
-    def __init__(self):
-        # GSettings aborts the helper if the schema or a requested key is missing.
-        source = Gio.SettingsSchemaSource.get_default()
-        schema = source.lookup(INPUT_SOURCES, True) if source else None
+
+def desktop():
+    """The desktop's name, for the few messages a person reads as written."""
+    return "Plasma" if is_plasma() else "GNOME"
+
+
+def plasma_variant(layouts, index):
+    """Read and reconcile the XKB variant for layouts[index] from KDE's kxkbrc."""
+    layout = layouts[index]
+    duplicate = layouts.count(layout) > 1
+    xdg = os.environ.get("XDG_CONFIG_HOME", "")
+    home = xdg if os.path.isabs(xdg) else os.path.expanduser("~/.config")
+    path = os.path.join(home, "kxkbrc")
+    if not os.path.exists(path):
+        if duplicate:
+            raise RuntimeError(LAYOUT_ERROR)
+        return ""
+    config = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            config.read_file(handle)
+    except (configparser.Error, OSError, UnicodeDecodeError):
+        raise RuntimeError(LAYOUT_ERROR)
+    section = None
+    for name in ("Layout", "Layout[$i]"):
+        if config.has_section(name):
+            section = config[name]
+            break
+    if section is None or section.get("Use", "").strip().lower() == "false":
+        if duplicate:
+            raise RuntimeError(LAYOUT_ERROR)
+        return ""
+    raw_names = section.get("LayoutList", "").strip()
+    raw_variants = section.get("VariantList", "")
+    if not raw_names:
+        if raw_variants.strip() or duplicate:
+            raise RuntimeError(LAYOUT_ERROR)
+        return ""
+    names = [item.strip() for item in raw_names.split(",")]
+    if names != layouts:
+        raise RuntimeError(LAYOUT_ERROR)
+    if not raw_variants.strip():
+        if duplicate:
+            raise RuntimeError(LAYOUT_ERROR)
+        return ""
+    variants = [item.strip() for item in raw_variants.split(",")]
+    if len(variants) != len(names):
+        raise RuntimeError(LAYOUT_ERROR)
+    return variants[index]
+
+
+class Keyboard:
+    """A layout that can't be identified pauses typing instead of guessing keys."""
+
+    def __init__(self, bus=None):
+        self.bus = bus
+        self.plasma = is_plasma()
         self.settings = None
-        if schema and schema.has_key("sources") and schema.has_key("mru-sources"):
-            self.settings = Gio.Settings.new(INPUT_SOURCES)
+        if not self.plasma:
+            # GSettings aborts the helper if the schema or a requested key is missing.
+            source = Gio.SettingsSchemaSource.get_default()
+            schema = source.lookup(INPUT_SOURCES, True) if source else None
+            if schema and schema.has_key("sources") and schema.has_key("mru-sources"):
+                self.settings = Gio.Settings.new(INPUT_SOURCES)
         self.layouts = {}
 
+    def plasma_layout(self):
+        if self.bus is None:
+            return None
+
+        def call(method):
+            return self.bus.call_sync(
+                KDE_KEYBOARD,
+                KDE_LAYOUTS_PATH,
+                KDE_LAYOUTS_IFACE,
+                method,
+                None,
+                None,
+                0,
+                1000,
+                None,
+            ).unpack()[0]
+
+        try:
+            index = call("getLayout")
+            layouts = call("getLayoutsList")
+        except (GLib.Error, IndexError, TypeError, ValueError):
+            return None
+        if (
+            not isinstance(index, int)
+            or isinstance(index, bool)
+            or not isinstance(layouts, (list, tuple))
+            or index < 0
+            or index >= len(layouts)
+        ):
+            return None
+        dbus_names = [
+            entry[0].strip()
+            if isinstance(entry, (list, tuple)) and entry and isinstance(entry[0], str)
+            else ""
+            for entry in layouts
+        ]
+        layout = dbus_names[index]
+        if not layout:
+            return None
+        variant = plasma_variant(dbus_names, index)
+        return layout + ("+" + variant if variant else "")
+
     def layout(self, name):
+        if not isinstance(name, str) or not name.strip():
+            raise RuntimeError(LAYOUT_ERROR)
         if name not in self.layouts:
-            self.layouts[name] = layout_keys(*name.split("+", 1))
+            parts = name.split("+", 1)
+            layout = parts[0].strip()
+            variant = parts[1].strip() if len(parts) > 1 else ""
+            keys = layout_keys(layout, variant)
+            if keys is None:
+                raise RuntimeError(LAYOUT_ERROR)
+            self.layouts[name] = keys
         return self.layouts[name]
 
     def active(self):
+        if self.plasma:
+            name = self.plasma_layout()
+            if not name:
+                raise RuntimeError(LAYOUT_ERROR)
+            return self.layout(name)
         if self.settings is None:
             raise RuntimeError(LAYOUT_ERROR)
         recent = self.settings.get_value("mru-sources").unpack()
@@ -171,6 +299,155 @@ class Keyboard:
             return keys[char][0], False
         # Apps match Ctrl + C by position when the layout has no Latin letters.
         return self.layout("us")[char][1], True
+
+
+class Message(ctypes.Structure):
+    _fields_ = [
+        ("name", ctypes.c_char_p),
+        ("signature", ctypes.c_char_p),
+        ("types", ctypes.POINTER(ctypes.c_void_p)),
+    ]
+
+
+class Interface(ctypes.Structure):
+    _fields_ = [
+        ("name", ctypes.c_char_p),
+        ("version", ctypes.c_int),
+        ("method_count", ctypes.c_int),
+        ("methods", ctypes.POINTER(Message)),
+        ("event_count", ctypes.c_int),
+        ("events", ctypes.POINTER(Message)),
+    ]
+
+
+class PlasmaIdle:
+    """Plasma has no Mutter idle monitor. KWin's ext-idle-notify-v1 says when
+    input stops for TIMEOUT ms and when it returns, which gives the same answer
+    without extra privileges. This needs only libwayland-client and the
+    compositor's own socket, both already in the session."""
+
+    TIMEOUT = 100
+    # KWin reports our own input a little after the portal call returns.
+    LAG = 0.25
+
+    def __init__(self, display=None):
+        wl = self.wl = ctypes.CDLL("libwayland-client.so.0")
+        void, number = ctypes.c_void_p, ctypes.c_uint32
+        wl.wl_display_connect.restype = void
+        wl.wl_display_connect.argtypes = [ctypes.c_char_p]
+        wl.wl_proxy_marshal_flags.restype = void
+        wl.wl_proxy_get_version.restype = number
+        wl.wl_proxy_get_version.argtypes = [void]
+        wl.wl_proxy_add_listener.argtypes = [void, void, void]
+        for name in ("roundtrip", "dispatch", "flush", "get_fd"):
+            getattr(wl, "wl_display_" + name).argtypes = [void]
+        self.display = wl.wl_display_connect(display)
+        if not self.display:
+            raise RuntimeError("no Wayland display")
+        # libwayland reads these while the connection lives, so keep them.
+        none = (void * 3)()
+        self.notification = Interface(
+            b"ext_idle_notification_v1",
+            2,
+            1,
+            (Message * 1)(Message(b"destroy", b"", none)),
+            2,
+            (Message * 2)(
+                Message(b"idled", b"", none), Message(b"resumed", b"", none)
+            ),
+        )
+        seat = Interface.in_dll(wl, "wl_seat_interface")
+        self.types = (void * 3)(
+            ctypes.addressof(self.notification), None, ctypes.addressof(seat)
+        )
+        # Version 2 adds a notification that ignores idle inhibitors, so a
+        # playing video can't hide the person's key presses.
+        self.notifier = Interface(
+            b"ext_idle_notifier_v1",
+            2,
+            3,
+            (Message * 3)(
+                Message(b"destroy", b"", none),
+                Message(b"get_idle_notification", b"nuo", self.types),
+                Message(b"get_input_idle_notification", b"2nuo", self.types),
+            ),
+            0,
+            None,
+        )
+        self.names = {}
+        found = ctypes.CFUNCTYPE(None, void, void, number, ctypes.c_char_p, number)
+        gone = ctypes.CFUNCTYPE(None, void, void, number)
+        state = ctypes.CFUNCTYPE(None, void, void)
+        names = self.names
+        self.callbacks = [
+            found(lambda _d, _r, name, kind, v: names.setdefault(kind, (name, v))),
+            gone(lambda *_: None),
+            state(lambda *_: self.idled()),
+            state(lambda *_: self.resumed()),
+        ]
+        listeners = [ctypes.cast(c, void) for c in self.callbacks]
+        self.registry_listener = (void * 2)(*listeners[:2])
+        self.listener = (void * 2)(*listeners[2:])
+        wl_registry = Interface.in_dll(wl, "wl_registry_interface")
+        registry = self.marshal(self.display, 1, wl_registry, None)
+        wl.wl_proxy_add_listener(registry, self.registry_listener, None)
+        wl.wl_display_roundtrip(self.display)
+        if not {b"ext_idle_notifier_v1", b"wl_seat"} <= self.names.keys():
+            raise RuntimeError("the compositor has no ext-idle-notify-v1")
+
+        def bind(interface, version):
+            name, offered = self.names[interface.name]
+            version = min(version, offered)
+            args = (number(name), interface.name, number(version), None)
+            return self.marshal(registry, 0, interface, *args, version=version)
+
+        seat_proxy, notifier = bind(seat, 1), bind(self.notifier, 2)
+        timeout = number(self.TIMEOUT)
+        args = (None, timeout, void(seat_proxy))
+        opcode = 2 if wl.wl_proxy_get_version(notifier) >= 2 else 1
+        watch = self.marshal(notifier, opcode, self.notification, *args)
+        wl.wl_proxy_add_listener(watch, self.listener, None)
+        wl.wl_display_flush(self.display)
+        self.idle_since, self.input_at = time.monotonic(), 0.0
+
+    def marshal(self, proxy, opcode, interface, *args, version=None):
+        if version is None:
+            version = self.wl.wl_proxy_get_version(proxy)
+        return self.wl.wl_proxy_marshal_flags(
+            ctypes.c_void_p(proxy),
+            ctypes.c_uint32(opcode),
+            ctypes.c_void_p(ctypes.addressof(interface)),
+            ctypes.c_uint32(version),
+            ctypes.c_uint32(0),
+            *args,
+        )
+
+    def idled(self):
+        self.idle_since = time.monotonic()
+
+    def resumed(self):
+        self.idle_since, self.input_at = None, time.monotonic()
+
+    def fd(self):
+        return self.wl.wl_display_get_fd(self.display)
+
+    def dispatch(self, *_):
+        return self.wl.wl_display_dispatch(self.display) >= 0
+
+    def seconds(self, sent):
+        """Seconds since the latest input, ours included, like GetIdletime."""
+        now = time.monotonic()
+        if self.idle_since is not None:
+            latest = self.idle_since - self.TIMEOUT / 1000
+        else:
+            latest = self.input_at
+            # Our own input goes idle TIMEOUT ms after the last event we sent.
+            # A seat that stays busy longer has input from someone else.
+            if now - sent > self.TIMEOUT / 1000 + self.LAG:
+                latest = now
+        if 0 <= latest - sent < self.LAG:
+            latest = sent
+        return now - latest
 
 
 class Activity:
@@ -238,7 +515,20 @@ class Desktop:
         self.emit = emit
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         self.activity = Activity()
-        self.keyboard = Keyboard()
+        self.keyboard = Keyboard(self.bus)
+        self.plasma_idle = None
+        if is_plasma():
+            try:
+                self.plasma_idle = PlasmaIdle()
+                GLib.io_add_watch(
+                    self.plasma_idle.fd(),
+                    GLib.PRIORITY_DEFAULT,
+                    GLib.IOCondition.IN,
+                    self.plasma_idle.dispatch,
+                )
+            except (OSError, RuntimeError) as error:
+                # Moving the pointer still takes control back.
+                print("No key presses from Plasma:", error, file=sys.stderr)
         self.session = self.stream = self.shown = None
         self.cursor = self.point = self.target = self.pending_move = None
         self.observed = self.requested = self.repeats = 0
@@ -284,7 +574,7 @@ class Desktop:
             elif code == 1:
                 fail("Screen sharing was declined. Try again and choose Share.")
             else:
-                fail("GNOME closed the sharing request. Try again.")
+                fail("%s closed the sharing request. Try again." % desktop())
 
         subscription = self.bus.signal_subscribe(
             PORTAL,
@@ -302,7 +592,7 @@ class Desktop:
         except GLib.Error as error:
             self.bus.signal_unsubscribe(subscription)
             if method == "CreateSession" and unanswered(error):
-                raise RuntimeError(NO_PORTAL) from error
+                raise RuntimeError(no_portal()) from error
             raise
 
     def stop(self):
@@ -392,8 +682,8 @@ class Desktop:
         def started(results):
             if not can_share(results):
                 raise RuntimeError(
-                    "Turn on “Allow Remote Interaction” and choose a display "
-                    "when GNOME asks."
+                    "Allow remote control and choose a display when %s asks."
+                    % desktop()
                 )
             self.node, properties = results["streams"][0]
             self.positioned = "position" in properties
@@ -483,7 +773,7 @@ class Desktop:
             if self.shown:
                 done()
             elif time.monotonic() > deadline:
-                fail("GNOME didn't send a screen image. Try again.")
+                fail("%s didn't send a screen image. Try again." % desktop())
             else:
                 if time.monotonic() > again:
                     again = time.monotonic() + AGAIN
@@ -508,7 +798,13 @@ class Desktop:
         return reply.unpack()[0] / 1000
 
     def poll(self):
-        idle = self.idle()
+        if self.plasma_idle:
+            idle = self.plasma_idle.seconds(self.activity.sent)
+        elif is_plasma():
+            # Without ext-idle-notify only pointer movement takes control back.
+            return True
+        else:
+            idle = self.idle()
         self.activity.update(time.monotonic(), idle)
         return True
 
@@ -591,7 +887,7 @@ class Desktop:
         width, height, stride = shown.width, shown.height, shown.stride
         payload = shown.pixels
         if stride < width * 4 or len(payload) < stride * height:
-            raise RuntimeError("Invalid GNOME screen frame.")
+            raise RuntimeError("Invalid %s screen frame." % desktop())
         if stride != width * 4 or len(payload) != stride * height:
             payload = b"".join(
                 payload[y * stride : y * stride + width * 4] for y in range(height)
@@ -668,7 +964,7 @@ class Desktop:
         # Only a successful check can unlock this move for a click. A late
         # frame after failure or a superseded timer cannot do so.
         move = self.pending_move = object()
-        problem = "Paused. GNOME could not confirm the pointer position."
+        problem = "Paused. %s could not confirm the pointer position." % desktop()
         if not self.inside(target):
             fail(problem)
             return

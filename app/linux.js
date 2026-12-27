@@ -2,7 +2,7 @@
 const { execFile, spawn } = require("node:child_process");
 const { homedir } = require("node:os");
 const { join } = require("node:path");
-const { gnome, isGnomeWayland } = require("./gnome");
+const { gnome, isGnomeWayland, isPlasma } = require("./gnome");
 const { normalizeShortcut } = require("./commands");
 const { plainKeys } = require("./input-method");
 const { waylandCommands, scrollSteps } = require("./wayland");
@@ -254,12 +254,17 @@ if at and now and at.x >= now.at.x and at.y >= now.at.y
   hl.dispatch(hl.dsp.cursor.move({ x = at.x, y = at.y }))
 end`;
 
-function linux(env = process.env, exec = run, keys = spareKeys({ env })) {
+function linux(
+  env = process.env,
+  exec = run,
+  keys = spareKeys({ env }),
+  displays = () => [],
+) {
   if (isGnomeWayland(env)) {
-    const driver = gnome();
+    const driver = gnome({ displays, plasma: isPlasma(env) });
     return {
       ...driver,
-      launch: (name) => launch(name, gnomeApps),
+      launch: (name) => launch(name, desktopApps(env)),
       async press(value) {
         const names = normalizeShortcut(value).split("+");
         chord(names.join("+"));
@@ -274,7 +279,7 @@ function linux(env = process.env, exec = run, keys = spareKeys({ env })) {
     !env.WAYLAND_DISPLAY &&
     (!env.XDG_SESSION_TYPE || env.XDG_SESSION_TYPE === "x11"),
   );
-  // KDE Plasma, COSMIC and others on Wayland.
+  // Other Wayland desktops, without a portal driver.
   const unsupported = !hypr && Boolean(env.WAYLAND_DISPLAY);
   function supported() {
     if (unsupported)

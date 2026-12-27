@@ -6,7 +6,9 @@ const path = require("node:path");
 const {
   gnome,
   isGnomeWayland,
+  isPlasma,
   portalDisplay,
+  portalRect,
   portalPoint,
   portalSource,
 } = require("../app/gnome");
@@ -59,10 +61,14 @@ function helper(reply) {
   return { spawn, started, sent };
 }
 
-test("use the portal on GNOME Wayland only", () => {
+test("use the portal on GNOME and Plasma Wayland only", () => {
   const wayland = { WAYLAND_DISPLAY: "wayland-0" };
   assert(isGnomeWayland({ ...wayland, XDG_CURRENT_DESKTOP: "ubuntu:GNOME" }));
-  assert(!isGnomeWayland({ ...wayland, XDG_CURRENT_DESKTOP: "KDE" }));
+  assert(isGnomeWayland({ ...wayland, XDG_CURRENT_DESKTOP: "KDE" }));
+  assert(isPlasma({ ...wayland, XDG_CURRENT_DESKTOP: "KDE" }));
+  assert(!isPlasma({ ...wayland, XDG_CURRENT_DESKTOP: "GNOME" }));
+  assert(!isGnomeWayland({ ...wayland, XDG_CURRENT_DESKTOP: "sway" }));
+  assert(!isGnomeWayland({ XDG_CURRENT_DESKTOP: "KDE" }));
   assert(!isGnomeWayland({ XDG_CURRENT_DESKTOP: "GNOME" }));
   assert(
     !isGnomeWayland({
@@ -72,11 +78,16 @@ test("use the portal on GNOME Wayland only", () => {
     }),
   );
   assert(linux({ ...wayland, XDG_CURRENT_DESKTOP: "GNOME" }).gnome);
+  assert(linux({ ...wayland, XDG_CURRENT_DESKTOP: "KDE" }).gnome);
 });
 
-test("only GNOME uses a movable utility bar and a toolbar overlay", () => {
+test("only a portal desktop uses a movable utility bar and a toolbar overlay", () => {
   const env = { WAYLAND_DISPLAY: "wayland-0", XDG_CURRENT_DESKTOP: "GNOME" };
   assert.deepEqual(linux(env).windowTypes, {
+    bar: "utility",
+    overlay: "toolbar",
+  });
+  assert.deepEqual(linux({ ...env, XDG_CURRENT_DESKTOP: "KDE" }).windowTypes, {
     bar: "utility",
     overlay: "toolbar",
   });
@@ -105,6 +116,79 @@ test("recording on the secondary display never guesses a source", () => {
     null,
   );
   assert.equal(portalSource(sources, screens, null), null);
+});
+
+test("a Plasma workspace stream spans every display as one surface", () => {
+  const screens = [
+    { id: 33, bounds: { x: 430, y: 0, width: 2560, height: 1080 } },
+    { id: 35, bounds: { x: 0, y: 1080, width: 3440, height: 1440 } },
+  ];
+  const selected = {
+    positioned: false,
+    x: 0,
+    y: 0,
+    width: 3440,
+    height: 2520,
+  };
+  const display = portalDisplay(screens, selected);
+  assert.deepEqual(display.bounds, { x: 0, y: 0, width: 3440, height: 2520 });
+  assert.ok(display.id < 0, "a shared workspace is not one display to capture");
+  assert.equal(portalSource([{ display_id: "33" }], screens, selected), null);
+});
+
+test("a workspace stream whose size matches no layout fails closed", () => {
+  const screens = [
+    { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 } },
+    { id: 2, bounds: { x: 1920, y: 0, width: 1920, height: 1080 } },
+  ];
+  assert.equal(
+    portalDisplay(screens, { positioned: false, width: 1920, height: 1080 }),
+    null,
+  );
+  assert.equal(
+    portalDisplay([screens[0]], {
+      positioned: false,
+      width: 2560,
+      height: 1080,
+    }),
+    null,
+  );
+  // A single display that matches maps to itself, origin included.
+  const solo = { id: 1, bounds: { x: -1920, y: 0, width: 1920, height: 1080 } };
+  assert.deepEqual(
+    portalDisplay([solo], { positioned: false, width: 1920, height: 1080 })
+      .bounds,
+    solo.bounds,
+  );
+  // The origin comes from the displays, never from the stream's own (0, 0).
+  const left = { id: 1, bounds: { x: -1920, y: 0, width: 1920, height: 1080 } };
+  const right = { id: 2, bounds: { x: 0, y: 0, width: 1920, height: 1080 } };
+  assert.deepEqual(
+    portalRect([left, right], {
+      positioned: false,
+      width: 3840,
+      height: 1080,
+    }),
+    { x: -1920, y: 0, width: 3840, height: 1080 },
+  );
+});
+
+test("an unmatchable shared workspace errors instead of guessing", async () => {
+  const fake = helper({
+    start: ({ id }, child) =>
+      child.say({
+        id,
+        monitor: { positioned: false, x: 0, y: 0, width: 1920, height: 1080 },
+      }),
+  });
+  const screens = [
+    { id: 1, bounds: { x: 0, y: 0, width: 2560, height: 1080 } },
+    { id: 2, bounds: { x: 2560, y: 0, width: 3440, height: 1440 } },
+  ];
+  const driver = gnome({ spawn: fake.spawn, displays: () => screens });
+  await driver.open();
+  await assert.rejects(driver.monitor(), /can’t match the shared screen/);
+  driver.close();
 });
 
 // With larger text, GNOME still counts in its own units, and Electron divides
@@ -742,6 +826,10 @@ for code, missing in ((Gio.DBusError.UNKNOWN_METHOD, True), (Gio.DBusError.TIMEO
     assert portal.unanswered(error) is missing
     assert portal.describe(error) == "No such interface"
 assert "A" not in portal.layout_keys("ir") and "س" in portal.layout_keys("ir")
+assert "ß" in portal.layout_keys("de")
+assert portal.layout_keys("") is None
+assert portal.layout_keys("zz_unknown") is None
+assert portal.layout_keys("us", "zz_unknown") is None
 `;
   const file = path.join(__dirname, "../app/gnome-portal.py");
   const ready = spawnSync("/usr/bin/python3", [

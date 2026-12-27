@@ -1194,14 +1194,15 @@ The [Windows ARM check](.github/workflows/windows-arm.yml) builds a separate dev
 | X11 | Everything that Linux has |
 | Hyprland and Omarchy | Opensky starts its windows on X11, while native Wayland tools handle input and capture. They’re as big as the display’s own scale says, also if `GDK_SCALE` says something else, without a frame or blur from Hyprland. One display. No numbers, and people set their own shortcuts |
 | GNOME with Wayland | Opensky starts its windows on X11 and uses the system portal for sharing. It reads the picture and the pointer’s place straight from PipeWire, which GNOME shares them with. The AppImage starts its replacement before exiting so the app can open after the first mount goes away. GNOME asks before sharing and shows an indicator. No numbers |
+| KDE Plasma with Wayland | Opensky starts its windows on X11 and uses the same system portal. It reads the active keyboard layout from Plasma and pauses when it can’t reconcile it. It notices key presses through the compositor’s `ext-idle-notify-v1`, and falls back to pointer movement when that’s missing. Plasma shares every display as one surface, which Opensky accepts only when it matches the whole layout. No numbers |
 | niri and Sway | An experiment with four commands: `scroll`, `screenshot`, `open` and `label` |
-| Others with Wayland, such as KDE Plasma and COSMIC | Not supported yet. A request that would pause there says so instead, because **Carry on** would only lead to the same pause again. If the login screen offers an X11 session, that works |
+| Others with Wayland, such as COSMIC | Not supported yet. A request that would pause there says so instead, because **Carry on** would only lead to the same pause again. If the login screen offers an X11 session, that works |
 
 On X11, GNOME’s newer apps, such as Files, Text Editor and Calculator, only say where things are inside their own window. Opensky asks X11 where that window is, so it looks in the right place. The older Text Editor in Ubuntu 22.04 can’t say what’s at a point, so its buttons have no names, and Opensky clicks what it sees in the picture.
 
 [How to set up each Linux desktop](docs/linux.md)
 
-**Code and tests.** [native.js](app/native.js), [linux.js](app/linux.js) with [its connection to X11](app/x11.js), [the keys it borrows](app/x11-keys.js) and [the switch for input methods](app/input-method.js), [gnome.js](app/gnome.js) with [its helper](app/gnome-portal.py) and [the screen it reads](app/pipewire.py), and [wayland.js](app/wayland.js) for niri and Sway. Tests: [Linux](test/linux.test.js), [X11 keys](test/x11-keys.test.js), [input methods](test/input-method.test.js), [GNOME](test/gnome.test.js), [Wayland](test/wayland.test.js), [Windows keys](test/windows-extended-keys.test.js).
+**Code and tests.** [native.js](app/native.js), [linux.js](app/linux.js) with [its connection to X11](app/x11.js), [the keys it borrows](app/x11-keys.js) and [the switch for input methods](app/input-method.js), [gnome.js](app/gnome.js) with [its helper](app/gnome-portal.py) for GNOME and KDE Plasma and [the screen it reads](app/pipewire.py), and [wayland.js](app/wayland.js) for niri and Sway. Tests: [Linux](test/linux.test.js), [X11 keys](test/x11-keys.test.js), [input methods](test/input-method.test.js), [GNOME and Plasma](test/gnome.test.js), [Wayland](test/wayland.test.js), [Windows keys](test/windows-extended-keys.test.js).
 
 ## How the app is put together
 

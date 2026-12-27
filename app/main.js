@@ -18,7 +18,11 @@ const {
 // provider handlers or loading saved auto-listen preferences on any fallback.
 const waylandOnly = process.env.OPENSKY_WAYLAND_LOCAL === "1";
 const linux = process.platform === "linux";
-const driver = linux ? require("./linux").linux() : require("./native");
+const driver = linux
+  ? require("./linux").linux(undefined, undefined, undefined, () =>
+      screen.getAllDisplays(),
+    )
+  : require("./native");
 const { wayland } = driver;
 if (waylandOnly && !wayland) {
   console.error(
@@ -33,6 +37,7 @@ const {
   needsX11Relaunch,
   relaunchX11,
   hyprlandScale,
+  UNVERIFIED,
 } = require("./gnome");
 // Electron selects its display platform before running this file. Relaunch
 // before loading providers or taking the single-instance lock so both the
@@ -501,7 +506,7 @@ const shared = () => {
   if (windowOnly.active) return windowOnly.display();
   if (!driver.gnome) return workScreen.display();
   const display = portalDisplay(screen.getAllDisplays(), driver.portal.bounds);
-  if (!display) throw Error("Can't verify the display selected in GNOME.");
+  if (!display) throw Error(UNVERIFIED);
   return display;
 };
 const apiKey = () => readKey(provider(), config, safeStorage, providerEnv);

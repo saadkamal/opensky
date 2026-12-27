@@ -49,6 +49,8 @@
 
 **Using GNOME on Wayland?** [Set up the desktop portal](docs/linux.md#gnome-on-wayland). Approve GNOME’s permission dialog when it opens.
 
+**Using KDE Plasma on Wayland?** [Set up the desktop portal](docs/linux.md#kde-plasma-on-wayland). Approve Plasma’s permission dialog when it opens.
+
 **Using niri or Sway?** Try the [experimental mode](docs/linux.md#niri-and-sway) for `scroll`, `screenshot`, `open` and `label` on one active display. Keyboard commands, voice and model requests are disabled.
 
 ### Updates

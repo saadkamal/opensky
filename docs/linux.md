@@ -1,6 +1,6 @@
 # Linux and Omarchy
 
-The 0.9.18 Linux x64 downloads support **X11**, and **Omarchy with Hyprland** on one active display. On X11 with several displays, Opensky works on the one you’re using. You can also use the [GNOME desktop portal on Wayland](#gnome-on-wayland) or try a limited local mode on [niri and Sway](#niri-and-sway). KDE Plasma and COSMIC on Wayland aren’t supported yet. If your login screen offers an X11 session, use that one. Run Opensky as your regular user.
+The 0.9.18 Linux x64 downloads support **X11**, and **Omarchy with Hyprland** on one active display. On X11 with several displays, Opensky works on the one you’re using. You can also use the [GNOME desktop portal on Wayland](#gnome-on-wayland), the [KDE Plasma portal on Wayland](#kde-plasma-on-wayland), or try a limited local mode on [niri and Sway](#niri-and-sway). COSMIC on Wayland isn’t supported. If your login screen offers an X11 session, use that one. Run Opensky as your regular user.
 
 ## 1. Install the desktop tools
 
@@ -91,6 +91,22 @@ Opensky waits for GNOME to confirm the pointer position before clicking. Questio
 **If typing pauses while something moves.** GNOME doesn’t say which window has the keyboard, so Opensky makes sure the whole shared screen still looks the same before it types. A video or animation anywhere on it can pause the request. Pause the video, then choose **Carry on**. A single change, such as a notification, doesn’t pause it if you left the mouse and keyboard alone. Opensky can look again, click the box and type.
 
 **If Electron reports a sandbox error**, keep the sandbox enabled. Ask your system administrator to check the sandbox policy for your installation.
+
+## KDE Plasma on Wayland
+
+Plasma implements the same desktop portals, so Opensky uses the same path as GNOME with a few differences. It doesn’t need root, a shell extension or access to raw input devices.
+
+1. When setup reaches **Let Opensky help on screen**, press **Choose a screen**. Later, use **Settings → Access → Check my computer** or run a command.
+2. In Plasma’s dialog, choose a screen and allow remote control. Keep the option to remember the choice to skip the dialog next time.
+3. Click **Share**. Stop in Opensky ends sharing, and so does finishing the permission check. Otherwise it ends after 90 seconds without a command.
+
+**Set a shortcut.** In **System Settings → Keyboard → Shortcuts**, add a command that runs `opensky`, and another that runs `opensky --stop`. Use the full path if it isn’t in your `PATH`.
+
+**Take back control.** Move the mouse, click or press any key while Opensky works. Plasma reports key presses and clicks through the `ext-idle-notify-v1` Wayland protocol. If the compositor doesn’t offer it, only pointer movement pauses Opensky.
+
+**Typing in other languages.** Opensky reads the active layout from Plasma’s keyboard settings. Characters the layout can’t type, such as `ã` on a Brazilian layout, are pasted like on GNOME. If the layout can’t be identified, Opensky pauses instead of guessing keys.
+
+**More than one display.** Plasma shares every display as one surface and doesn’t say where it sits. Opensky matches the surface against the combined displays and maps clicks across the whole workspace. If the surface matches no layout, an older portal build, a layout that changed mid-session, or scaled displays, Opensky stops with an error instead of clicking the wrong place. Screen preview is unavailable on a shared workspace.
 
 ## niri and Sway
 
