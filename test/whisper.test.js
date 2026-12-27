@@ -601,15 +601,24 @@ const spoken = (odds, texts) => {
     const language = body.get("language");
     const report = body.get("response_format") === "verbose_json";
     passes.push({ language, hint: body.get("prompt"), report });
+    const wrote =
+      language === "auto"
+        ? Object.entries(odds ?? {}).sort(
+            (a, b) => Number(b[1]) - Number(a[1]),
+          )[0]?.[0]
+        : language;
     return ok({
-      text: texts[language] ?? "?",
+      text:
+        language === "auto"
+          ? (texts.auto ?? texts[wrote] ?? "?")
+          : (texts[language] ?? "?"),
       ...(report ? { language_probabilities: odds } : {}),
     });
   };
   return { passes, request };
 };
 
-test("Automatic starts with the likely language and listens again only if it was another", async (t) => {
+test("Automatic hears the language that was spoken and reads again only if that was another", async (t) => {
   t.after(() => {
     usePackagedWhisper(null);
     expectLanguages([]);
@@ -625,31 +634,38 @@ test("Automatic starts with the likely language and listens again only if it was
     return { text, languages: passes.map((p) => p.language), passes };
   };
 
-  // English gets its words, in one pass.
-  const english = await hear({ en: 0.9, de: 0.02 }, { en: "New tab" });
+  // English is heard as English, without a forced language.
+  const english = await hear(
+    { en: 0.9, de: 0.02 },
+    { auto: "New tab", en: "New tab" },
+  );
   assert.equal(english.text, "New tab");
-  assert.deepEqual(english.languages, ["en"]);
-  assert.match(english.passes[0].hint, /Chrome.*tab, window/);
+  assert.deepEqual(english.languages, ["auto"]);
+  assert.equal(english.passes[0].hint, null);
 
   // English words never touch what's said in another language.
   const texts = {
+    auto: "Abre Chrome",
     en: "Oven Chrome",
     es: "Abre Chrome",
     ja: "クロームを開いて",
   };
   const spanish = await hear({ es: 0.97, en: 0.002 }, texts);
   assert.equal(spanish.text, "Abre Chrome");
-  assert.deepEqual(spanish.languages, ["en", "es"]);
-  assert.equal(spanish.passes[1].hint, null);
-  // It keeps to that language from then on.
-  assert.deepEqual((await hear({ es: 0.9 }, texts)).languages, ["es"]);
-  // Japanese has its own words.
-  const japanese = await hear({ ja: 0.97 }, texts);
-  assert.deepEqual(japanese.languages, ["es", "ja"]);
-  assert.match(japanese.passes[1].hint, /ブラウザ/);
+  assert.deepEqual(spanish.languages, ["auto"]);
+  assert.equal(spanish.passes[0].hint, null);
+  // The next request is heard on its own, not locked to Spanish.
+  assert.deepEqual((await hear({ es: 0.9 }, texts)).languages, ["auto"]);
+  // Japanese is heard as Japanese.
+  const japanese = await hear(
+    { ja: 0.97 },
+    { ...texts, auto: "クロームを開いて" },
+  );
+  assert.deepEqual(japanese.languages, ["auto"]);
+  assert.equal(japanese.text, "クロームを開いて");
   // A noise isn't a language.
-  await hear({ nn: 0.4, en: 0.1 }, { nn: "[BLANK_AUDIO]" });
-  assert.deepEqual((await hear({ ja: 0.9 }, texts)).languages, ["ja"]);
+  await hear({ nn: 0.4, en: 0.1 }, { nn: "[BLANK_AUDIO]", auto: "" });
+  assert.deepEqual((await hear({ ja: 0.9 }, texts)).languages, ["auto"]);
   // A language chosen in Settings is never questioned.
   const chosen = await hear({ es: 0.97 }, texts, "en");
   assert.deepEqual(chosen.languages, ["en"]);
@@ -682,7 +698,8 @@ test("Automatic takes a short request for the computer’s own language before a
     const { signal } = new AbortController();
     const text = await transcribe(wav, request, signal, "auto");
     assert.equal(text, texts[expected], languages.join());
-    assert.equal(passes.at(-1).language, expected);
+    assert.equal(passes[0].language, "auto");
+    if (passes.length > 1) assert.equal(passes.at(-1).language, expected);
     assert.ok(passes.length <= 2);
   }
 });
@@ -708,6 +725,54 @@ test("Stop between the two readings ends the request", async (t) => {
   assert.equal(passes.length, 1);
 });
 
+test("Automatic follows the language that was spoken, not the computer’s language", async (t) => {
+  t.after(() => {
+    usePackagedWhisper(null);
+    expectLanguages([]);
+  });
+  const { server } = fixture();
+  t.after(() => server.close());
+  usePackagedWhisper(server);
+  expectLanguages(["en-US", "he"]);
+  const hear = async (odds, texts) => {
+    const { passes, request } = spoken(odds, texts);
+    const { signal } = new AbortController();
+    const text = await transcribe(wav, request, signal, "auto");
+    return { text, languages: passes.map((p) => p.language), passes };
+  };
+
+  const hebrew = await hear(
+    { he: 0.72, en: 0.18 },
+    {
+      auto: "גלול למטה",
+      he: "גלול למטה",
+      en: "Scroll down",
+    },
+  );
+  assert.equal(hebrew.text, "גלול למטה");
+  assert.equal(hebrew.passes[0].language, "auto");
+  assert.equal(hebrew.passes[0].hint, null);
+
+  const french = await hear(
+    { fr: 0.74, en: 0.16 },
+    {
+      auto: "Fais défiler vers le bas",
+      fr: "Fais défiler vers le bas",
+      en: "Scroll down",
+    },
+  );
+  assert.equal(french.text, "Fais défiler vers le bas");
+  assert.equal(french.passes[0].language, "auto");
+  assert.equal(french.passes[0].hint, null);
+
+  // A forced English reading must not keep the next Hebrew request in English.
+  const again = await hear(
+    { he: 0.7, en: 0.2 },
+    { auto: "פתח את המחשבון", he: "פתח את המחשבון", en: "Open calculator" },
+  );
+  assert.equal(again.text, "פתח את המחשבון");
+});
+
 test("an answer without language figures falls back to automatic, without hints", async (t) => {
   t.after(() => usePackagedWhisper(null));
   for (const odds of [undefined, null, {}, "es", { es: "high" }]) {
@@ -723,7 +788,7 @@ test("an answer without language figures falls back to automatic, without hints"
     assert.deepEqual(passes.at(-1), {
       language: "auto",
       hint: null,
-      report: false,
+      report: true,
     });
   }
 });

@@ -108,7 +108,7 @@ While Opensky worked on a request, 12 of 15 doors, coughs and similar noises sto
 
 ### Which language you speak
 
-On **Automatic**, the small speech model has to find out the language first. For a short request it often gets that wrong: it took “Abre Chrome” for Polish and “Baja un poco” for Korean. Since 0.9.13, Opensky expects the languages your computer is set to, and gives the model common computer words in five languages.
+On **Automatic**, the small speech model has to find out the language first. For a short request it often gets that wrong: it took “Abre Chrome” for Polish and “Baja un poco” for Korean. Opensky asks which language was spoken, without forcing the last language or the computer’s language. The languages this computer is set to count for more only when that reading is close. Common computer words help in English, Arabic, Hebrew, French, Hindi, Japanese and Korean.
 
 I had 40 macOS voices say four built-in examples each, or up to nine in English, once in a quiet room and once with a fan. The table shows how many letters were wrong in the text, on a computer set to that language.
 
@@ -124,7 +124,7 @@ I had 40 macOS voices say four built-in examples each, or up to nine in English,
 | All 26 languages without English | 42% | 32% |
 | English | 11% | 8% |
 
-French, Arabic and Turkish got 2 to 4 points worse, and Bengali stayed unusable. On an English computer the other languages came to 41%. English requests with a fan in five accents had 12% wrong words instead of 18%, and 6% instead of 8% in a quiet room. English took no longer than before. Another language takes one more reading when you switch to it.
+French, Arabic and Turkish got 2 to 4 points worse, and Bengali stayed unusable. On an English computer the other languages came to 41%. English requests with a fan in five accents had 12% wrong words instead of 18%, and 6% instead of 8% in a quiet room. English took no longer than before. Another language takes one more reading only when the first reading wrote a different language.
 
 These are synthetic voices on one Mac on 24 December 2026. If Opensky often mishears you, choose your language under **Settings → Voice → Language**.
 

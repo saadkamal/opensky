@@ -222,6 +222,8 @@ async function discover(provider, request = fetch, checkSpeech = true) {
 const vocabulary = {
   en: "Chrome, Gmail, Google Docs, Excel, Slack, YouTube, Spotify, browser, tab, window, folder, desktop, spreadsheet, document, calendar, settings, button, workflow.",
   ar: "الحاسوب، الآلة الحاسبة، المتصفح، البريد، الإعدادات، التقويم.",
+  he: "דפדפן, כרטיסייה, חלון, תיקייה, שולחן עבודה, הגדרות, כפתור.",
+  fr: "navigateur, onglet, fenêtre, dossier, bureau, paramètres, bouton.",
   hi: "डेस्कटॉप, कैलकुलेटर, ब्राउज़र, ईमेल, सेटिंग्स, कैलेंडर।",
   ja: "デスクトップ、電卓、ブラウザ、メール、設定、カレンダー。",
   ko: "데스크톱, 계산기, 브라우저, 메일, 설정, 달력.",
@@ -273,13 +275,38 @@ function expectLanguages(tags) {
 // Polish in "Abre Chrome". So this computer's own languages count for ten times
 // as much, and English for three times, since most apps have English names. On
 // an English computer that would drown out every other language.
+function figures(odds) {
+  if (!odds || typeof odds !== "object" || Array.isArray(odds)) return null;
+  const clean = Object.fromEntries(
+    Object.entries(odds).filter(
+      ([, odd]) => typeof odd === "number" && Number.isFinite(odd),
+    ),
+  );
+  return Object.keys(clean).length ? clean : null;
+}
+function heard(odds) {
+  let best = null,
+    most = 0;
+  for (const [token, odd] of Object.entries(odds ?? {}))
+    if (odd > most) {
+      best = token;
+      most = odd;
+    }
+  return best;
+}
 function likeliest(odds) {
+  const clean = figures(odds);
+  if (!clean) return null;
+  // A clear reading is the language that was spoken. The computer’s languages
+  // only decide when that reading is close.
+  const top = heard(clean);
+  if (clean[top] >= 0.55) return top;
   const weighed = own.some((token) => token !== "en");
   const weight = (token) =>
     !weighed ? 1 : token === "en" ? 3 : own.includes(token) ? 10 : 1;
   let best = null,
     most = 0;
-  for (const [token, odd] of Object.entries(odds ?? {}))
+  for (const [token, odd] of Object.entries(clean))
     if (odd * weight(token) > most) {
       best = token;
       most = odd * weight(token);
@@ -312,7 +339,7 @@ async function transcribe(wav, request, signal, language, tr) {
     form.append("temperature", "0");
     form.append("language", spoken);
     form.append("translate", "false");
-    const hint = vocabulary[spoken];
+    const hint = spoken === "auto" ? null : vocabulary[spoken];
     if (hint) form.append("prompt", hint);
     const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(limit)]);
     // Our own server got sound that it can read, so it is what's broken.
@@ -371,22 +398,23 @@ async function transcribe(wav, request, signal, language, tr) {
       /^(?:\[.*\]|\(.*\)|♪.*|you|thank you|thanks for watching)$/i.test(
         trimmed,
       );
-    return { text: empty ? "" : trimmed, odds: data.language_probabilities };
+    return {
+      text: empty ? "" : trimmed,
+      odds: figures(data.language_probabilities),
+    };
   }
   const started = performance.now();
   let text;
   if (server && token === "auto") {
-    // Whisper can write one language and say how likely each one is, for the
-    // same work as finding the language first. Start with the one that was
-    // spoken last, and read again only if it was another.
-    const guess = server.spoken ?? own[0] ?? "en";
-    const first = await read(guess, true);
+    // Ask Whisper which language was spoken. Forcing the last language, or
+    // the computer’s language, writes the wrong words and can hide the rest.
+    const first = await read("auto", true);
     const spoken = likeliest(first.odds);
+    const wrote = heard(first.odds);
     text =
-      spoken === guess
+      !spoken || spoken === wrote
         ? first.text
-        : (await read(spoken ?? "auto", false)).text;
-    if (text && spoken) server.spoken = spoken;
+        : (await read(spoken, false)).text;
   } else ({ text } = await read(token, false));
   if (server) {
     // Estimate the cost of the next full window. Otherwise a 290 ms read
