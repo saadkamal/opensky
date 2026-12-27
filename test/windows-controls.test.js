@@ -1013,6 +1013,28 @@ test("a denied Windows helper launch never authorizes a pointer fallback", async
   }
 });
 
+test("Windows starts its named search helper before the first named lookup", async () => {
+  const { adapter: names, children } = keys();
+  const child = bridge({ names });
+  const warming = child.adapter.warm();
+  await turn();
+  assert.equal(children.length, 1);
+  assert.deepEqual(children[0].asked, [{ follow: true, id: 1 }]);
+  children[0].answer(null);
+  assert.equal(await warming, true);
+  const result = child.adapter.snapshot({ named: true });
+  await turn();
+  assert.equal(children.length, 1);
+  assert.equal(children[0].asked.length, 2);
+  assert.equal(children[0].asked[1].named, true);
+  children[0].stdout.write(
+    JSON.stringify({ id: 2, view: { window, controls: [control] } }) + "\n",
+  );
+  assert.equal((await result).controls.length, 1);
+  child.adapter.close();
+  assert(children[0].killed);
+});
+
 test("Windows reuses its named search helper but reads a fresh window for every workflow check", async () => {
   const { adapter: names, children } = keys();
   const child = bridge({ names });

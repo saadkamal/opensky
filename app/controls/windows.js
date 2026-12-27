@@ -261,6 +261,8 @@ function createAdapter(
   }
   return {
     close: () => names?.dispose(),
+    // Starting reads no window. The first named search can then skip that wait.
+    warm: (signal) => names?.warm(signal),
     snapshot: (options) => run("snapshot", options),
     matches: (options) => run("matches", options),
     press: (options) => run("press", options),
