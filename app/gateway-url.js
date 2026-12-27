@@ -1,12 +1,16 @@
 const isLoopback = (host) => ["localhost", "127.0.0.1", "[::1]"].includes(host);
-// Addresses that only exist inside a home or office network. Names ending in
-// .local are answered by a device on the same network, never by public DNS.
+// Addresses that only exist inside a home, office or mesh-VPN network. Names
+// ending in .local are answered by a device on the same network, never by
+// public DNS.
 function isPrivateHost(host) {
   const ip = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(host);
   if (ip) {
     const [a, b] = [Number(ip[1]), Number(ip[2])];
     return (
-      a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+      a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+      // RFC 6598 shared address space (100.64.0.0/10), where mesh VPNs such as
+      // Tailscale hand out node addresses. Same trust level: a private network.
+      (a === 100 && b >= 64 && b <= 127)
     );
   }
   // fc00::/7 and fe80::/10. URL drops leading zeros, so a shorter first group

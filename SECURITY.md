@@ -47,7 +47,7 @@ If an AI behind an API key or your own server sends a reply that Opensky can’t
 
 ### Custom gateways
 
-Only connect to a server you trust to see your screen and suggest desktop actions. Use HTTPS for remote servers. HTTP works on `localhost`, `127.0.0.1` and `[::1]`. Since 0.9.0, HTTP also works for private network addresses (10.x, 172.16–31.x, 192.168.x, `.local` and IPv6 local addresses). Opensky warns you first, because others on a shared network could read your screenshots and key.
+Only connect to a server you trust to see your screen and suggest desktop actions. Use HTTPS for remote servers. HTTP works on `localhost`, `127.0.0.1` and `[::1]`. Since 0.9.0, HTTP also works for private network addresses (10.x, 172.16–31.x, 192.168.x, `.local` and IPv6 local addresses). This now also covers RFC 6598 shared space (100.64–127.x), where mesh VPNs such as Tailscale hand out node addresses. Opensky warns you first, because others on a shared network could read your screenshots and key.
 
 **When you connect a server in setup**, Opensky asks for its model list. On a loopback address, a private IP or a `.local` address, browsing the list sends no picture. Only the model you choose receives a tiny two-color test picture when you press **Continue** or switch models in **More models**. On other addresses, Opensky tests up to four models when it fetches the list. If you type a model name, Opensky tests that model alone. It doesn’t send your screen until you ask for something.
 
