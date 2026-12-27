@@ -1730,7 +1730,8 @@ class Guard {
     // Unless what they did can be the reason for it.
     const now = this.hands();
     this.awaited =
-      ((this.unseen && !unconfirmed) || this.unverifiedClick) &&
+      !unconfirmed &&
+      (this.unseen || this.unverifiedClick) &&
       !disturbed &&
       !this.strayed
         ? (later) => {

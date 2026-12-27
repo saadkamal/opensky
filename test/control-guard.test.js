@@ -659,6 +659,21 @@ test("a state check needs both the expected result and a visible response", asyn
   }
 });
 
+test("a late repaint cannot confirm a failed checkbox state check", async () => {
+  const box = { ...button, role: "checkbox", state: false };
+  const { guard } = setup({
+    snapshot: () => view(box),
+    matches: ({ control }) => !control.state,
+  });
+  await guard.observe("before");
+  const before = await guard.before(click, noop);
+  await guard.after(click, false, { target: before.target, arrived: true });
+  assert.equal(guard.reason, "state");
+  guard.notice("late focus ring");
+  assert.equal(guard.reason, "state");
+  assert.ok(guard.unverifiedClick);
+});
+
 // Only the Windows desktop can give both input counters and the foreground
 // window synchronously. Use the default review level, as for a typed request.
 async function painted(options = {}) {
