@@ -4,7 +4,7 @@
 
 On Windows the private AI runs on the processor, not the graphics card, so it needs more time than on a Mac. A PC with an ARM processor uses the same download, which includes ARM programs for both. If it seems stuck, type `open Notepad`. That runs without an AI. If it works, wait for the AI’s first answer, because loading the model takes longest.
 
-The rest of this page is for Linux, or for running a model of your own with **Ollama**, [MonstarX Studio](https://github.com/saadkamal/monstarx-studio) or **Rapid-MLX**. Those servers run separately from Opensky. Choose one and connect it with **Connect your own server**.
+The rest of this page is for Linux, or for running a model of your own with **Ollama**, [MonstarX Studio](https://github.com/saadkamal/monstarx-studio), **Rapid-MLX** or **llama.cpp**. Those servers run separately from Opensky. Choose one and connect it with **Connect your own server**.
 
 ## Ollama
 
@@ -29,6 +29,27 @@ For fast responses, keep Qwen4 in memory if it fits. In the latest Studio source
 1. On a Mac with Apple silicon, install [Rapid-MLX](https://github.com/raullenchai/Rapid-MLX) with `pip install rapid-mlx` and run `rapid-mlx --no-telemetry serve qwen3.5-4b-4bit --port 8000`. Official Rapid-MLX builds send anonymous usage metadata by default; `--no-telemetry` turns that off for this run only, without changing your saved preference, so screenshots and requests stay on your Mac. This Qwen3.5 model reads screenshots and returns tool calls. With `--port` set, the server exits instead of moving to another port when 8000 is busy, so check that startup succeeded and that `http://127.0.0.1:8000/v1/models` lists the model before you continue. If you pick another port, use it in the base URL and the models URL below.
 2. In Opensky choose **Connect your own server** and enter `http://127.0.0.1:8000/v1`. Pick `mlx-community/Qwen3.5-4B-MLX-4bit`, the ID listed at `http://127.0.0.1:8000/v1/models`. Leave the key blank.
 3. Save and try `highlight the Save button`. For a first test, use a window with sample data.
+
+## llama.cpp
+
+You can use [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server` with a model that reads pictures. You need the model's GGUF file and its matching `mmproj` file.
+
+1. Start the server, using your own file paths:
+
+   ```sh
+   llama-server -m model.gguf --mmproj mmproj.gguf -ngl 999 --jinja --host 127.0.0.1 --port 1235
+   ```
+
+2. In Opensky choose **Connect your own server** and enter `http://127.0.0.1:1235/v1`. Leave the key blank, pick the model and press **Continue**.
+3. Try `highlight the Save button` in a window with sample data.
+
+If each step is slow, these are worth checking:
+
+- **Keep the image reader on the GPU.** `--no-mmproj-offload` moves it to the processor, which saves GPU memory and makes every screenshot much slower.
+- **Lower the thinking effort** if your model and llama.cpp build support it: `--reasoning-effort low`.
+- **Leave room in GPU memory.** On Windows, a model that doesn't fit can spill into system memory and become very slow. Check **Shared GPU memory** in Task Manager. A smaller quantization, dropping the draft model or a shorter context (`-c`) frees space.
+
+I tried this on Windows with an RTX 5090 Laptop GPU (24 GB), a Muse Glimmer 1.5 30B Q5_K_M model and llama.cpp build 13494. In a single test request with a synthetic screenshot, the total fell from 103 s (image reader on the processor, high effort) to 11 s (image reader on the GPU, low effort). GPU memory was then nearly full. Without the draft model, two runs took about 5 s. These are a few runs on one machine, not a benchmark, and they say nothing about pointing accuracy.
 
 ## Follow-up questions about the conversation
 
