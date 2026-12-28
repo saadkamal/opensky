@@ -13,6 +13,18 @@ const here = () =>
   );
 const set = async (name, value) =>
   applyPrefs(await sky.invoke("set", name, value));
+// Saved on Enter or on leaving the field.
+function wakePhrase() {
+  const field = h("input.field", {
+    "aria-label": tr("Wake phrase"),
+    maxlength: 40,
+    dir: "auto",
+  });
+  field.value = prefs.wakePhrase;
+  const save = attempt((value) => set("wakePhrase", value));
+  field.onchange = () => save(field.value.trim());
+  return field;
+}
 // Run something from a page and show its problem there, not over it.
 const attempt = (fn) => async (value) => {
   $("settings").querySelector(".problem")?.remove();
@@ -446,6 +458,17 @@ const pages = {
           prefs.autoListen,
           attempt((on) => set("autoListen", on)),
         ),
+      prefs.voice &&
+        toggles(
+          tr("Wake word"),
+          tr(
+            "Say “{phrase}” while the bar is hidden. This computer listens for it and saves no sound.",
+            { phrase: prefs.wakePhrase },
+          ),
+          prefs.wakeWord,
+          attempt((on) => set("wakeWord", on)),
+        ),
+      prefs.voice && prefs.wakeWord && wakePhrase(),
       ...[hearing()].flat(),
     ];
   },

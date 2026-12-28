@@ -444,7 +444,7 @@ When detecting the start of a local request, Opensky limits how much a short noi
 | --- | --- |
 | **VOICE-1** | **Settings → Voice** always says who hears you. If it isn’t only your computer, Opensky names the company. If nobody can, because the ChatGPT model you chose doesn’t take sound, it says that and names a model that does. |
 | **VOICE-2** | If speech is turned into text here and that fails, voice stops. Your sound is never sent to an AI instead. An expired local transcript or model reply can’t start an action, even if it arrives after the deadline. |
-| **VOICE-3** | Opening the bar starts listening. Hiding it, opening Settings or opening setup stops listening and sharing the screen. You can turn the first part off. |
+| **VOICE-3** | Opening the bar starts listening. Hiding it, opening Settings or opening setup stops listening and sharing the screen. You can turn the first part off. With the wake word on, a hidden bar still listens for that one phrase (VOICE-17). |
 | **VOICE-4** | When an AI hears you directly, opening the bar doesn’t start listening, unless you turned that on yourself. |
 | **VOICE-5** | Opening at login never turns on the microphone. |
 | **VOICE-6** | Opensky never saves your voice. |
@@ -458,6 +458,7 @@ When detecting the start of a local request, Opensky limits how much a short noi
 | **VOICE-14** | On **Automatic**, you can change languages from one request to the next. The languages your computer is set to only decide when it isn’t clear which one you spoke. A language chosen in Settings is always the one that’s used. |
 | **VOICE-15** | One spoken request can last up to 2 minutes. If you’re still talking then, Opensky sends what it has. The rest isn’t used until you pause, so it can’t cancel your request. **Stop** and Esc always work. |
 | **VOICE-16** | If Opensky can’t use the microphone, because none is connected, the system blocks it or another app keeps it, the bar says so in your language and you can still type. Opening the bar says it once, not every time. Pressing the microphone always does. |
+| **VOICE-17** | The wake word is off until you turn it on in **Settings → Voice**, where you can also change the phrase (**Opensky**, with or without “Hey”). It waits only while the bar is hidden after having been open, so opening at login stays quiet, and it stops while the computer is locked or asleep. Sound is turned into text on this computer, compared with the phrase and dropped. Say the phrase, wait for the bar, then say your request. |
 
 ### Screens
 

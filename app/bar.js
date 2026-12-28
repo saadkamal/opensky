@@ -400,6 +400,48 @@ function stopListening() {
   reset();
   sky.send("stop");
 }
+// Waiting for the wake word. It has a microphone of its own, so nothing it
+// hears can reach a voice session.
+let wakeVersion = 0,
+  wakeStream,
+  wakeContext;
+function stopWake() {
+  wakeVersion++;
+  wakeContext?.close();
+  wakeStream?.getTracks().forEach((t) => t.stop());
+  wakeContext = wakeStream = null;
+}
+async function startWake() {
+  stopWake();
+  const v = wakeVersion;
+  try {
+    const mic = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+      },
+    });
+    if (v !== wakeVersion) return mic.getTracks().forEach((t) => t.stop());
+    wakeStream = mic;
+    mic.getAudioTracks()[0].onended = stopWake;
+    const audio = (wakeContext = new AudioContext({ sampleRate: 16000 }));
+    await audio.audioWorklet.addModule("audio.js");
+    if (v !== wakeVersion) return;
+    const processor = new AudioWorkletNode(audio, "pcm");
+    processor.port.onmessage = ({ data }) => {
+      if (v === wakeVersion) sky.send("wakeAudio", data);
+    };
+    audio
+      .createMediaStreamSource(mic)
+      .connect(processor)
+      .connect(audio.destination);
+    await audio.resume();
+  } catch {
+    // No microphone. The shortcut still opens the bar.
+    if (v === wakeVersion) stopWake();
+  }
+}
 let silent = false;
 async function startVoice(automatic, trialId) {
   const v = version;
@@ -892,6 +934,10 @@ sky.on("ui", async (name, data) => {
         input.focus();
       }
       refresh();
+      break;
+    case "wake":
+      if (data) startWake();
+      else stopWake();
       break;
     case "listen":
       if (!voice) beginVoice(false, data);

@@ -107,6 +107,7 @@ const {
 } = require("./window-only");
 const { computerCheck, desktopCommand } = require("./diagnostics");
 const { setOption } = require("./options");
+const { Wake, defaultPhrase } = require("./wake");
 const { checkKey, inspectServer, localServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
 const { serviceName, isLive } = require("./ai");
@@ -783,7 +784,14 @@ const permissionState = () =>
     driver.gnome,
   );
 const login = new Login({ app });
+// A build of this fork says so with a file. The official updater would replace
+// it, so it never updates by itself and only links to new releases.
+// Tests load this file without a folder of its own.
+const ownBuild =
+  typeof __dirname === "string" &&
+  !!fs.existsSync?.(path.join(__dirname, "own-build"));
 const updates = new Updates({
+  ...(ownBuild && { installs: () => false }),
   tr,
   app,
   shell,
@@ -895,11 +903,15 @@ function change(name, value) {
     return settings();
   }
   const next = setOption(config, name, value);
-  if (name === "autoListen" && value && config.voice === false)
+  if (
+    ["autoListen", "wakeWord"].includes(name) &&
+    value &&
+    config.voice === false
+  )
     throw Error("Turn on Voice first.");
   write(next);
   if (name === "oneWindow" || name === "shareControls") request = undefined;
-  if (name === "automaticUpdates") updates.schedule(value);
+  if (name === "automaticUpdates") updates.schedule(value && !ownBuild);
   if (name === "show") applyPresence();
   // These shape a session, so the next request starts a new one.
   if (
@@ -914,7 +926,10 @@ function change(name, value) {
     ].includes(name)
   )
     stop();
+  // A new phrase or choice replaces whatever was waiting.
+  if (["wakeWord", "wakePhrase"].includes(name)) endWake();
   refreshSettings();
+  syncWake();
   return settings();
 }
 function settings() {
@@ -972,6 +987,8 @@ function settings() {
       direct: hearsDirectly(),
     }),
     packagedVoice: !!whisper,
+    wakeWord: !!config.wakeWord,
+    wakePhrase: config.wakePhrase || defaultPhrase,
     onboarded: !!config.onboarded,
     setupStep: config.setupStep || "",
     platform: process.platform,
@@ -2000,10 +2017,60 @@ function stop(message = "") {
   presence?.setToolTip("Opensky");
   globalShortcut.unregister("Escape");
   ui("reset");
+  syncWake();
   if (blocked) {
     request = null;
     end("notice", unsure(tr, blocked, false));
   } else if (message) problem(message);
+}
+// The wake word waits only while the bar is hidden. The bar has to have been
+// open first, so opening at login never turns on the microphone.
+let wake = null,
+  locked = false;
+function wakeWanted() {
+  return (
+    !!config.wakeWord &&
+    config.voice !== false &&
+    !locked &&
+    !waylandOnly &&
+    !windowOnly.active &&
+    !voice &&
+    !busy &&
+    !setup?.active &&
+    !!bar &&
+    !bar.isDestroyed() &&
+    !bar.isVisible() &&
+    !visibility?.parked &&
+    !!whisperLanguage(config.language) &&
+    configured() &&
+    ["ready", "test"].includes(permissionState().mic) &&
+    !(windows && microphoneOff())
+  );
+}
+function endWake() {
+  if (!wake) return;
+  wake.close();
+  wake = null;
+  ui("wake", false);
+  presence?.setToolTip("Opensky");
+}
+function syncWake() {
+  if (!wakeWanted()) return endWake();
+  if (wake) return;
+  const phrase = config.wakePhrase || defaultPhrase;
+  const language = languageCode(config.language);
+  wake = new Wake({
+    phrase,
+    transcribe: (audio, signal) =>
+      transcribe(audio, fetch, signal, language, tr),
+    heard: async () => {
+      endWake();
+      await show();
+      ui("listen");
+    },
+  });
+  ui("wake", true);
+  presence?.setToolTip(tr("Opensky · Waiting for “{phrase}”", { phrase }));
 }
 function listeningTip() {
   return liveModels[provider()] || provider() === "minicpm"
@@ -3574,6 +3641,9 @@ ipcMain.on("hide", () => {
   stop();
   if (!bar.isDestroyed()) hideBar();
 });
+ipcMain.on("wakeAudio", (event, bytes) => {
+  if (event.sender === bar?.webContents) wake?.audio(bytes);
+});
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
   if (!voice) return;
@@ -4251,6 +4321,8 @@ function windowFor(file, options) {
   return win;
 }
 function cleanup() {
+  wake?.close();
+  wake = null;
   clearThinkingBar();
   visibility?.cancelFocus?.();
   browser.close();
@@ -4344,6 +4416,19 @@ else
         previous = undefined;
       });
     bar.on("focus", barFocused);
+    bar.on("show", endWake);
+    bar.on("hide", syncWake);
+    // A locked or sleeping computer doesn't wait to be called.
+    for (const [event, away] of [
+      ["lock-screen", true],
+      ["suspend", true],
+      ["unlock-screen", false],
+      ["resume", false],
+    ])
+      powerMonitor.on(event, () => {
+        locked = away;
+        syncWake();
+      });
     if (linux && !waylandOnly)
       bar.on("show", () => {
         position();
@@ -4429,7 +4514,7 @@ else
       });
     presence = new Presence({ state: presenceState, choose, tr });
     applyPresence();
-    if (!waylandOnly) updates.schedule(config.automaticUpdates);
+    if (!waylandOnly) updates.schedule(!ownBuild && config.automaticUpdates);
     // macOS activates the app on its first launch. That must not reveal a
     // login start; a later Dock click still opens the bar.
     app.on("activate", (_, visible) => {

@@ -571,6 +571,11 @@ const korean = {
   "Say it instead of typing": "입력하는 대신 말하세요",
   "You can still type": "계속 입력할 수 있습니다",
   "Start listening when Opensky opens": "Opensky를 열 때 듣기 시작",
+  "Wake word": "호출어",
+  "Say “{phrase}” while the bar is hidden. This computer listens for it and saves no sound.":
+    "입력창이 숨겨져 있을 때 “{phrase}”라고 말하세요. 이 컴퓨터에서 듣고 소리는 저장하지 않습니다.",
+  "Wake phrase": "호출 문구",
+  "Opensky · Waiting for “{phrase}”": "Opensky · “{phrase}” 기다리는 중",
   "{service} hears you directly while you talk.":
     "말하는 동안 {service}에서 음성을 직접 듣습니다.",
   "Turn speech into text on {computer}": "{computer}에서 음성을 텍스트로 변환",
@@ -1614,6 +1619,11 @@ const simplifiedChinese = {
   "Say it instead of typing": "用说话代替打字",
   "You can still type": "你仍可以打字",
   "Start listening when Opensky opens": "打开 Opensky 时开始聆听",
+  "Wake word": "唤醒词",
+  "Say “{phrase}” while the bar is hidden. This computer listens for it and saves no sound.":
+    "指令栏隐藏时说“{phrase}”。由这台电脑聆听，不保存任何声音。",
+  "Wake phrase": "唤醒短语",
+  "Opensky · Waiting for “{phrase}”": "Opensky · 等待“{phrase}”",
   "{service} hears you directly while you talk.":
     "说话时，{service} 会直接听到你的声音。",
   "Turn speech into text on {computer}": "在{computer}上把语音转成文字",
@@ -2666,6 +2676,11 @@ const traditionalChinese = {
   "Say it instead of typing": "以語音代替打字",
   "You can still type": "你仍可以打字",
   "Start listening when Opensky opens": "開啟 Opensky 時開始聆聽",
+  "Wake word": "喚醒詞",
+  "Say “{phrase}” while the bar is hidden. This computer listens for it and saves no sound.":
+    "指令列隱藏時說「{phrase}」。由這台電腦聆聽，不儲存任何聲音。",
+  "Wake phrase": "喚醒詞句",
+  "Opensky · Waiting for “{phrase}”": "Opensky · 等待「{phrase}」",
   "{service} hears you directly while you talk.":
     "說話時，{service} 會直接聽到你的聲音。",
   "Turn speech into text on {computer}": "在{computer}上把語音轉成文字",
