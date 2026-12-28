@@ -14,6 +14,7 @@ const roles = new Set([
   "menuitem",
   "switch",
   "listitem",
+  "textbox",
 ]);
 const cleanName = (name) =>
   typeof name === "string" &&
@@ -149,7 +150,9 @@ function hints(items, refs = new Map(), { buttonsOnly = false } = {}) {
 // It only counts where there's nothing else.
 function only(matches) {
   if (matches.length > 1)
-    matches = matches.filter((c) => c.role !== "listitem");
+    matches = matches.filter(
+      (c) => c.role !== "listitem" && c.role !== "textbox",
+    );
   return matches.length === 1 ? matches[0] : null;
 }
 function hit(items, x, y) {

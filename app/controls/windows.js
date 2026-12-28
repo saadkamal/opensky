@@ -11,6 +11,7 @@ const roles = new Set([
   "menuitem",
   "switch",
   "listitem",
+  "textbox",
 ]);
 const token = (value) =>
   typeof value === "string" && /^[a-f0-9]{64}$/.test(value);

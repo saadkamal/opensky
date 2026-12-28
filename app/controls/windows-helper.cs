@@ -185,7 +185,7 @@ public sealed class ActiveWindow {
     var info = element.Cached;
     var type = info.ControlType;
     return info.ProcessId > 0 && info.ProcessId != self && info.IsEnabled && !info.IsPassword && !info.IsOffscreen &&
-      type != ControlType.Edit && type != ControlType.ComboBox && type != ControlType.Spinner &&
+      type != ControlType.ComboBox && type != ControlType.Spinner &&
       (type != ControlType.Window || Inner(info.NativeWindowHandle));
   }
 
@@ -203,7 +203,20 @@ public sealed class ActiveWindow {
     if (type == ControlType.RadioButton) return "radio";
     if (type == ControlType.MenuItem) return "menuitem";
     if (type == ControlType.ListItem || type == ControlType.TreeItem) return "listitem";
+    if (type == ControlType.Edit) return "textbox";
     return null;
+  }
+
+  // Somewhere to type. A file's date in a list is an edit too, but it belongs
+  // to the entry around it. Its text is never asked for.
+  bool Field(AutomationElement element) {
+    if (element.Current.ControlType != ControlType.Edit || element.Current.IsPassword ||
+        !element.Current.IsKeyboardFocusable) return false;
+    var parent = walker.GetParent(element);
+    if (parent == null) return true;
+    var type = parent.Current.ControlType;
+    return type != ControlType.ListItem && type != ControlType.TreeItem &&
+      type != ControlType.DataItem && type != ControlType.Button && type != ControlType.Hyperlink;
   }
 
   AutomationElement Hit(int x, int y, AutomationElement expected = null) {
@@ -217,6 +230,7 @@ public sealed class ActiveWindow {
       var type = element.Current.ControlType;
       if (type != ControlType.Text && type != ControlType.Image &&
           type != ControlType.Group && type != ControlType.Edit) return element;
+      if (type == ControlType.Edit && Field(element)) return element;
       element = walker.GetParent(element);
     }
     return null;
@@ -247,6 +261,7 @@ public sealed class ActiveWindow {
     string role = Role(info.ControlType);
     var box = Place.From(info.BoundingRectangle);
     if (role == null || box == null) return null;
+    if (role == "textbox" && !Field(element)) return null;
     // A bullet point on a web page is a list item too, but there's nothing to choose.
     if (role == "listitem" &&
         !(bool)element.GetCachedPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty) &&
