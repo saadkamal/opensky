@@ -27,6 +27,11 @@ test("buttons that pay, send or delete ask, whatever the model says", () => {
     ["Post", "send"],
     ["Rename", "move"],
     ["Allow", "agree"],
+    ["Accept", "agree"],
+    ["Agree", "agree"],
+    ["I Accept", "agree"],
+    ["Accept terms", "agree"],
+    ["Accept the terms of service", "agree"],
     ["付款", "pay"],
     ["삭제", "delete"],
     ["Löschen", "delete"],
@@ -142,7 +147,9 @@ test("everyday buttons ask in every language, not only in English", () => {
       Permitir sempre · Consenti · Sta toe · Toestaan · Разрешить · Разрешать всегда
       Pozwól · Zezwalaj · السماح · السماح لمرة واحدة · अनुमति दें · Genehmigen
       Approuver · Aprobar · Aprovar · Approva · Goedkeuren · Одобрить · Zatwierdź
-      核准`,
+      核准 · Accept · Agree · I Accept · Accept terms · Accepter · J’accepte
+      Aceptar · Acepto · Aceitar · Accetta · Accetto · Accepteren · Akzeptieren
+      Zustimmen · Принять · Akceptuję`,
   };
   for (const [kind, names] of Object.entries(all))
     for (const name of names.split(/ · |\n\s*/))
@@ -293,6 +300,10 @@ test("answering a cookie notice isn’t accepting terms", () => {
   for (const name of [
     "Accept All",
     "Accept cookies",
+    "Accept all cookies",
+    "Tout accepter",
+    "Aceptar todo",
+    "Alle akzeptieren",
     "Allow all cookies",
     "Allow Cookies",
     "允许所有 Cookie",
