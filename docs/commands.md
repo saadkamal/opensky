@@ -219,6 +219,8 @@ When the model targets the center of a supported button, Opensky can press it di
 
 Check the field before typing again. If a list did not move, check whether you reached the end or move the pointer over the list. Opensky pauses when it cannot verify a change. **Look again** asks your AI to inspect the result without entering more input. A direct `scroll down` stays local and reports that the scroll was sent.
 
+**On Windows, if you see “Windows blocked this step”**, Windows may have accepted only part of the input. Check what actually happened and finish only what is missing yourself before choosing **Carry on**. If you’re unsure, press **Stop**. If the app in front is running as administrator, close it and reopen it normally if you can. Don’t run Opensky as administrator or turn off security software to get past the warning. If it still happens in ordinary windows, [report a bug](https://github.com/saadkamal/opensky/issues/new?template=bug.yml) with the Opensky version, the app in front, the exact message and a harmless command that reproduces it.
+
 ### Reviewing an action
 
 When Opensky asks, check the app and exactly what it will click, type or send. **Allow** covers that one action. You can press it, say it or use the keys shown. Paying, deleting, running a command and a shortcut Opensky doesn’t know need a click or the keys, not your voice. The other button, **Stop** or 24 seconds without an answer cancels. Where global shortcuts work, **Esc** cancels too. After a button press it isn’t sure about, Opensky stops rather than click twice.
