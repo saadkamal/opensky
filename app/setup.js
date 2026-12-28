@@ -845,6 +845,7 @@ const screens = {
     let attempt = 0;
     // Saves the chosen model. Until one is chosen, the button tests instead.
     let save;
+    let trustedHttp = "";
     const step = () => {
       const testing = !save || !!named.value.trim();
       next.textContent = tr(testing ? "Connect" : "Continue");
@@ -861,6 +862,7 @@ const screens = {
     function read() {
       named.hidden = true;
       named.value = "";
+      trustedHttp = "";
       forget();
       const value = address.value.trim();
       const local = /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/i;
@@ -899,6 +901,7 @@ const screens = {
           tested,
           secret,
           name,
+          trustedHttp,
         );
         if (!current()) return;
         named.hidden = false;
@@ -962,6 +965,7 @@ const screens = {
                 root,
                 secret,
                 model,
+                trustedHttp,
               );
               if (!valid()) return;
               if (checked.models[0]?.id !== model || !checked.models[0].sees) {
@@ -976,6 +980,7 @@ const screens = {
               model,
               key: secret,
               address: root,
+              allowHttp: trustedHttp,
             });
             if (!valid()) return;
             if (!saved) return read();
@@ -1007,6 +1012,34 @@ const screens = {
         h("i.st.no"),
         tr(silent ? "No answer" : "Not connected"),
       );
+      const httpRefusal =
+        "Use an address that starts with https://. Without it, only servers on your own network are allowed.";
+      if (text === httpRefusal || text === tr(httpRefusal)) {
+        const origin = URL.parse(address.value.trim())?.origin || "";
+        below.replaceChildren(
+          h(
+            ".from",
+            { role: "alert" },
+            tr(
+              "This connection isn’t encrypted by HTTPS. Anyone on the network path could see your screen and key.",
+            ),
+            origin && " ",
+            origin &&
+              h(
+                "button.btn.sec.sm",
+                {
+                  type: "button",
+                  onclick: () => {
+                    trustedHttp = origin;
+                    connect();
+                  },
+                },
+                tr("Allow it for this server anyway"),
+              ),
+          ),
+        );
+        return;
+      }
       below.replaceChildren(
         h(
           ".from",

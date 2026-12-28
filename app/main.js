@@ -942,6 +942,7 @@ function settings() {
     locale,
     credentials: credentials(config, providerEnv),
     customBaseUrl: config.customBaseUrl || "",
+    customHttpOrigin: config.customHttpOrigin || "",
     // Who turns speech into text: this computer or the AI itself.
     hears: hearsDirectly() ? "ai" : "here",
     ...chatHearing(),
@@ -1141,7 +1142,7 @@ handle("shortcut", async (action, value) => {
 let connectionRequest = 0;
 handle("connect", async (choice) => {
   const request = ++connectionRequest;
-  const { connection, model, key = "", address } = choice || {};
+  const { connection, model, key = "", address, allowHttp } = choice || {};
   if (typeof key !== "string" || typeof model !== "string")
     throw Error("Choose a model first.");
   const same = connection === provider() && config.provider;
@@ -1154,6 +1155,7 @@ handle("connect", async (choice) => {
         model,
         key: key.trim(),
         baseUrl: address ?? config.customBaseUrl,
+        ...(allowHttp !== undefined ? { allowHttpOrigin: allowHttp } : {}),
         preferences: config.preferences || "",
         reviewMode: reviewMode(),
         shareControls: same ? config.shareControls : false,
@@ -1195,6 +1197,7 @@ handle("connect", async (choice) => {
           secret,
           fetch,
           model,
+          next.customHttpOrigin || "",
         );
         if (models[0]?.id !== model || !models[0].sees)
           throw Error(tr("Can’t see pictures, so it can’t help on screen."));
@@ -1244,19 +1247,25 @@ handle("forgetKey", () => {
   refreshSettings();
   return settings();
 });
-handle("inspectServer", (address, key, name) =>
+handle("inspectServer", (address, key, name, allowHttp = "") =>
   inspectServer(
     address,
-    typeof key === "string" && key ? key.trim() : readSavedServerKey(address),
+    typeof key === "string" && key
+      ? key.trim()
+      : readSavedServerKey(address, allowHttp),
     fetch,
     name,
+    allowHttp,
   ).catch((error) => {
     throw error.text ? Error(tr(error.text, error.values)) : error;
   }),
 );
 // A saved key belongs to one address and is never sent to another.
-function readSavedServerKey(address) {
-  const next = { ...config, customBaseUrl: normalizeBaseUrl(address) };
+function readSavedServerKey(address, allowHttp = "") {
+  const next = {
+    ...config,
+    customBaseUrl: normalizeBaseUrl(address, { allowHttp }),
+  };
   return readKey("custom", next, safeStorage, providerEnv) || "";
 }
 let routerList;
@@ -1276,7 +1285,13 @@ handle("models", async () => {
       (
         await inspectServer(
           config.customBaseUrl,
-          readSavedServerKey(config.customBaseUrl),
+          readSavedServerKey(
+            config.customBaseUrl,
+            config.customHttpOrigin || "",
+          ),
+          fetch,
+          "",
+          config.customHttpOrigin || "",
         )
       ).models.filter((m) => m.sees !== false && !m.busy),
   }[id];
@@ -3328,7 +3343,12 @@ function connect() {
     tr: trace,
     provider: mode,
     model: modelSettings(config, providerEnv)[mode],
-    ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
+    ...(mode === "custom"
+      ? {
+          baseUrl: config.customBaseUrl,
+          customHttpOrigin: config.customHttpOrigin || "",
+        }
+      : {}),
     ...(mode === "here"
       ? {
           server: () => onDevice.start(),

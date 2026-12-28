@@ -373,3 +373,42 @@ test("Stop or a changed target discards your own server’s correction", async (
     );
   }
 });
+
+test("an exact unencrypted HTTP origin can be allowed without opening other addresses", () => {
+  const { normalizeBaseUrl } = require("../app/gateway-url");
+  assert.throws(
+    () => normalizeBaseUrl("http://100.64.0.1:1234/v1"),
+    /https:\/\//,
+  );
+  assert.equal(
+    normalizeBaseUrl("http://100.64.0.1:1234/v1", {
+      allowHttp: "http://100.64.0.1:1234",
+    }),
+    "http://100.64.0.1:1234/v1",
+  );
+  assert.throws(
+    () =>
+      normalizeBaseUrl("http://100.64.0.2:1234/v1", {
+        allowHttp: "http://100.64.0.1:1234",
+      }),
+    /https:\/\//,
+  );
+  assert.throws(
+    () =>
+      normalizeBaseUrl("http://100.64.0.1:5678/v1", {
+        allowHttp: "http://100.64.0.1:1234",
+      }),
+    /https:\/\//,
+  );
+  const client = new CustomGateway(
+    "",
+    {
+      baseUrl: "http://100.64.0.1:1234/v1",
+      customHttpOrigin: "http://100.64.0.1:1234",
+      model: "vision/model",
+      preferences: "",
+    },
+    fetch,
+  );
+  assert.equal(client.endpoint, "http://100.64.0.1:1234/v1/chat/completions");
+});
