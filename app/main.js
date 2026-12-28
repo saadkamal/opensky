@@ -108,6 +108,8 @@ const {
 const { computerCheck, desktopCommand } = require("./diagnostics");
 const { setOption } = require("./options");
 const { Wake, defaultPhrase } = require("./wake");
+const elevenlabs = require("./elevenlabs");
+const echo = require("./echo");
 const { checkKey, inspectServer, localServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
 const { serviceName, isLive } = require("./ai");
@@ -318,9 +320,50 @@ const ui = (name, data) => bar && !bar.isDestroyed() && toBar("ui", name, data);
 // What the menu says while something happens.
 let doingNow = "";
 const status = (text) => {
+  // Any loud sound shows “Listening…”. Only words stop the voice.
+  if (text !== "Listening…" && text !== tr("Listening…")) hush();
   doingNow = text;
   ui("status", text);
 };
+// Replies read aloud. A newer reply, new work or Stop cuts off the one before.
+let saying = null,
+  speechProblem = "";
+const speechKey = () =>
+  config.elevenSecret
+    ? safeStorage.decryptString(Buffer.from(config.elevenSecret, "base64"))
+    : "";
+function hush() {
+  if (!saying) return;
+  saying.abort();
+  saying = null;
+  echo.finished();
+  ui("say", null);
+}
+async function say(text) {
+  hush();
+  if (!config.speakReplies || !config.speakVoice || !config.elevenSecret)
+    return;
+  const current = (saying = new AbortController());
+  try {
+    const audio = await elevenlabs.speech(text, {
+      key: speechKey(),
+      voice: config.speakVoice,
+      signal: current.signal,
+    });
+    if (saying !== current || !audio) return;
+    speechProblem = "";
+    // An AI that hears the sound itself would get the echo too, so there the
+    // microphone is muted instead.
+    const interruptible = !hearsDirectly();
+    if (interruptible) echo.reading(elevenlabs.spoken(text));
+    ui("say", { audio, interruptible });
+  } catch (error) {
+    // The reply is on screen either way. Settings says what went wrong.
+    if (!current.signal.aborted) speechProblem = error.message;
+  }
+}
+echo.onInterrupt(hush);
+ipcMain?.on("said", () => echo.finished());
 // Show how a request ended: “done”, “reply”, “paused”, “missed” or “notice”.
 function end(kind, data) {
   // On a desktop that Opensky doesn't support, its own dialogs look like the
@@ -337,6 +380,9 @@ function end(kind, data) {
       right: { label: tr("OK"), act: "dismiss" },
     };
   }
+  // A sound without words leaves the voice alone.
+  if (kind === "reply") say(data);
+  else if (kind !== "missed") hush();
   ui("end", {
     kind,
     ...(kind === "notice" ? { notice: data } : { text: data }),
@@ -987,6 +1033,10 @@ function settings() {
       direct: hearsDirectly(),
     }),
     packagedVoice: !!whisper,
+    speakReplies: !!config.speakReplies,
+    speakVoice: config.speakVoice || "",
+    speechKeySaved: !!config.elevenSecret,
+    speechProblem,
     wakeWord: !!config.wakeWord,
     wakePhrase: config.wakePhrase || defaultPhrase,
     onboarded: !!config.onboarded,
@@ -1045,6 +1095,35 @@ setupHandler("set", (event, name, value) => {
   return change(name, value);
 });
 handle("account", (login) => account(login === true));
+// The key is checked with ElevenLabs, then kept encrypted. It never goes back to
+// a window.
+handle("speechKey", async (value) => {
+  const next = { ...config };
+  if (value === "") delete next.elevenSecret;
+  else {
+    if (!elevenlabs.validKey(value))
+      throw Error("ElevenLabs didn’t accept your key.");
+    if (
+      !safeStorage.isEncryptionAvailable() ||
+      safeStorage.getSelectedStorageBackend?.() === "basic_text"
+    )
+      throw Error("That setting couldn’t be changed.");
+    await elevenlabs.voices(value);
+    next.elevenSecret = safeStorage.encryptString(value).toString("base64");
+  }
+  // Other settings may have changed while ElevenLabs was answering.
+  const saved = { ...config };
+  if (next.elevenSecret) saved.elevenSecret = next.elevenSecret;
+  else delete saved.elevenSecret;
+  write(saved);
+  speechProblem = "";
+  hush();
+  refreshSettings();
+  return settings();
+});
+handle("speechVoices", () =>
+  config.elevenSecret ? elevenlabs.voices(speechKey()) : [],
+);
 handle("checkUpdates", checkForUpdates);
 handle("startAtLogin", (enabled) => {
   if (typeof enabled !== "boolean") throw Error("Choose on or off.");
@@ -2017,6 +2096,7 @@ function stop(message = "") {
   presence?.setToolTip("Opensky");
   globalShortcut.unregister("Escape");
   ui("reset");
+  hush();
   syncWake();
   if (blocked) {
     request = null;
@@ -3515,7 +3595,10 @@ function connect() {
     },
     // A door or a cough isn't a request that went wrong.
     missed: (brief) =>
-      finish(brief ? "" : tr("Didn’t catch that. Try again?"), "missed"),
+      finish(
+        brief || echo.active() ? "" : tr("Didn’t catch that. Try again?"),
+        "missed",
+      ),
     preview: () => visibility?.restore(),
     // Local models already request Stop immediately.
     showStop: () => {

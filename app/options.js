@@ -1,6 +1,7 @@
 const { languageCode } = require("./languages");
 const { pointerMode } = require("./input-guard");
 const { validPhrase } = require("./wake");
+const { validVoice } = require("./elevenlabs");
 
 // Settings apply one at a time, as soon as someone changes them. Each has its
 // own check, so a window can't store anything else.
@@ -10,6 +11,8 @@ const options = {
   autoListen: flag,
   wakeWord: flag,
   wakePhrase: validPhrase,
+  speakReplies: flag,
+  speakVoice: validVoice,
   localVoice: flag,
   slow: flag,
   shareControls: flag,

@@ -1,4 +1,5 @@
 const { whisperLanguage } = require("./languages");
+const echo = require("./echo");
 const { cleanTranscript } = require("./commands");
 const { translate, language: interfaceLanguage } = require("./i18n");
 const { voiced } = require("./voiced");
@@ -342,7 +343,11 @@ function likeliest(odds) {
     }
   return best;
 }
-async function transcribe(wav, request, signal, language, tr) {
+// Opensky's own voice, picked up by the microphone, isn't a request.
+async function transcribe(...args) {
+  return echo.hear(await recognize(...args));
+}
+async function recognize(wav, request, signal, language, tr) {
   const token = whisperLanguage(language);
   if (!token)
     throw Error(

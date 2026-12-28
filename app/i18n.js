@@ -571,6 +571,15 @@ const korean = {
   "Say it instead of typing": "입력하는 대신 말하세요",
   "You can still type": "계속 입력할 수 있습니다",
   "Start listening when Opensky opens": "Opensky를 열 때 듣기 시작",
+  "Speak replies": "답변 읽어 주기",
+  "ElevenLabs reads them aloud. The words of each reply are sent there and use your credits.":
+    "ElevenLabs가 답변을 소리 내어 읽습니다. 각 답변의 글이 그곳으로 전송되며 크레딧이 사용됩니다.",
+  "ElevenLabs API key": "ElevenLabs API 키",
+  "Key saved. Type to replace it.": "키가 저장되었습니다. 바꾸려면 입력하세요.",
+  "Voice that reads replies": "답변을 읽는 목소리",
+  "ElevenLabs didn’t accept your key.": "ElevenLabs에서 키를 거부했습니다.",
+  "ElevenLabs didn’t answer. Try again.":
+    "ElevenLabs가 응답하지 않습니다. 다시 시도하세요.",
   "Wake word": "호출어",
   "Say “{phrase}” while the bar is hidden. This computer listens for it and saves no sound.":
     "입력창이 숨겨져 있을 때 “{phrase}”라고 말하세요. 이 컴퓨터에서 듣고 소리는 저장하지 않습니다.",
@@ -1619,6 +1628,14 @@ const simplifiedChinese = {
   "Say it instead of typing": "用说话代替打字",
   "You can still type": "你仍可以打字",
   "Start listening when Opensky opens": "打开 Opensky 时开始聆听",
+  "Speak replies": "朗读回复",
+  "ElevenLabs reads them aloud. The words of each reply are sent there and use your credits.":
+    "由 ElevenLabs 朗读。每条回复的文字会发送到那里，并消耗你的额度。",
+  "ElevenLabs API key": "ElevenLabs API 密钥",
+  "Key saved. Type to replace it.": "密钥已保存。输入新密钥即可替换。",
+  "Voice that reads replies": "朗读回复的声音",
+  "ElevenLabs didn’t accept your key.": "ElevenLabs 未接受你的密钥。",
+  "ElevenLabs didn’t answer. Try again.": "ElevenLabs 没有响应。请重试。",
   "Wake word": "唤醒词",
   "Say “{phrase}” while the bar is hidden. This computer listens for it and saves no sound.":
     "指令栏隐藏时说“{phrase}”。由这台电脑聆听，不保存任何声音。",
@@ -2676,6 +2693,14 @@ const traditionalChinese = {
   "Say it instead of typing": "以語音代替打字",
   "You can still type": "你仍可以打字",
   "Start listening when Opensky opens": "開啟 Opensky 時開始聆聽",
+  "Speak replies": "朗讀回覆",
+  "ElevenLabs reads them aloud. The words of each reply are sent there and use your credits.":
+    "由 ElevenLabs 朗讀。每則回覆的文字會傳送到那裡，並使用你的點數。",
+  "ElevenLabs API key": "ElevenLabs API 金鑰",
+  "Key saved. Type to replace it.": "金鑰已儲存。輸入新金鑰即可取代。",
+  "Voice that reads replies": "朗讀回覆的聲音",
+  "ElevenLabs didn’t accept your key.": "ElevenLabs 未接受你的金鑰。",
+  "ElevenLabs didn’t answer. Try again.": "ElevenLabs 沒有回應。請再試一次。",
   "Wake word": "喚醒詞",
   "Say “{phrase}” while the bar is hidden. This computer listens for it and saves no sound.":
     "指令列隱藏時說「{phrase}」。由這台電腦聆聽，不儲存任何聲音。",

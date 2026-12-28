@@ -459,6 +459,7 @@ When detecting the start of a local request, Opensky limits how much a short noi
 | **VOICE-15** | One spoken request can last up to 2 minutes. If you’re still talking then, Opensky sends what it has. The rest isn’t used until you pause, so it can’t cancel your request. **Stop** and Esc always work. |
 | **VOICE-16** | If Opensky can’t use the microphone, because none is connected, the system blocks it or another app keeps it, the bar says so in your language and you can still type. Opening the bar says it once, not every time. Pressing the microphone always does. |
 | **VOICE-17** | The wake word is off until you turn it on in **Settings → Voice**, where you can also change the phrase (**Opensky**, with or without “Hey”). It waits only while the bar is hidden after having been open, so opening at login stays quiet, and it stops while the computer is locked or asleep. Sound is turned into text on this computer, compared with the phrase and dropped. Say the phrase, wait for the bar, then say your request. |
+| **VOICE-18** | **Speak replies** is off until you turn it on in **Settings → Voice** and save your own ElevenLabs key, which is stored encrypted. Only the words of a reply are sent to ElevenLabs. Where speech is turned into text on this computer, you can talk over a reply: recognized words that aren’t part of it stop the voice. Where an AI hears you directly, the microphone sends silence meanwhile. **Stop** and Esc always cut it off. |
 
 ### Screens
 

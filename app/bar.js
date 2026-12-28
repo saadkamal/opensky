@@ -383,6 +383,7 @@ function releaseDisplay() {
 }
 function reset() {
   version++;
+  stopSaying();
   releaseDisplay();
   clearTimeout(audioTimer);
   context?.close();
@@ -399,6 +400,37 @@ function stopListening() {
   if (!voice && starting !== version) return;
   reset();
   sky.send("stop");
+}
+// A reply being read aloud. Where words are recognized on this computer, the
+// microphone stays on and you can talk over it. Otherwise it sends silence.
+let speaker,
+  muted = false;
+function stopSaying() {
+  speaker?.close();
+  speaker = undefined;
+  muted = false;
+}
+async function sayAloud({ audio, interruptible }) {
+  stopSaying();
+  const output = (speaker = new AudioContext());
+  muted = !interruptible;
+  try {
+    const sound = await output.decodeAudioData(new Uint8Array(audio).buffer);
+    if (speaker !== output) return;
+    const source = output.createBufferSource();
+    source.buffer = sound;
+    source.connect(output.destination);
+    // The room still echoes for a moment.
+    source.onended = () =>
+      setTimeout(() => {
+        if (speaker !== output) return;
+        stopSaying();
+        sky.send("said");
+      }, 300);
+    source.start();
+  } catch {
+    if (speaker === output) stopSaying();
+  }
 }
 // Waiting for the wake word. It has a microphone of its own, so nothing it
 // hears can reach a voice session.
@@ -505,8 +537,9 @@ async function startVoice(automatic, trialId) {
       audioReady = true;
       refresh();
     }
-    wave.set(loudness(data));
-    sky.send("audio", data);
+    const heard = muted ? new ArrayBuffer(data.byteLength) : data;
+    wave.set(loudness(heard));
+    sky.send("audio", heard);
   };
   context
     .createMediaStreamSource(stream)
@@ -934,6 +967,10 @@ sky.on("ui", async (name, data) => {
         input.focus();
       }
       refresh();
+      break;
+    case "say":
+      if (data) sayAloud(data);
+      else stopSaying();
       break;
     case "wake":
       if (data) startWake();

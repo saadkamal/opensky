@@ -13,6 +13,42 @@ const here = () =>
   );
 const set = async (name, value) =>
   applyPrefs(await sky.invoke("set", name, value));
+function speechSettings() {
+  const key = h("input.field", {
+    type: "password",
+    "aria-label": tr("ElevenLabs API key"),
+    placeholder: tr(
+      prefs.speechKeySaved
+        ? "Key saved. Type to replace it."
+        : "ElevenLabs API key",
+    ),
+    autocomplete: "off",
+    maxlength: 200,
+  });
+  const save = attempt(async (value) => {
+    applyPrefs(await sky.invoke("speechKey", value));
+    go("voice");
+  });
+  key.onchange = () => key.value.trim() && save(key.value.trim());
+  const list = h("div");
+  if (prefs.speechKeySaved)
+    attempt(async () => {
+      const found = await sky.invoke("speechVoices");
+      list.replaceChildren(
+        choices(
+          tr("Voice that reads replies"),
+          found.map((v) => ({ value: v.id, title: v.name })),
+          prefs.speakVoice,
+          attempt((id) => set("speakVoice", id)),
+        ),
+      );
+    })();
+  return [
+    key,
+    prefs.speechProblem && tip(tr(prefs.speechProblem)),
+    list,
+  ].filter(Boolean);
+}
 // Saved on Enter or on leaving the field.
 function wakePhrase() {
   const field = h("input.field", {
@@ -469,6 +505,15 @@ const pages = {
           attempt((on) => set("wakeWord", on)),
         ),
       prefs.voice && prefs.wakeWord && wakePhrase(),
+      toggles(
+        tr("Speak replies"),
+        tr(
+          "ElevenLabs reads them aloud. The words of each reply are sent there and use your credits.",
+        ),
+        prefs.speakReplies,
+        attempt((on) => set("speakReplies", on)),
+      ),
+      ...(prefs.speakReplies ? speechSettings() : []),
       ...[hearing()].flat(),
     ];
   },
