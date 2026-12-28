@@ -499,6 +499,11 @@ function validate(steps) {
         "Use only the actions that the tool lists.",
       );
     const { action: a, x, y, w, h } = s;
+    // 相容部分模型在 press 動作中以 key 代替 text 的寫法，統一轉為 text 並移除 key
+    if (a === "press" && typeof s.key === "string") {
+      if (s.text === undefined) s.text = s.key;
+      delete s.key;
+    }
     if (
       ["open", "type", "press", "label"].includes(a) &&
       (typeof s.text !== "string" || !s.text || s.text.length > 5000)

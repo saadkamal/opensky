@@ -4,6 +4,7 @@ const {
   validate,
   modelTool,
   modelSteps,
+  InvalidPlan,
   InvalidCloseup,
 } = require("./commands");
 
@@ -20,6 +21,7 @@ const wrongCloseup = {
   nested:
     "This already is a close-up. Act at one point in it, or wait to return to the full screen.",
   used: "There are no close-ups left for this request. Decide from the full screen.",
+  step: "In a close-up, send one action at a point in this image (move, click, double_click, right_click, label, box or line), or wait to return to the full screen.",
 };
 const desktopTool = (client) =>
   modelTool(client, typeof client.zoom === "function" ? zoomInstructions : "");
@@ -81,6 +83,7 @@ function inside(value, start, size, length) {
     pixel < ((start + size) * length) / 1000 - epsilon
   );
 }
+// 將特寫畫面（0–1000）座標轉換回全螢幕座標，並檢查特寫內是否為支援的單點動作
 function translate(step, crop, bounds) {
   if (step.action === "wait") return step;
   const { x, y, w, h } = crop;
@@ -91,7 +94,7 @@ function translate(step, crop, bounds) {
       step.action,
     )
   )
-    throw Error("Unsupported action");
+    throw new InvalidPlan("Unsupported action", wrongCloseup.step);
   if (![step.x, step.y].every(Number.isFinite)) throw Error("Invalid position");
   const point = {
     ...step,
@@ -206,7 +209,9 @@ class View {
       this.region ? null : this.#run,
     );
     if (!this.region) return { steps: checked };
-    if (checked.length !== 1) throw Error("Unsupported action");
+    // 特寫畫面僅允許單一步驟，超出時拋出 InvalidPlan 讓模型有機會修正
+    if (checked.length !== 1)
+      throw new InvalidPlan("Unsupported action", wrongCloseup.step);
     return {
       steps: validate([translate(checked[0], this.region, this.#bounds)]),
     };

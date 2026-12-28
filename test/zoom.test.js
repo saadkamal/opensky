@@ -576,3 +576,94 @@ test("a corrected plan keeps the close-up and the screen it came from", async ()
   assert.match(corrected.at(-1).text, /Nothing ran.*one step/s);
   assert.deepEqual([log.errors, log.done], [[], ["Finished"]]);
 });
+
+test("unsupported or multi-step plans inside a close-up get a correction round", async () => {
+  const wait = { action: "wait", effect: "none" };
+  for (const wrong of [
+    [click, wait],
+    [{ action: "type", text: "hello", effect: "none" }],
+  ]) {
+    const { callbacks, log } = setup();
+    const requests = [];
+    const plans = [[zoom], wrong, [click]];
+    const client = new CustomGateway("", callbacks, async (_url, init) => {
+      requests.push(JSON.parse(init.body));
+      return chat(plans[requests.length - 1], requests.length);
+    });
+    await client.ask("Click the small icon");
+    assert.deepEqual(log.errors, []);
+    assert.deepEqual(log.done, ["Finished"]);
+    assert.equal(log.zooms.length, 1);
+    assert.equal(log.frames, 2);
+    assert.deepEqual(log.actions, [{ frame: updated, steps: [mapped] }]);
+    assert.match(
+      requests[2].messages.at(-1).content.at(-1).text,
+      /Nothing ran.*one step/s,
+    );
+    client.close();
+  }
+
+  // Control references inside a close-up still end the turn without a retry.
+  const { callbacks, log } = setup();
+  let requests = 0;
+  const client = new CustomGateway(
+    "",
+    { ...callbacks, controlRefs: true },
+    async () => {
+      requests++;
+      return chat(
+        requests === 1
+          ? [zoom]
+          : [
+              {
+                action: "click_control",
+                ref: "c0123456789ab-1",
+                effect: "none",
+              },
+            ],
+        requests,
+      );
+    },
+  );
+  await client.ask("Click the small icon");
+  assert.equal(requests, 2);
+  assert.deepEqual(log.errors, ["Unsupported action"]);
+  assert.deepEqual(log.actions, []);
+  client.close();
+});
+
+test("a repeated nested close-up returns to the full screen instead of ending the turn", async () => {
+  const { callbacks, log } = setup();
+  const requests = [];
+  const plans = [[zoom], [zoom], [zoom], [click]];
+  const client = new CustomGateway("", callbacks, async (_url, init) => {
+    requests.push(JSON.parse(init.body));
+    return chat(plans[requests.length - 1], requests.length);
+  });
+  await client.ask("Click the small icon");
+  assert.deepEqual(log.errors, []);
+  assert.deepEqual(log.done, ["Finished"]);
+  assert.equal(log.zooms.length, 1);
+  assert.deepEqual(log.actions, [{ frame: full, steps: [click] }]);
+  const recovered = requests[3].messages;
+  assert.equal(recovered.at(-2).role, "tool");
+  assert.equal(recovered.at(-1).role, "user");
+  assert.match(recovered.at(-1).content[0].text, /Full screen again/i);
+  assert.equal(recovered.at(-1).content.at(-1).image_url.url, full);
+  assert(!JSON.stringify(recovered).includes(closeup));
+  client.close();
+});
+
+test("press accepts key as an alias for text and still validates shortcuts", () => {
+  const steps = validate([{ action: "press", key: "primary+l" }]);
+  assert.deepEqual(steps, [{ action: "press", text: "primary+l" }]);
+  assert.equal("key" in steps[0], false);
+  assert.deepEqual(validate([{ action: "press", text: "enter", key: "tab" }]), [
+    { action: "press", text: "enter" },
+  ]);
+  assert.throws(
+    () => validate([{ action: "press", key: "ctrl" }]),
+    /Unsupported shortcut/,
+  );
+  assert.throws(() => validate([{ action: "press", key: "" }]), /Invalid text/);
+});

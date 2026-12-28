@@ -14,6 +14,7 @@ const {
   validate,
   maxSteps,
   InvalidPlan,
+  InvalidCloseup,
   LocalCommands,
   oneAtATime,
   repeats,
@@ -265,6 +266,19 @@ class ChatCompletions {
               );
           }
         } catch (error) {
+          // 特寫畫面內若在修正輪仍送出無效/巢狀 zoom，退回全螢幕繼續而不直接中斷整個多步驟任務
+          if (
+            !turn.signal.aborted &&
+            !dialogue &&
+            box &&
+            i === correctionRound &&
+            error instanceof InvalidCloseup
+          ) {
+            box = undefined;
+            correctionRound = undefined;
+            messages.pop();
+            continue;
+          }
           // One correction for each reply that can't be used, not two in a row.
           if (
             turn.signal.aborted ||
