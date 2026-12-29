@@ -29,7 +29,7 @@ const elsewhere =
 const changed =
   "The screen changed. Check the result in the new image before continuing.";
 const safeKey =
-  /^(?:tab|shift\+tab|escape|left|right|up|down|home|end|pageup|pagedown|primary\+[lfta=\-1-9]|ctrl\+(?:shift\+)?tab)$/i;
+  /^(?:tab|shift\+tab|escape|left|right|up|down|home|end|pageup|pagedown|primary\+[lftav=\-1-9]|ctrl\+(?:shift\+)?tab|ctrl\+shift\+escape|alt\+tab|meta(?:\+(?:ctrl\+|shift\+)?[a-z0-9]|\+(?:tab|left|right|up|down))?)$/i;
 
 // A model cannot grant itself permission with a "confirmed" flag or a reply.
 // Unknown targets get the same review as explicitly sensitive ones.
@@ -1242,11 +1242,16 @@ class Guard {
       return this.pressed(this.placed.at);
     };
     // The first answer can take a while on X11. That's no time for the screen.
-    if (!(await stayed())) return null;
+    // Opening Start/Search (meta / meta+s) is meant to change the focused
+    // window. That expected change must not pause with Carry on: look again.
+    const searched = ran.some(
+      (s) => s.action === "press" && /^meta(\+s)?$/i.test(s.text || ""),
+    );
+    if (!searched && !(await stayed())) return null;
     signal.throwIfAborted();
     const until = performance.now() + 1200;
     // Nothing moved if only the click is missing, and a game never gets calm.
-    let calm = lively || (this.unplaced && keys(step));
+    let calm = searched || lively || (this.unplaced && keys(step));
     let frame = !calm && (await this.read());
     for (let i = 0; !calm; i++) {
       if (i > 10 || performance.now() >= until) return null;
@@ -1255,17 +1260,18 @@ class Guard {
       const last = frame;
       frame = await this.read();
       signal.throwIfAborted();
-      if (!(await stayed())) return null;
+      if (!searched && !(await stayed())) return null;
       calm = this.patchMatches(last, frame, step, area);
     }
     // Once more, because they can do something at any time.
-    if (!(await stayed())) return null;
+    if (!searched && !(await stayed())) return null;
     signal.throwIfAborted();
     this.looks++;
     if (keys(step)) this.held = kindOf(step);
     this.skipped = this.unfinished = true;
     this.unplaced ||=
-      pressed || step.action.includes("click") || (keys(step) && !area);
+      !searched &&
+      (pressed || step.action.includes("click") || (keys(step) && !area));
     // Then the AI has to click the box again, also if it was selected already and
     // that click showed nothing. A button that the app names is remembered by its
     // name, and stays refused.
