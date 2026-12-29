@@ -78,6 +78,9 @@ function chord(value) {
     .split("+")
     .map((s) => s.trim());
   const key = parts.pop();
+  // meta alone is the Super/Win key, which opens the start menu or
+  // overview when no taskbar or dock is visible to click.
+  if (key === "meta" && !parts.length) return { mods: [], key: "super" };
   if (
     parts.length > 4 ||
     parts.some((k) => !Object.hasOwn(modifiers, k)) ||
