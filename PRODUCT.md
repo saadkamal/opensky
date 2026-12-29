@@ -1142,6 +1142,8 @@ There are four different things here, and it helps to keep them apart.
 | What you say and what the AI answers | **Settings → Voice → Language**, or automatic. It depends on the speech program and your AI |
 | The guides | The README in [74 languages](docs/languages/README.md) |
 
+In **Settings → Voice → Language**, you can search by English name, native name or language code, even when the row says **Typing only**. An accented letter matches whether it was typed as one character or with a combining mark.
+
 ### Rules
 
 | Rule | What must stay true |
