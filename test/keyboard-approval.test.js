@@ -797,6 +797,57 @@ function preferences(platform, role = "checkbox", state = false) {
   return desk;
 }
 
+async function repaintingLink(during, window = "42:1") {
+  const desk = preferences("darwin", "link");
+  desk.focus = window;
+  desk.config.reviewMode = "sensitive";
+  desk.driver.clicks = () => desk.clicks.length;
+  desk.driver.strokes = () => 0;
+  await desk.guard.observe(String(desk.frame));
+  desk.frame++;
+  desk.waits = [];
+  desk.guard.delay = async (ms) => {
+    if (desk.clicks.length) return;
+    desk.waits.push(ms);
+    desk.frame = 1;
+    during?.(desk);
+  };
+  return desk;
+}
+
+test("a Mac link can finish repainting before one click in the same window", async () => {
+  const desk = await repaintingLink();
+  await desk.act([{ ...click, effect: "none" }]);
+  assert.deepEqual(desk.approvals, []);
+  assert.deepEqual(desk.waits, [100]);
+  assert.deepEqual(desk.clicks, [[500, 500]]);
+});
+
+test("a Mac repaint cannot transfer a click or override Stop", async () => {
+  for (const during of [
+    (desk) => (desk.focus = "42:2"),
+    (desk) => (desk.control.id = "replacement"),
+    (desk) => (desk.driver.strokes = () => 1),
+    (desk) => (desk.driver.clicks = () => 1),
+    (desk) => desk.cancel(),
+  ]) {
+    const desk = await repaintingLink(during);
+    await assert.rejects(
+      desk.act([{ ...click, effect: "none" }]),
+      /target changed|abort|cancel/i,
+    );
+    assert.deepEqual(desk.waits, [100]);
+    assert.deepEqual(desk.clicks, []);
+  }
+  const unnamed = await repaintingLink(undefined, "42:0");
+  await assert.rejects(
+    unnamed.act([{ ...click, effect: "none" }]),
+    /target changed/,
+  );
+  assert.deepEqual(unnamed.clicks, []);
+  assert.deepEqual(unnamed.waits, []);
+});
+
 test("a focus ring on an unchanged checkbox cannot authorize the next keystroke", async () => {
   for (const platform of ["darwin", "win32", "linux"]) {
     const desk = preferences(platform);

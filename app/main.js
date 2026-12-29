@@ -706,7 +706,7 @@ const guard = new Guard({
   },
   clicks: () => driver.clicks?.(),
   strokes: () => driver.strokes?.(),
-  inFront: frontNow,
+  inFront: mac ? macClickWindow : frontNow,
   reviewMode,
   patchMatches,
   leftText,
@@ -2571,7 +2571,12 @@ async function windowMiddle(bounds) {
 }
 const needsAccess = "Allow Accessibility in Settings to control apps.";
 const trusted = () => systemPreferences.isTrustedAccessibilityClient(false);
-// The same without waiting, or null. Only Windows can tell at once.
+function macClickWindow() {
+  // A PID alone can't distinguish two windows of the same app during a repaint.
+  const id = frontWindow();
+  return id?.endsWith(":0") ? null : id;
+}
+// Windows can identify the foreground window without waiting.
 function frontNow() {
   const window = process.platform === "win32" && driver.active();
   return window && !driver.passing?.(window) ? window : null;

@@ -1074,7 +1074,7 @@ class Guard {
     this.attempt = signature(step, again);
     return (before.target = again.target);
   }
-  // Only Windows can identify the foreground window synchronously and count
+  // Windows and macOS can identify the foreground window synchronously and count
   // both kinds of input. Movement of the person's own pointer is harmless.
   watchClick(check) {
     const window = this.inFront();
