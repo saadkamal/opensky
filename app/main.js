@@ -3865,6 +3865,7 @@ async function runBrowser(command) {
         signal,
         check,
         approve: async (control) => {
+          if (reviewMode() === "full") return !signal.aborted;
           const globalKeys = driver.approvalKeys
             ? await driver.approvalKeys(signal).catch(() => false)
             : !driver.gnome;

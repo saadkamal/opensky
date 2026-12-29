@@ -718,13 +718,14 @@ This is how Opensky earns trust. It doesn’t ask about every click, because peo
 
 **How it decides.** Opensky looks at the name of the button, in 16 languages, at the app in front and at the key. It knows what buttons such as “Delete”, “Don’t Save”, “Send”, “Replace”, “Install”, “Accept” and “Place your order” are called in all of them, with the words that macOS, Windows and large shops use. Return runs a command in a terminal and sends a message in a chat, for example. An editor with a terminal, such as VS Code, Rider or Android Studio, counts as one, because Opensky can’t tell which part of it has the keys. The AI also has to say what each step causes. If Opensky can’t tell, it asks. Answering a cookie notice isn’t accepting terms, so it doesn’t ask about that. If a button says just “Accept” or “Agree”, a button near it such as “Cookie settings” or “Reject all” tells Opensky that it’s a cookie notice. In Spanish and Arabic, the usual word for “Accept” is also on every OK button. Alone it doesn’t count there. A headline or a search result that mentions deleting or paying isn’t a button, and an order history doesn’t order anything. If the AI calls opening them harmless, there’s no question.
 
-**You can change it** under **Settings → Ask before**:
+**You can change it** under **Settings → Permissions**:
 
 | Choice | What it means |
 | --- | --- |
 | **Only when it matters** | The table above. This is what everyone starts with |
 | **Every click and keystroke** | Asks before nearly everything. Good for anything sensitive |
-| **Never** | Doesn’t ask. Opensky explains the risk first |
+| **Never** | Doesn’t ask for ordinary model steps. Numbered selections and sensitive workflow steps still ask |
+| **Full machine access — allow all** | No permission prompts at all, like a full-access agent. Opensky can click, type, open apps/files, use shortcuts, and send, buy, move or delete without asking. Stop and the computer’s own system permissions still apply |
 
 ### Rules
 
@@ -741,7 +742,7 @@ This is how Opensky earns trust. It doesn’t ask about every click, because peo
 | **ASK-8** | The effect the AI declares for a step can add a question. It can’t take away one that Opensky has its own reason for. Changing the order of modifier keys or repeating one can’t skip a question. |
 | **ASK-9** | A click in the first 400 milliseconds is ignored, because it was probably meant for something else. Long text has to be scrolled to the end first. The keys that allow an action turn its pages, so this works without a mouse. Holding them down never allows anything. |
 | **ASK-10** | After “Allow”, Opensky checks the app and the target once more. For typing and keys, the target is the box that gets them. If they changed, it doesn’t act. Something moving elsewhere on the screen doesn’t count. On a Mac, a click on “Allow” brings Opensky forward, so it first gives the keyboard back to the app you were in. |
-| **ASK-11** | Clicking a number always asks, and so do the sensitive steps of a workflow, even with **Never**. |
+| **ASK-11** | Clicking a number always asks, and so do the sensitive steps of a workflow, even with **Never**. Only explicit **Full machine access — allow all** waives every permission prompt. |
 | **ASK-12** | If you say no or don’t answer, nothing is done, and you can ask for it again with one button. |
 
 **It can still miss something.** A page can give a button a harmless name. [What it can miss](SECURITY.md#when-opensky-asks-first)

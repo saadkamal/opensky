@@ -2,7 +2,7 @@ const { languageCode } = require("./languages");
 const { localModel, studioId } = require("./local-services");
 const { normalizeBaseUrl } = require("./gateway-url");
 // “clicks” is from earlier versions. Settings no longer offers it.
-const reviewModes = ["matters", "all", "never"];
+const reviewModes = ["matters", "all", "never", "full"];
 // Earlier versions also had “clicks”, or saved no answer at all. Both ask only
 // when it matters, like a new setup.
 const reviewLevel = (config) =>
@@ -218,7 +218,7 @@ function saveConfig(config, prefs, storage, env = process.env) {
         ? prefs.autoListen
         : config.autoListen,
   };
-  if (connectionChanged && next.reviewMode === "never")
+  if (connectionChanged && ["never", "full"].includes(next.reviewMode))
     next.reviewMode = "matters";
   if (id === "custom") {
     next.customBaseUrl = customRoot;

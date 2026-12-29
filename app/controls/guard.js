@@ -262,10 +262,13 @@ class Guard {
     this.reset();
   }
   asks(step, item, kind) {
+    const mode = this.reviewMode();
+    // Full machine access is the person's explicit allow-all choice: no
+    // permission prompt for any step, including numbered selections.
+    if (mode === "full") return false;
     // A numbered selection is chosen locally from a badge, so it always gets
     // the preview and one-time approval promised in SECURITY.md.
     if (item?.number != null) return true;
-    const mode = this.reviewMode();
     if (mode === "never") return false;
     // Ask when a mistake would pay, send, delete, move or record something.
     if (mode === "matters") return !!kind;
@@ -849,7 +852,11 @@ class Guard {
     // Clicking Allow, or pressing its shortcut, is the person's doing too, but
     // it changes nothing else. A long text takes a few presses.
     let allowed;
-    if (review && (requireReview || this.asks(step, item, kind))) {
+    if (
+      review &&
+      this.reviewMode() !== "full" &&
+      (requireReview || this.asks(step, item, kind))
+    ) {
       const typed = this.typed;
       const words = await this.written(app, item);
       signal.throwIfAborted();

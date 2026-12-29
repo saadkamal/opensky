@@ -342,6 +342,7 @@ test("action approval level is saved and never loosens by itself", () => {
   assert.equal(reviewLevel({ reviewMode: "clicks" }), "matters");
   assert.equal(reviewLevel({ reviewMode: "all" }), "all");
   assert.equal(reviewLevel({ reviewMode: "never" }), "never");
+  assert.equal(reviewLevel({ reviewMode: "full" }), "full");
   assert.equal(
     saveConfig({ onboarded: true }, prefs, {}, {}).reviewMode,
     "matters",
@@ -477,6 +478,24 @@ test("reducing model prompts never waives sensitive workflow approvals", async (
     );
     assert(events.includes("ask"));
     assert(!events.includes("press"));
+  }
+});
+
+test("full machine access waives every permission prompt", async () => {
+  for (const step of [
+    click,
+    { action: "press", text: "enter" },
+    { action: "type", text: "test" },
+    { action: "record", seconds: 1 },
+    { action: "copy_region" },
+  ]) {
+    const { guard, events } = setup({
+      reviewMode: () => "full",
+      allow: false,
+    });
+    await guard.observe("before");
+    await guard.before(step, noop, { requireReview: true });
+    assert(!events.includes("ask"), step.action);
   }
 });
 

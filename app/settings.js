@@ -33,6 +33,7 @@ const askNames = {
   matters: "Moving, sending, buying, deleting",
   all: "Every click and keystroke",
   never: "Never asks",
+  full: "Full machine access",
 };
 function accessRows() {
   const { input, screen, mic } = prefs.permissions;
@@ -216,7 +217,7 @@ const pages = {
               : tr("Turned into text on {computer}", { computer: here() }),
         { warn: prefs.voice && prefs.deaf },
       ),
-      section("ask", tr("Ask before"), tr(askNames[prefs.reviewMode])),
+      section("ask", tr("Permissions"), tr(askNames[prefs.reviewMode])),
       section(
         "access",
         tr("Access"),
@@ -501,9 +502,10 @@ const pages = {
   },
   ask() {
     const never = prefs.reviewMode === "never";
+    const full = prefs.reviewMode === "full";
     return [
       choices(
-        tr("Ask before"),
+        tr("Permissions"),
         [
           {
             value: "matters",
@@ -521,17 +523,26 @@ const pages = {
             title: tr("Never"),
             detail: tr("Opensky acts without checking with you."),
           },
+          {
+            value: "full",
+            title: tr("Full machine access — allow all"),
+            detail: tr(
+              "Like a full-access agent: Opensky can click, type, open apps and files, use shortcuts, and send, buy, move or delete without asking you first. No permission prompts. Only turn this on if you trust it on this computer. Stop still works at any time, and your computer’s own system permissions still apply.",
+            ),
+          },
         ],
         prefs.reviewMode,
         attempt((mode) => set("reviewMode", mode)),
       ),
       tip(
         tr(
-          never
-            ? "A wrong click could send, buy or delete something. Stop still works at any time."
-            : "You can always say or press Stop.",
+          full
+            ? "Full machine access is on. Opensky will not ask before acting, even for sending, buying or deleting. Turn it off here any time."
+            : never
+              ? "A wrong click could send, buy or delete something. Stop still works at any time."
+              : "You can always say or press Stop.",
         ),
-        never && "warn",
+        (never || full) && "warn",
       ),
     ];
   },
@@ -741,7 +752,7 @@ const titles = {
   switch: ["Switch AI", "ai"],
   voice: ["Voice", "main"],
   language: ["Language", "voice"],
-  ask: ["Ask before", "main"],
+  ask: ["Permissions", "main"],
   access: ["Access", "main"],
   checks: ["Computer check", "access"],
   shortcut: ["Shortcut", "main"],
