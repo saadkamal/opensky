@@ -58,13 +58,13 @@ function appName(text) {
 }
 // Keep the initial instructions and first-call correction in sync.
 const openHint =
-  "Use open only for listed app and folder names. It cannot search. For an unlisted app, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app. For a website, open browser, press primary+l, type its address and press enter.";
+  "Use open only for listed app and folder names. It cannot search. For an unlisted app, use a clearly identified icon on the current screen, or on Windows use keyboard search instead of hunting for a hidden taskbar: press meta, type the app name and press enter (meta+s also opens Search). Never substitute a different app. For a website, open browser, press primary+l, type its address and press enter.";
 const shortcutHint =
-  "Use press for one key or chord such as down, enter, primary+l or primary+c. Modifiers (primary for Cmd or Ctrl, ctrl, alt, shift, meta) cannot be pressed alone.";
+  "Use press for one key or chord such as down, enter, primary+l or primary+c. Modifiers (primary for Cmd or Ctrl, ctrl, alt, shift) cannot be pressed alone, but meta alone is allowed: on Windows it is the Win key and opens Start, which works when the taskbar is hidden. Prefer Windows shortcuts over clicking a taskbar that is not visible: meta (Start, then type an app name and enter), meta+s Search, meta+e File Explorer, meta+i Settings, meta+r Run, meta+d desktop, meta+tab Task View, meta+a quick settings, meta+n notifications, meta+x quick link menu, meta+v clipboard, meta+shift+s snip, meta+left/right/up/down snap, meta+1-9 taskbar app, meta+t taskbar, meta+b system tray, meta+p display, meta+k cast, meta+h voice typing, meta+u accessibility, meta+l lock, meta+ctrl+d new virtual desktop, meta+ctrl+left/right switch desktop, alt+tab switch app, alt+f4 close, ctrl+shift+escape Task Manager.";
 
 // Every desktop driver accepts these chords.
 const chordPattern =
-  "(?:(?:primary|ctrl|alt|shift|meta)\\s*\\+\\s*){0,4}(?:[a-z0-9,./=[\\]-]|space|enter|tab|escape|backspace|delete|home|end|left|right|up|down|pageup|pagedown)";
+  "(?:meta|(?:(?:primary|ctrl|alt|shift|meta)\\s*\\+\\s*){0,4}(?:[a-z0-9,./=[\\]-]|space|enter|tab|escape|backspace|delete|home|end|left|right|up|down|pageup|pagedown))";
 const chordOnly = new RegExp("^" + chordPattern + "$", "i");
 // Models and people spell the same keys many ways. Map every alias onto a
 // canonical chord the drivers and chordPattern already accept.
