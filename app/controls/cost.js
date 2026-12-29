@@ -419,6 +419,10 @@ function submits(step, app) {
 }
 function key(step, app, platform) {
   const chord = step.text.toLowerCase();
+  // Windows system shortcuts (Win, Win+S/E/V/...) only open system UI or an
+  // app, like opening a browser tab: known, so no permission question.
+  if (platform === "win32" && /^meta(?:\+.+)?$/.test(chord)) return null;
+  if (chord === "ctrl+shift+escape" || chord === "alt+tab") return null;
   if (chord === "enter" || chord === "space") return submits(step, app);
   if (chord === "shift+enter") return null;
   if (/\+enter$/.test(chord)) return "send";
