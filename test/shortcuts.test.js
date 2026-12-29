@@ -660,3 +660,25 @@ test("Windows phrases use keyboard shortcuts instead of a hidden taskbar", () =>
     assert.equal(local(input, "auto", "darwin"), undefined, input);
   }
 });
+test("Windows shortcuts need no permission and no review", () => {
+  const { cost } = require("../app/controls/cost");
+  const { needsReview } = require("../app/controls/guard");
+  for (const text of [
+    "meta",
+    "meta+s",
+    "meta+e",
+    "meta+v",
+    "meta+d",
+    "meta+tab",
+    "meta+shift+s",
+    "ctrl+shift+escape",
+    "alt+tab",
+  ]) {
+    assert.equal(
+      cost({ action: "press", text, effect: "none" }, { platform: "win32" }),
+      null,
+      text,
+    );
+    assert.equal(needsReview({ action: "press", text }), false, text);
+  }
+});
