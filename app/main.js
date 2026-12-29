@@ -905,6 +905,7 @@ function change(name, value) {
   if (
     [
       "language",
+      "microphone",
       "preferences",
       "speed",
       "localVoice",
@@ -942,6 +943,7 @@ function settings() {
     locale,
     credentials: credentials(config, providerEnv),
     customBaseUrl: config.customBaseUrl || "",
+    microphone: config.microphone || "",
     // Who turns speech into text: this computer or the AI itself.
     hears: hearsDirectly() ? "ai" : "here",
     ...chatHearing(),

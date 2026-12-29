@@ -401,21 +401,37 @@ function stopListening() {
   sky.send("stop");
 }
 let silent = false;
+// Use the chosen microphone when it is available. A microphone that was
+// unplugged or refused falls back to the system default instead of stopping.
+async function openMicrophone() {
+  const audio = {
+    channelCount: 1,
+    echoCancellation: true,
+    noiseSuppression: true,
+  };
+  const chosen = prefs?.microphone;
+  if (!chosen) return navigator.mediaDevices.getUserMedia({ audio });
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: { ...audio, deviceId: { exact: chosen } },
+    });
+  } catch (error) {
+    if (
+      !["OverconstrainedError", "NotFoundError", "NotReadableError"].includes(
+        error?.name,
+      )
+    )
+      throw error;
+    return navigator.mediaDevices.getUserMedia({ audio });
+  }
+}
 async function startVoice(automatic, trialId) {
   const v = version;
   const session = await sky.invoke("voice", automatic, trialId);
   if (v !== version || !session) return;
   voice = true;
   show("listening");
-  const mic = await navigator.mediaDevices
-    .getUserMedia({
-      audio: {
-        channelCount: 1,
-        echoCancellation: true,
-        noiseSuppression: true,
-      },
-    })
-    .catch(() => null);
+  const mic = await openMicrophone().catch(() => null);
   if (v !== version) {
     mic?.getTracks().forEach((t) => t.stop());
     return;

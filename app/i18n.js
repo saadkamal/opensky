@@ -1107,6 +1107,19 @@ const korean = {
   "Missing local transcript.": "음성 인식 결과를 받지 못했습니다.",
   "Codex request failed.":
     "ChatGPT 연결 프로그램이 요청을 처리하지 못했습니다.",
+  "System default": "시스템 기본값",
+  "Chosen microphone": "선택한 마이크",
+  "Microphone {number}": "마이크 {number}",
+  "Uses the microphone chosen in your system settings.":
+    "시스템 설정에서 선택한 마이크를 사용합니다.",
+  "Opensky uses this choice the next time you start listening.":
+    "다음에 듣기를 시작할 때 이 선택을 사용합니다.",
+  "Opensky couldn’t list microphones. System default still works.":
+    "Opensky가 마이크 목록을 가져오지 못했습니다. 시스템 기본값은 계속 작동합니다.",
+  "No other microphones found. Check that one is connected.":
+    "다른 마이크를 찾지 못했습니다. 마이크가 연결되어 있는지 확인하세요.",
+  "The microphone you chose isn’t connected. Opensky uses the system default.":
+    "선택한 마이크가 연결되어 있지 않습니다. Opensky가 시스템 기본값을 사용합니다.",
 };
 
 const simplifiedChinese = {
@@ -2169,6 +2182,19 @@ const simplifiedChinese = {
   "Use an address that starts with https://. Without it, only servers on your own network are allowed.":
     "请使用以 https:// 开头的地址。否则只能连接你自己网络中的服务器。",
   "Codex request failed.": "ChatGPT 连接器未能处理请求。",
+  "System default": "系统默认",
+  "Chosen microphone": "已选麦克风",
+  "Microphone {number}": "麦克风 {number}",
+  "Uses the microphone chosen in your system settings.":
+    "使用系统设置中选择的麦克风。",
+  "Opensky uses this choice the next time you start listening.":
+    "Opensky 会在下次开始聆听时使用此选择。",
+  "Opensky couldn’t list microphones. System default still works.":
+    "Opensky 无法列出麦克风。系统默认仍可使用。",
+  "No other microphones found. Check that one is connected.":
+    "未找到其他麦克风。请检查麦克风是否已连接。",
+  "The microphone you chose isn’t connected. Opensky uses the system default.":
+    "你选择的麦克风未连接。Opensky 将使用系统默认。",
 };
 
 const traditionalChinese = {
@@ -3232,6 +3258,19 @@ const traditionalChinese = {
   "Use an address that starts with https://. Without it, only servers on your own network are allowed.":
     "請使用以 https:// 開頭的位址。否則只能連接你自己網路中的伺服器。",
   "Codex request failed.": "ChatGPT 連接器無法處理請求。",
+  "System default": "系統預設",
+  "Chosen microphone": "已選麥克風",
+  "Microphone {number}": "麥克風 {number}",
+  "Uses the microphone chosen in your system settings.":
+    "使用系統設定中選擇的麥克風。",
+  "Opensky uses this choice the next time you start listening.":
+    "Opensky 會在下次開始聆聽時使用此選擇。",
+  "Opensky couldn’t list microphones. System default still works.":
+    "Opensky 無法列出麥克風。系統預設仍可使用。",
+  "No other microphones found. Check that one is connected.":
+    "找不到其他麥克風。請檢查麥克風是否已連接。",
+  "The microphone you chose isn’t connected. Opensky uses the system default.":
+    "你選擇的麥克風未連接。Opensky 會使用系統預設。",
 };
 
 const translations = {

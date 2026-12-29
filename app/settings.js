@@ -1,6 +1,9 @@
 // Settings, one page at a time inside the bar. Changes apply at once. If one
 // can't be saved, the control goes back and the page says why.
 let page = "";
+let microphones = null,
+  microphonesError = false,
+  microphonesRun = 0;
 const followsWindow = () =>
   prefs.screens?.some((s) => s.id === "auto" && s.selected);
 const here = () =>
@@ -29,6 +32,43 @@ const languageName = (id) => {
   const entry = prefs.languages.find((l) => l.id === id);
   return entry?.native || entry?.label || tr("Automatic");
 };
+function microphoneName(id) {
+  if (!id) return tr("System default");
+  const chosen = Array.isArray(microphones)
+    ? microphones.find((microphone) => microphone.id === id)
+    : null;
+  if (chosen) return chosen.label;
+  if (microphones === null || microphonesError) return tr("Chosen microphone");
+  return tr("Not connected");
+}
+const microphoneMissing = (id) =>
+  !!id &&
+  Array.isArray(microphones) &&
+  !microphonesError &&
+  !microphones.some((microphone) => microphone.id === id);
+async function refreshMicrophones() {
+  const run = ++microphonesRun;
+  let devices = [];
+  let failed = false;
+  try {
+    devices = await navigator.mediaDevices.enumerateDevices();
+  } catch {
+    failed = true;
+  }
+  if (run !== microphonesRun) return;
+  microphonesError = failed;
+  microphones = failed
+    ? []
+    : audioInputs(devices, (number) => tr("Microphone {number}", { number }));
+  if (prefs && ["voice", "microphone"].includes(page)) applyPrefs(prefs);
+}
+if (
+  typeof navigator !== "undefined" &&
+  navigator.mediaDevices?.addEventListener
+)
+  navigator.mediaDevices.addEventListener("devicechange", () => {
+    refreshMicrophones();
+  });
 const askNames = {
   matters: "Moving, sending, buying, deleting",
   all: "Every click and keystroke",
@@ -429,6 +469,12 @@ const pages = {
         attempt((on) => set("voice", on)),
       ),
       section("language", tr("Language"), languageName(prefs.language)),
+      section(
+        "microphone",
+        tr("Microphone"),
+        microphoneName(prefs.microphone),
+        { warn: microphoneMissing(prefs.microphone) },
+      ),
       prefs.voice &&
         toggles(
           tr("Start listening when Opensky opens"),
@@ -498,6 +544,48 @@ const pages = {
     };
     find.oninput();
     return [find, list];
+  },
+  microphone() {
+    if (microphones === null) return [tip(tr("Looking…"))];
+    const missing = microphoneMissing(prefs.microphone);
+    let note = tr(
+      "Opensky uses this choice the next time you start listening.",
+    );
+    let warning = false;
+    if (microphonesError) {
+      note = tr(
+        "Opensky couldn’t list microphones. System default still works.",
+      );
+      warning = true;
+    } else if (!microphones.length) {
+      note = tr("No other microphones found. Check that one is connected.");
+      warning = true;
+    } else if (missing) {
+      note = tr(
+        "The microphone you chose isn’t connected. Opensky uses the system default.",
+      );
+      warning = true;
+    }
+    return [
+      choices(
+        tr("Microphone"),
+        [
+          {
+            value: "",
+            title: tr("System default"),
+            detail: tr("Uses the microphone chosen in your system settings."),
+            badge: tr("Suggested"),
+          },
+          ...microphones.map((microphone) => ({
+            value: microphone.id,
+            title: microphone.label,
+          })),
+        ],
+        missing ? "" : prefs.microphone || "",
+        attempt((id) => set("microphone", id)),
+      ),
+      tip(note, warning ? "warn" : undefined),
+    ];
   },
   ask() {
     const never = prefs.reviewMode === "never";
@@ -741,6 +829,7 @@ const titles = {
   switch: ["Switch AI", "ai"],
   voice: ["Voice", "main"],
   language: ["Language", "voice"],
+  microphone: ["Microphone", "voice"],
   ask: ["Ask before", "main"],
   access: ["Access", "main"],
   checks: ["Computer check", "access"],
@@ -895,6 +984,7 @@ function go(next) {
   draw1(title, back, pages[next]());
   // Fit the page with or without the command bar before scrollTop is clamped.
   refresh();
+  if (["voice", "microphone"].includes(next)) refreshMicrophones();
   const opener = settings.querySelector(`[data-page="${from}"]`);
   if (opener) {
     opener.focus({ preventScroll: true });
@@ -987,6 +1077,7 @@ sky
     setPlatform(saved.platform);
     setUiLanguage(saved.locale);
     applyPrefs(saved);
+    refreshMicrophones();
     // A login launch stays quiet: no microphone, screen or ChatGPT process
     // until the bar is opened and the person asks.
     if (

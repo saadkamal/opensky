@@ -333,7 +333,7 @@ const tool = {
             text: {
               type: "string",
               description:
-                "Literal typing, label, shortcut or app name: " +
+                "Use this field for type, press, open and label steps. Literal typing, label, shortcut or app name: " +
                 appNames.join(", "),
             },
             dy: {

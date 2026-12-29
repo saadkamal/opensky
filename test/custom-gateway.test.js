@@ -43,6 +43,261 @@ test("Azure OpenAI resource roots use v1 without changing explicit gateway paths
   }
 });
 
+test("OpenCode Go uses its OpenAI-compatible route and sends a stable session", async () => {
+  const go = "https://opencode.ai/inference/go";
+  for (const baseUrl of [go, go + "/", go + "/openai/v1"])
+    assert.equal(
+      new CustomGateway("", { baseUrl }).endpoint,
+      go + "/openai/v1/chat/completions",
+    );
+  const headers = [];
+  const answers = [];
+  const client = new CustomGateway(
+    "sample",
+    {
+      baseUrl: go,
+      model: "deepseek-v4.1-flash",
+      preferences: "",
+      arm() {},
+      cancel() {},
+      status() {},
+      frame: async () => "data:image/png;base64,AA==",
+      act: async () => {},
+      done: (text) => answers.push(text),
+      error: assert.fail,
+    },
+    async (url, init) => {
+      assert.equal(url, go + "/openai/v1/chat/completions");
+      headers.push(init.headers);
+      return Response.json({
+        choices: [
+          {
+            message:
+              headers.length === 1
+                ? {
+                    role: "assistant",
+                    tool_calls: [
+                      {
+                        id: "move",
+                        type: "function",
+                        function: {
+                          name: "desktop",
+                          arguments: JSON.stringify({
+                            steps: [
+                              { action: "scroll", effect: "none", dy: 90 },
+                            ],
+                          }),
+                        },
+                      },
+                    ],
+                  }
+                : { role: "assistant", content: "Done" },
+          },
+        ],
+      });
+    },
+  );
+  await client.ask("Scroll down");
+  assert.equal(answers[0], "Done");
+  assert.equal(headers.length, 2);
+  assert.match(headers[0]["x-opencode-session"], /^ses_[0-9a-f]{32}$/);
+  assert.equal(
+    headers[0]["x-opencode-session"],
+    headers[1]["x-opencode-session"],
+  );
+  assert.equal(
+    headers[0]["User-Agent"],
+    "Opensky/" + require("../package.json").version,
+  );
+});
+
+test("OpenCode Go turns thinking off for DeepSeek models only", async () => {
+  const go = "https://opencode.ai/inference/go";
+  const cases = [
+    [go, "deepseek-v4.1-flash", { type: "disabled" }],
+    [go, "deepseek-v4-pro", { type: "disabled" }],
+    [go, "glm-5.3-flash", undefined],
+    [root, "deepseek-v4.1-flash", undefined],
+  ];
+  for (const [baseUrl, model, thinking] of cases) {
+    const bodies = [];
+    const client = new CustomGateway(
+      "sample",
+      {
+        baseUrl,
+        model,
+        preferences: "",
+        arm() {},
+        cancel() {},
+        status() {},
+        frame: async () => "frame-1",
+        act: async () => {},
+        done() {},
+        error: assert.fail,
+      },
+      async (_url, init) => {
+        bodies.push(JSON.parse(init.body));
+        return Response.json({
+          choices: [{ message: { role: "assistant", content: "Done" } }],
+        });
+      },
+    );
+    await client.ask("What is on screen?");
+    assert.equal(bodies.length, 1);
+    assert.deepEqual(bodies[0].thinking, thinking);
+  }
+});
+
+test("OpenCode Go DeepSeek corrects an invalid batch size once on the same screen", async () => {
+  const go = "https://opencode.ai/inference/go";
+  const step = { action: "click", x: 100, y: 200, effect: "none" };
+  const bodies = [];
+  const actions = [];
+  const answers = [];
+  let frames = 0,
+    arms = 0;
+  const call = (id, steps) =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            role: "assistant",
+            tool_calls: [
+              {
+                id,
+                type: "function",
+                function: {
+                  name: "desktop",
+                  arguments: JSON.stringify({ steps }),
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+  const client = new CustomGateway(
+    "sample",
+    {
+      baseUrl: go,
+      model: "deepseek-v4.1-flash",
+      preferences: "",
+      arm: () => ++arms,
+      cancel() {},
+      status() {},
+      frame: async () => "frame-" + ++frames,
+      act: async (steps) => {
+        actions.push(steps);
+      },
+      done: (answer) => answers.push(answer),
+      error: assert.fail,
+    },
+    async (_url, init) => {
+      bodies.push(JSON.parse(init.body));
+      if (bodies.length === 1) return call("bad", []);
+      if (bodies.length === 2) return call("fixed", [step]);
+      return Response.json({
+        choices: [{ message: { role: "assistant", content: "Done" } }],
+      });
+    },
+  );
+  await client.ask("Click Save");
+  assert.deepEqual(actions, [[step]]);
+  assert.deepEqual(answers, ["Done"]);
+  assert.equal(bodies.length, 3);
+  assert.equal(frames, 2);
+  assert.equal(arms, 2);
+  const corrected = bodies[1].messages.at(-1).content;
+  const original = bodies[0].messages.at(-1).content;
+  assert.deepEqual(corrected.slice(0, -1), original);
+  assert.match(corrected.at(-1).text, /1 to 8/);
+  assert.equal(
+    bodies[2].messages.at(-1).content.at(-1).image_url.url,
+    "frame-2",
+  );
+});
+
+test("OpenCode Go DeepSeek can correct invalid step fields once", async () => {
+  const go = "https://opencode.ai/inference/go";
+  const valid = [{ action: "press", text: "primary+t", effect: "none" }];
+  const cases = [
+    [[{ action: "press", effect: "none" }], /need text/],
+    [
+      [{ action: "zoom", x: 900, y: 900, w: 200, h: 200, effect: "none" }],
+      /region/,
+    ],
+    [[{ action: "click", x: 10, y: 20 }], /effect/],
+    [
+      [{ action: "copy_region", x: 100, y: 100, effect: "none" }],
+      /copy_region/,
+    ],
+    [[{ action: "scroll", dy: 4000, effect: "none" }], /scroll/],
+    [[{ action: "press", text: "win", effect: "none" }], /shortcut/],
+  ];
+  for (const [bad, hint] of cases) {
+    const bodies = [];
+    const actions = [];
+    const answers = [];
+    let frames = 0,
+      arms = 0;
+    const call = (id, steps) =>
+      Response.json({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              tool_calls: [
+                {
+                  id,
+                  type: "function",
+                  function: {
+                    name: "desktop",
+                    arguments: JSON.stringify({ steps }),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      });
+    const client = new CustomGateway(
+      "sample",
+      {
+        baseUrl: go,
+        model: "deepseek-v4.1-flash",
+        preferences: "",
+        arm: () => ++arms,
+        cancel() {},
+        status() {},
+        frame: async () => "frame-" + ++frames,
+        act: async (steps) => {
+          actions.push(steps);
+        },
+        done: (answer) => answers.push(answer),
+        error: assert.fail,
+      },
+      async (_url, init) => {
+        bodies.push(JSON.parse(init.body));
+        if (bodies.length === 1) return call("bad", bad);
+        if (bodies.length === 2) return call("fixed", valid);
+        return Response.json({
+          choices: [{ message: { role: "assistant", content: "Done" } }],
+        });
+      },
+    );
+    await client.ask("Open a new tab");
+    assert.deepEqual(actions, [valid]);
+    assert.deepEqual(answers, ["Done"]);
+    assert.equal(bodies.length, 3);
+    assert.equal(frames, 2);
+    assert.equal(arms, 2);
+    const corrected = bodies[1].messages.at(-1).content;
+    assert.deepEqual(corrected.slice(0, -1), bodies[0].messages.at(-1).content);
+    assert.match(corrected.at(-1).text, hint);
+    assert.equal(corrected[1].image_url.url, "frame-1");
+  }
+});
+
 test("custom API roots accept HTTPS and loopback HTTP, never URL credentials or queries", () => {
   for (const base of [
     root,

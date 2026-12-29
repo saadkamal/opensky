@@ -1,3 +1,5 @@
+const { randomUUID } = require("node:crypto");
+const { version } = require("../package.json");
 const isLoopback = (host) => ["localhost", "127.0.0.1", "[::1]"].includes(host);
 // Addresses that only exist inside a home or office network. Names ending in
 // .local are answered by a device on the same network, never by public DNS.
@@ -48,17 +50,31 @@ function normalizeBaseUrl(value) {
   return url.origin + path;
 }
 
+const isOpencodeGo = (root) =>
+  /^https:\/\/opencode\.ai\/inference\/go(?:\/|$)/.test(root);
 // Keep the configured root unchanged for credential binding.
 function chatCompletionsPath(root) {
-  return /^https:\/\/[a-z0-9-]+\.openai\.azure\.com$/.test(root)
+  return /^https:\/\/[a-z0-9-]+\.openai\.azure\.com$/.test(root) ||
+    /^https:\/\/opencode\.ai\/inference\/go$/.test(root)
     ? "/openai/v1/chat/completions"
     : "/chat/completions";
+}
+
+// OpenCode Go routes by session and asks clients to identify themselves.
+function gatewayHeaders(root, session) {
+  if (!isOpencodeGo(root)) return {};
+  return {
+    "x-opencode-session": session || "ses_" + randomUUID().replace(/-/g, ""),
+    "User-Agent": "Opensky/" + version,
+  };
 }
 
 if (typeof module !== "undefined")
   module.exports = {
     normalizeBaseUrl,
     chatCompletionsPath,
+    gatewayHeaders,
+    isOpencodeGo,
     isLoopback,
     isPrivateHost,
   };

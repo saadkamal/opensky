@@ -2,8 +2,15 @@ const ChatCompletions = require("./chat-completions");
 const { complete } = require("./complete");
 const { refusal } = require("./chat-stream");
 const { ready, transcribe } = require("./local-services");
-const { normalizeBaseUrl, chatCompletionsPath } = require("./gateway-url");
+const {
+  normalizeBaseUrl,
+  chatCompletionsPath,
+  gatewayHeaders,
+  isOpencodeGo,
+} = require("./gateway-url");
 const { validModel, hasCapability } = require("./providers");
+const isDeepSeekModel = (model) =>
+  typeof model === "string" && /^deepseek(?:$|[-/])/i.test(model);
 
 const base = "https://ai-gateway.vercel.sh/v1";
 async function gatewayModels(request = fetch) {
@@ -69,6 +76,11 @@ class CustomGateway extends WhisperGateway {
     super(key, options, request);
     const root = normalizeBaseUrl(options.baseUrl);
     this.endpoint = root + chatCompletionsPath(root);
+    this.requestHeaders = gatewayHeaders(root);
+    this.deepseekOnGo = isOpencodeGo(root) && isDeepSeekModel(this.model);
+  }
+  options() {
+    return this.deepseekOnGo ? { thinking: { type: "disabled" } } : {};
   }
 }
 

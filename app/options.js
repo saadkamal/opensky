@@ -15,6 +15,8 @@ const options = {
   reviewMode: (value) => ["matters", "all", "never"].includes(value),
   speed: (value) => ["", "priority", "ultrafast"].includes(value),
   pointerMode: (value) => value === pointerMode(value),
+  microphone: (value) =>
+    typeof value === "string" && value.length <= 512 && !/\p{Cc}/u.test(value),
   language: (value) =>
     typeof value === "string" && languageCode(value) === value,
   preferences: (value) => typeof value === "string" && value.length <= 3000,

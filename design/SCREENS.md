@@ -2,7 +2,7 @@
 
 # Every screen
 
-112 screens. Open [the prototype](prototype.html) in a browser to use them, or add a name to its address to go straight to one, such as `prototype.html#ask-send`. [FLOWS.md](FLOWS.md) explains the order, and [DESIGN.md](../DESIGN.md) the rules.
+115 screens. Open [the prototype](prototype.html) in a browser to use them, or add a name to its address to go straight to one, such as `prototype.html#ask-send`. [FLOWS.md](FLOWS.md) explains the order, and [DESIGN.md](../DESIGN.md) the rules.
 
 - [Setup](#setup) (8)
 - [Choose your AI](#choose-your-ai) (16)
@@ -11,7 +11,7 @@
 - [The bar](#the-bar) (11)
 - [Asking first](#asking-first) (8)
 - [On screen marks](#on-screen-marks) (4)
-- [Settings](#settings) (22)
+- [Settings](#settings) (25)
 - [Menus](#menus) (6)
 - [When something is off](#when-something-is-off) (16)
 - [Updates](#updates) (5)
@@ -401,7 +401,7 @@
 
 ### Voice
 
-`settings-voice` · On or off, the language, and where the sound goes.
+`settings-voice` · On or off, the microphone, language, and where the sound goes.
 
 <img src="screens/settings-voice.jpg" width="500" alt="Voice" />
 
@@ -422,6 +422,24 @@
 `settings-voice-google` · Any other AI: one line says who hears you.
 
 <img src="screens/settings-voice-google.jpg" width="500" alt="Voice with a live conversation" />
+
+### Microphone
+
+`settings-microphone` · Choose an input microphone, or use the system default.
+
+<img src="screens/settings-microphone.jpg" width="500" alt="Microphone" />
+
+### Microphone: none found
+
+`settings-microphone-none` · Still offers the system default when no other input is connected.
+
+<img src="screens/settings-microphone-none.jpg" width="500" alt="Microphone: none found" />
+
+### Microphone: couldn’t list
+
+`settings-microphone-failed` · The system default still works when the list fails.
+
+<img src="screens/settings-microphone-failed.jpg" width="500" alt="Microphone: couldn’t list" />
 
 ### Language
 

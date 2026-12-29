@@ -5,6 +5,7 @@ const { wholeMessage, refusal } = require("./chat-stream");
 const {
   normalizeBaseUrl,
   chatCompletionsPath,
+  gatewayHeaders,
   isLoopback,
   isPrivateHost,
 } = require("./gateway-url");
@@ -130,10 +131,19 @@ const modelId = /^[^\p{Cc}]{1,256}$/u;
 // The server can’t test a model right now. That says nothing about the model.
 class Busy extends Refused {}
 
-async function serverRequest(root, path, key, request, data, ms = 8000) {
+async function serverRequest(
+  root,
+  path,
+  key,
+  request,
+  data,
+  ms = 8000,
+  headers = {},
+) {
   const response = await request(root + path, {
     ...(data ? { method: "POST", body: JSON.stringify(data) } : {}),
     headers: {
+      ...headers,
       ...(key ? { Authorization: "Bearer " + key } : {}),
       ...(data ? { "Content-Type": "application/json" } : {}),
     },
@@ -161,7 +171,7 @@ async function serverRequest(root, path, key, request, data, ms = 8000) {
     throw new Unusable();
   });
 }
-async function look(root, model, key, request) {
+async function look(root, model, key, request, headers = {}) {
   const ask = (limit) =>
     serverRequest(
       root,
@@ -185,6 +195,7 @@ async function look(root, model, key, request) {
         ],
       },
       60000,
+      headers,
     );
   // Newer OpenAI and Azure models refuse this way of limiting a reply.
   let limited = true;
@@ -222,13 +233,14 @@ function localServer(root) {
 async function inspectServer(address, key, request = fetch, name = "") {
   const root = normalizeBaseUrl(address);
   const { hostname } = new URL(root);
+  const headers = gatewayHeaders(root);
   const open = root.startsWith("http:") && !isLoopback(hostname);
   if (name) {
     if (typeof name !== "string" || !modelId.test(name.trim()))
       throw new Refused("That model name can’t be used.");
     const id = name.trim();
     try {
-      const passed = await look(root, id, key, request);
+      const passed = await look(root, id, key, request, headers);
       return {
         root,
         open,
@@ -252,14 +264,20 @@ async function inspectServer(address, key, request = fetch, name = "") {
     "/chat/completions",
     "/models",
   );
-  const list = await serverRequest(root, listPath, key, request).catch(
-    (error) => {
-      if (error instanceof Refused) throw error;
-      // A server can reject the list request but still accept a named model.
-      if ([400, 404, 405, 422, 501].includes(error.status)) return {};
-      throw unanswered(error, hostname, "No answer from this address.");
-    },
-  );
+  const list = await serverRequest(
+    root,
+    listPath,
+    key,
+    request,
+    undefined,
+    undefined,
+    headers,
+  ).catch((error) => {
+    if (error instanceof Refused) throw error;
+    // A server can reject the list request but still accept a named model.
+    if ([400, 404, 405, 422, 501].includes(error.status)) return {};
+    throw unanswered(error, hostname, "No answer from this address.");
+  });
   const deferred = localServer(root);
   const listed = (Array.isArray(list?.data) ? list.data : [])
     .map((m) => m?.id)
@@ -287,7 +305,7 @@ async function inspectServer(address, key, request = fetch, name = "") {
   const models = [];
   const refused = [];
   for (const id of test) {
-    const result = await look(root, id, key, request).then(
+    const result = await look(root, id, key, request, headers).then(
       (sees) => ({ sees }),
       (error) => {
         // Setup tests this one again before it replaces a connection.

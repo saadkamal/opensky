@@ -746,6 +746,38 @@ test("a microphone that can't be used gets words that help, once on opening", as
   assert.deepEqual(await opened(), [["stop", "microphone"]]);
 });
 
+test("voice uses the chosen microphone and falls back when it is gone", async () => {
+  const asked = [];
+  const track = { stop() {} };
+  const { submit, ui } = loadBar({
+    prefs: { microphone: "mic-usb" },
+    getUserMedia: async (constraints) => {
+      asked.push(constraints.audio);
+      if (asked.length === 1) {
+        throw Object.assign(Error("missing"), {
+          name: "OverconstrainedError",
+        });
+      }
+      return {
+        getTracks: () => [track],
+        getAudioTracks: () => [track],
+      };
+    },
+  });
+  await submit();
+  assert.equal(asked.length, 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(asked[0])), {
+    channelCount: 1,
+    echoCancellation: true,
+    noiseSuppression: true,
+    deviceId: { exact: "mic-usb" },
+  });
+  assert.equal(asked[1].deviceId, undefined);
+  assert.equal(asked[1].echoCancellation, true);
+  assert.equal(asked[1].channelCount, 1);
+  await ui("reset");
+});
+
 test("the bar keeps setup's trial number with the microphone request", async () => {
   const requests = [];
   const { ui } = loadBar({

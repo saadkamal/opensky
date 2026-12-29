@@ -421,6 +421,8 @@ On a Mac with Apple silicon, Opensky includes multilingual Whisper Small. Intel 
 
 On Linux, setup checks for Whisper on this computer. It checks again when you return from [the guide](docs/local.md#add-voice-with-whisper). If Whisper is ready, **Turn on microphone** starts a local trial and chooses local transcription for ChatGPT. The check alone never starts listening. **Type for now** leaves voice off until you turn it on in Settings.
 
+**Choosing a microphone.** **Settings → Voice** shows which microphone Opensky uses. It starts on **System default**, so it follows the computer’s input setting. Opening **Microphone** lists the connected inputs and saves the one you pick for the next time listening starts. If the chosen microphone isn’t connected, Opensky uses the system default and shows that in Settings. If the list can’t be read, the system default still works.
+
 | Who hears you | When |
 | --- | --- |
 | Only your computer | The normal way on a Mac and on Windows, with ChatGPT, any key or your own server |
@@ -474,6 +476,7 @@ When Small starts in English and gives another language more than half the proba
 | **VOICE-18** | Text to type never comes from a reading in doubt. If checking doubtful words fails, the request ends with that error and the clip isn’t read again, because another attempt could hear a different instruction. Words in doubt aren’t shown while you speak. |
 | **VOICE-19** | Words that Small writes only after its plain list of terms aren’t a request. When Small finds it at least 5% likely that nobody spoke, the clip must have words after the punctuated list too, or nothing was said. This check can take words away. It never adds or changes any, never holds back Stop and is never made for an answer to “Allow?”. If the check can’t be made, the request fails like any reading that failed. |
 | **VOICE-20** | A sound isn’t a request in another language. On **Automatic**, when a clip was read in English first and Whisper names another language for it, the words in that language count only if the English reading shows speech. With Small it has to have words that pass VOICE-19. With Base it mustn’t be a label that comes with at least 90% probability that nobody spoke. Stop in any language is taken at once, and an answer to “Allow?” keeps its own rules. |
+| **VOICE-21** | **Settings → Voice** lets people pick a connected microphone or the system default. The choice applies to the next voice session. If the chosen microphone isn’t available, Opensky falls back to the system default and says so. |
 
 ### Screens
 
@@ -485,6 +488,11 @@ When Small starts in English and gives another language more than half the proba
 </tr>
 <tr>
 <td align="center" width="33%"><img src="design/screens/settings-voice-google.jpg" width="280" alt="Voice with a live conversation"><br>Voice with a live conversation<br><code>settings-voice-google</code></td>
+<td align="center" width="33%"><img src="design/screens/settings-microphone.jpg" width="280" alt="Microphone"><br>Microphone<br><code>settings-microphone</code></td>
+<td align="center" width="33%"><img src="design/screens/settings-microphone-none.jpg" width="280" alt="Microphone: none found"><br>Microphone: none found<br><code>settings-microphone-none</code></td>
+</tr>
+<tr>
+<td align="center" width="33%"><img src="design/screens/settings-microphone-failed.jpg" width="280" alt="Microphone: couldn’t list"><br>Microphone: couldn’t list<br><code>settings-microphone-failed</code></td>
 <td align="center" width="33%"><img src="design/screens/settings-language.jpg" width="280" alt="Language"><br>Language<br><code>settings-language</code></td>
 <td align="center" width="33%"><img src="design/screens/off-mic-later.jpg" width="280" alt="Microphone turned off later"><br>Microphone turned off later<br><code>off-mic-later</code></td>
 </tr>

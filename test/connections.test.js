@@ -649,6 +649,34 @@ test("a bare Azure address is tested on the route it will use", async () => {
   assert.equal(result.root, root);
 });
 
+test("OpenCode Go checks carry one session header on both requests", async () => {
+  const root = "https://opencode.ai/inference/go";
+  const seen = [];
+  const result = await inspectServer(root, "synthetic", async (url, init) => {
+    seen.push([url, init.headers]);
+    return Response.json(
+      url.endsWith("/models")
+        ? { data: [{ id: "deepseek-v4.1-flash" }] }
+        : { choices: [{ message: { content: "Red, blue" } }] },
+    );
+  });
+  assert.deepEqual(
+    seen.map(([url]) => url),
+    [root + "/openai/v1/models", root + "/openai/v1/chat/completions"],
+  );
+  const sessions = seen.map(([, headers]) => headers["x-opencode-session"]);
+  assert.match(sessions[0], /^ses_[0-9a-f]{32}$/);
+  assert.equal(sessions[0], sessions[1]);
+  for (const [, headers] of seen) {
+    assert.equal(headers.Authorization, "Bearer synthetic");
+    assert.equal(
+      headers["User-Agent"],
+      "Opensky/" + require("../package.json").version,
+    );
+  }
+  assert.equal(result.models[0].sees, true);
+});
+
 test("one setting changes at a time and unknown values are refused", () => {
   const config = { reviewMode: "all", secret: "kept" };
   assert.deepEqual(setOption(config, "reviewMode", "matters"), {
