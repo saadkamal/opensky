@@ -31,7 +31,7 @@ const writingSystems = {
 // name at all. These are the names for the codes that some computers leave
 // out, so the picker never shows a bare code such as "ab".
 const unnamed = {
-  ab: "Abkhaz",
+  ab: "Abkhazian",
   ace: "Acehnese",
   awa: "Awadhi",
   ba: "Bashkir",

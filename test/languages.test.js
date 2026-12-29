@@ -80,7 +80,7 @@ test("every language has a name of its own, never a bare code", () => {
   assert.equal(hebrew.label, "Hebrew");
   // Where the computer knows no name, the English one stands in for it.
   const abkhaz = list.find((l) => l.id === "ab");
-  assert.equal(abkhaz.label, "Abkhaz");
+  assert.equal(abkhaz.label, "Abkhazian");
   assert.equal(abkhaz.native, abkhaz.label);
 });
 
