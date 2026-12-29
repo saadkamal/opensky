@@ -230,7 +230,7 @@ Opensky doesn’t have an AI of its own. You choose one, and you can change it w
 | **Use ChatGPT** | Sign in with the account you have. Best for most people | Counts toward your plan |
 | **Keep it on this Mac** or **this PC** | A model called Qwen3-VL 2B runs on your computer. Nothing you say or show leaves it. Mac and Windows | Free, after one 1.9 GB download. Needs about 8 GB of memory and 3 GB of space |
 | **Use an API key** | Paste a key. Opensky recognizes whose it is | You pay that company |
-| **Connect your own server** | Ollama, MonstarX Studio, LM Studio, vLLM, Azure OpenAI or anything else that speaks the OpenAI API | Up to you |
+| **Connect your own server** | Ollama, MonstarX Studio, LM Studio, vLLM, Azure OpenAI or anything else that speaks the OpenAI API. A server on this computer gets up to two minutes to answer; private-network and internet servers keep the usual shorter limit. | Up to you |
 
 **Which model you start with**
 
@@ -1076,7 +1076,7 @@ Things go wrong: the internet drops, a key expires, a plan runs out. Opensky say
 
 | Rule | What must stay true |
 | --- | --- |
-| **FIX-1** | Never a dead end. Every problem offers a next step. If Ollama’s model can’t see pictures, Opensky asks you to choose one that can. If Ollama or Studio takes more than two minutes, it suggests a smaller model or a shorter request. |
+| **FIX-1** | Never a dead end. Every problem offers a next step. If Ollama’s model can’t see pictures, Opensky asks you to choose one that can. If Ollama, Studio or a custom server on this computer takes more than two minutes, it suggests a smaller model or a shorter request. |
 | **FIX-2** | No error codes. Name the company or the thing, then the way out. If the local model can’t start, the steps help you with that model. A failed download has its own recovery steps. If a reply contains an error instead of an answer, Opensky keeps the service’s raw reply private. The same goes for the web addresses and request numbers that Codex adds when ChatGPT refuses a request. If the AI sends steps that Opensky can’t run, people don’t get the technical reason either. |
 | **FIX-3** | Messages and logs never contain a key. |
 | **FIX-4** | Opensky offers another AI. It never switches for you. When Google or OpenAI explicitly declines because of your location, setup, live voice and every other request explain why, and never blame your key. You can choose another AI. |
