@@ -968,3 +968,40 @@ test("with no free shortcut, setup names the menu bar on a Mac", () => {
     );
   }
 });
+
+test("suggested models say where the rest are, when there are more to browse", () => {
+  for (const [key, expected] of [
+    ["vck_synthetic", true],
+    ["AIzaSynthetic", false],
+  ]) {
+    let field;
+    const hints = [];
+    const page = renderSetup(
+      { platform: "linux", models: {} },
+      () => new Promise(() => {}),
+    );
+    const element = page.h;
+    Object.assign(page, require("../app/ai"), {
+      safe() {},
+      choices() {},
+      h: (tag, ...rest) => {
+        const node = Object.assign(element(tag, ...rest), {
+          value: "",
+          replaceChildren() {},
+        });
+        if (tag === "input.field") field = node;
+        if (tag === ".from") hints.push(rest[1]);
+        return node;
+      },
+    });
+    page.emit("go", "key");
+    hints.length = 0;
+    field.value = key;
+    field.oninput();
+    assert.equal(
+      hints.some((text) => String(text).includes("More models")),
+      expected,
+      key,
+    );
+  }
+});

@@ -135,6 +135,8 @@ const korean = {
     "{computer}에 암호화되어 저장됩니다. {service}(으)로만 전송되며 Opensky로는 전송되지 않습니다.",
   "Encrypted on {computer}. Only ever sent to the service it belongs to.":
     "{computer}에 암호화되어 저장됩니다. 키를 발급한 서비스로만 전송됩니다.",
+  "Want a different model? After setup, open Settings and choose More models.":
+    "다른 모델을 원하시나요? 설정을 마친 뒤 설정에서 ‘다른 모델’을 선택하세요.",
   "A few services use keys like this. Which one is yours from?":
     "이런 형식의 키를 쓰는 서비스가 여러 곳 있습니다. 어디에서 발급받으셨나요?",
   "Opensky doesn’t recognize this key. It works with keys from":
@@ -1221,6 +1223,8 @@ const simplifiedChinese = {
     "在{computer}上加密保存。只会发送给 {service}，绝不会发送给 Opensky。",
   "Encrypted on {computer}. Only ever sent to the service it belongs to.":
     "在{computer}上加密保存。只会发送给它所属的服务。",
+  "Want a different model? After setup, open Settings and choose More models.":
+    "想用其他模型？完成设置后，打开设置并选择“更多模型”。",
   "A few services use keys like this. Which one is yours from?":
     "有几个服务使用这种密钥。你的来自哪一个？",
   "Opensky doesn’t recognize this key. It works with keys from":
@@ -2283,6 +2287,8 @@ const traditionalChinese = {
     "在{computer}上加密儲存。只會傳送給 {service}，絕不會傳送給 Opensky。",
   "Encrypted on {computer}. Only ever sent to the service it belongs to.":
     "在{computer}上加密儲存。只會傳送給它所屬的服務。",
+  "Want a different model? After setup, open Settings and choose More models.":
+    "想用其他模型？完成設定後，開啟設定並選擇「更多模型」。",
   "A few services use keys like this. Which one is yours from?":
     "有幾個服務使用這種金鑰。你的來自哪一個？",
   "Opensky doesn’t recognize this key. It works with keys from":
