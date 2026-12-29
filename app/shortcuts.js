@@ -43,8 +43,36 @@ const navigation = {
   "select previous word": ["alt+shift+left", "ctrl+shift+left"],
   "select next word": ["alt+shift+right", "ctrl+shift+right"],
 };
+// Windows only: these work when the taskbar is hidden, so there is no
+// Start button or search box on screen to click.
+const windows = {
+  "open start menu": "meta",
+  "open the start menu": "meta",
+  "start menu": "meta",
+  "open search": "meta+s",
+  "search windows": "meta+s",
+  "open file explorer": "meta+e",
+  "file explorer": "meta+e",
+  "open settings": "meta+i",
+  "open run": "meta+r",
+  "show desktop": "meta+d",
+  "task view": "meta+tab",
+  "open task manager": "ctrl+shift+escape",
+  "task manager": "ctrl+shift+escape",
+  "lock the computer": "meta+l",
+  "lock computer": "meta+l",
+  "clipboard history": "meta+v",
+  "take a snip": "meta+shift+s",
+  "snipping tool": "meta+shift+s",
+  "quick settings": "meta+a",
+  notifications: "meta+n",
+  "voice typing": "meta+h",
+  "new virtual desktop": "meta+ctrl+d",
+};
 const press = (text) => ({ action: "press", text });
 function shortcut(text, platform) {
+  if (platform === "win32" && Object.hasOwn(windows, text))
+    return press(windows[text]);
   if (Object.hasOwn(navigation, text))
     return press(navigation[text][platform === "darwin" ? 0 : 1]);
   if (Object.hasOwn(keys, text)) return press(keys[text]);
