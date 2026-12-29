@@ -239,13 +239,23 @@ const latin = {
     "sign(?: (?:now|here|document))?$",
     "deploy",
     "merge",
-    "i agree",
+    "(?<!(?:do not|don[’']t|not) )(?:accept|agree)",
+    "(?<!nicht )(?:akzeptieren|zustimmen|akzeptiere(?! nicht))|ich stimme zu",
+    "(?<!ne pas )accepter|j[’']accepte",
+    "(?<!no )(?:aceptar|acepto|estoy de acuerdo)",
+    "(?<!não )(?:aceitar|aceito|concordar|concordo)",
+    "(?<!non )(?:accett(?:a|are|o)|acconsent(?:i|o|ire))",
+    "(?<!niet )(?:accepteren|accepteer(?! niet)|akkoord)",
+    "(?<!не )(?:принять|принимаю|соглас(?:ен|на|иться))",
+    "(?<!nie )(?:(?:za)?akceptuj[ę]?|zgadzam się|wyrażam zgodę)",
     // On its own, or it also means a device.
     "^התקן$|התקן (?:עכשיו|כעת|את|עדכו(?:ן|נים))|התקינ[וי]|להתקין|התקנ[הת]",
     "אפשר[וי]?|לאפשר|הרשאה קבועה|הרשאת גישה",
-    "(?<!לא )מסכי(?:ם|מה|מים)|אני מאשרת?",
+    "(?<!לא )מסכי(?:ם|מה|מים)|אני מאשרת?|אני מקבלת?",
     // Later in a sentence it means “which”. “Accept all” is for cookies.
     "^אשר[וי]?(?! (?:את )?הכו?ל)",
+    // On its own or for terms; otherwise it often means “get” or “receive”.
+    "^קבל[וי]?$|^קבל[וי]? (?:את )?(?:ה?תנאי(?:ם)?|ה?ה?סכם|ה?רי?שיון|והמשך|והמשיכ[וי])",
     "^(?:חתום|חתמ[וי]|לחתום)(?: (?:עכשיו|כעת|כאן))?$",
     "^(?:חתום|חתמ[וי]|לחתום|חתימה) על(?! ידי)",
     // Not the weather or the air conditioning.
@@ -259,7 +269,7 @@ const unspaced = {
   send: /发送|發送|傳送|发布|發佈|發布|分享|提交|(?<!外部)送信|投稿|共有|公開|^参加依頼$|に参加依頼$|参加を依頼|招待(?:する)?$|シェア(?:する)?$|^ツイート(?:する)?$|^共享(?!的|图库|圖庫|文件夹|資料夾|相)|^邀(?:请|請)|^送出|(?<!내)보내기|전송|게시(?![판물글])|공유|제출|초대(?:하기)?$|^트윗|إرسال|نشر|مشاركة|^دعوة|تغريد|भेजें|साझा|(?:शेयर|आमंत्रित|सबमिट|ट्वीट|पोस्ट) करें/u,
   move: /(?<!中国)移动(?!版|端|应用|设备|网|互联|电源|电话|数据)|移動(?!版|裝置|網路)|搬移|移到|重命名|重新命名|(?<![示藏放])替[换換](?!项)|取代|^覆[盖蓋写寫]|覆[盖蓋写寫](?:文件|檔案|现有|現有|原)|名前[をの]変更|名称変更|置き換え|^(?:すべて)?置換|上書き|이동(?!통신)|이름 (?:변경|바꾸기)|(?<!최)대치|덮어쓰|(?<!\p{L})(?:(?:ال)?نقل|استبدال|إعادة (?:ال)?تسمية|كتابة فوق)(?!\p{L})|नाम बदलें|मूव करें|ओवरराइट|प्रतिस्थापित/u,
   agree:
-    /授权|授權|允许|允許|批准|安装|安裝|許可|承認|インストール|허용|승인|설치|^تثبيت(?: (?:الآن|التحديث))?$|^(?:ال)?سماح(?: (?:لمرة واحدة|دومًا|دائمًا|بالوصول))?$|تخويل|इंस्टॉल करें|^(?:(?:हमेशा|एक बार) )?अनुमति दें$|अधिकृत करें|^核准|अनुमोदित करें/u,
+    /授权|授權|允许|允許|批准|安装|安裝|許可|承認|インストール|허용|승인|설치|(?<![不未已])(?:接受|同意(?!しない|しません|せず|済))|(?<!不)承諾(?!しない|しません|せず|済)|受け入れ(?!ない|ません|ず)|(?:(?<![\p{sc=Hangul}])|(?:약관|전체|모두|필수))(?:동의|수락)(?! ?(?:하지 않|안 ?함|거부)|어|됨)|^تثبيت(?: (?:الآن|التحديث))?$|^(?:ال)?سماح(?: (?:لمرة واحدة|دومًا|دائمًا|بالوصول))?$|تخويل|(?<!(?:لا|عدم) )(?<!\p{L})(?:قبول|[أا]قبل|[أا]وافق|الموافقة)(?!\p{L})|इंस्टॉल करें|^(?:(?:हमेशा|एक बार) )?अनुमति दें$|अधिकृत करें|^核准|अनुमोदित करें|(?<!अ)(?:स्वीकार|सहमत)(?![\p{L}\p{M}])(?! (?:न करें|नहीं))/u,
 };
 const patterns = Object.entries(latin).map(([kind, words]) => [
   kind,
@@ -288,9 +298,29 @@ const harmless = RegExp(
     ")",
   "i",
 );
-// “Allow all cookies” gives a website nothing that another click can't take back.
-const cookies =
-  /\ballow\b.*\bcookies\b|(?:允许|允許).*cookie|쿠키.*허용|(?:クッキー|cookie).*許可|(?:אפשר|אשר).*(?:cookie|עוגיות|קוקיז)/i;
+// “Allow all cookies” and “Accept All” give a website nothing that another click can't take back.
+const cookies = new RegExp(
+  [
+    /\b(?:allow|accept|agree)\b.*\bcookies\b|^accept all$/,
+    /^(?:alle[ns]?|auswahl) (?:akzeptieren|zustimmen)$|\bcookies?\b.*(?:akzeptieren?|zustimmen|stimme zu)|(?:akzeptieren?|zustimmen|stimme zu)\b.*\bcookies?\b/,
+    /^(?:tout accepter|accepter tout)$|(?:accepter|j[’']accepte)\b.*(?:cookies?|témoins)\b/,
+    /^aceptar tod[oa]s?$|acept(?:ar|o)\b.*\bcookies?\b/,
+    /^aceitar (?:tudo|tod[oa]s)$|(?:aceit(?:ar|o)|concord(?:ar|o))\b.*\bcookies?\b/,
+    /^accetta(?:re)? tutt[oie]$|(?:accett(?:a|are|o)|acconsent(?:i|o|ire))\b.*\bcookies?\b/,
+    /^(?:alles accepteren|accepteer alles)$|\bcookies?\b.*(?:accepte(?:er|ren)|akkoord)|(?:accepte(?:er|ren)|akkoord)\b.*\bcookies?\b/,
+    /^принять вс[её]$|(?:принять|принимаю|соглас(?:ен|на|иться)).*(?:cookies?|куки)/,
+    /^(?:za)?akceptuj[ę]? wszystk(?:o|ie)$|(?:(?:za)?akceptuj[ę]?|zgadzam się|wyrażam zgodę).*(?:cookies?|ciasteczk)/,
+    /(?:允许|允許|接受|同意).*cookie|^(?:全部接受|接受全部|接受所有)$/,
+    /쿠키.*(?:허용|수락|동의)|^모두 수락$/,
+    /(?:クッキー|cookie).*(?:許可|受け入れ|同意|承諾)|^(?:すべて|全て)を?(?:受け入れ(?:る)?|同意(?:する)?|承諾(?:する)?)$/,
+    /(?:אפשר|אשר|קבל|מסכי(?:ם|מה|מים)).*(?:cookie|עוגיות|קוקיז)/,
+    /^قبول (?:الكل|الجميع)$|(?:قبول|[أا]قبل|[أا]وافق|الموافقة|السماح|سماح).*(?:cookies?|ملفات تعريف الارتباط|الكوكيز|كوكيز)/,
+    /^सभी (?:को )?स्वीकार करें$|(?:कुकी|cookie).*(?:स्वीकार|सहमत|अनुमति)|(?:स्वीकार|सहमत|अनुमति).*(?:कुकी|cookie)/,
+  ]
+    .map((part) => part.source)
+    .join("|"),
+  "iu",
+);
 function named(written) {
   // An app can send “ö” as two characters, a space that doesn’t break the line,
   // or marks that nobody sees.

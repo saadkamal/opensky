@@ -318,9 +318,84 @@ test("answering a cookie notice isn’t accepting terms", () => {
     cost(click("agree"), { item: item("Allow all cookies") }),
     "agree",
   );
+  assert.equal(cost(click("agree"), { item: item("Accept All") }), "agree");
   const { tool } = require("../app/commands");
   const { effect } = tool.parameters.properties.steps.items.properties;
   assert.match(effect.description, /Accepting cookies is none, not agree\./);
+});
+
+test("Accept and Agree ask before accepting terms, without catching cookies or refusals", async () => {
+  const terms = `Accept · Agree · I Accept · I Agree · Accept terms
+    Accept & continue · Agree and continue · Accept License · Accept all terms
+    Akzeptieren · Zustimmen · Ich stimme zu · Ich akzeptiere · Bedingungen akzeptieren
+    Alle Bedingungen akzeptieren · Accepter · J’accepte · J'accepte
+    Accepter les conditions · Accepter et continuer · Accepter toutes les conditions
+    Aceptar · Acepto · Aceptar términos · Aceptar y continuar · Estoy de acuerdo
+    Aceptar todos los términos · Aceitar · Aceito · Concordo · Aceitar termos
+    Aceitar todos os termos · Accetta · Accetto · Accettare · Acconsento
+    Accetta i termini · Accetta tutti i termini · Accepteren · Accepteer · Akkoord
+    Ik ga akkoord · Voorwaarden accepteren · Принять · Принимаю · Согласен
+    Согласна · Согласиться · Принять условия · Принять все условия · Akceptuj
+    Akceptuję · Zaakceptuj · Zgadzam się · Wyrażam zgodę · Akceptuj wszystkie warunki
+    קבל · קבל את התנאים · קבל והמשך · אני מקבל · אני מקבל/ת את התנאים
+    接受 · 同意 · 我同意 · 我接受 · 接受条款 · 同意並繼續 · 接受所有条款
+    同意する · 承諾 · 承諾する · 受け入れる · 利用規約に同意 · すべての規約に同意する
+    수락 · 동의 · 동의함 · 동의하고 계속 · 약관 동의 · 약관동의 · 전체동의 · 모두 동의
+    قبول · أقبل · أوافق · قبول الشروط · أوافق على الشروط · الموافقة والمتابعة
+    स्वीकार करें · सहमत · मैं सहमत हूँ · शर्तें स्वीकार करें · सभी शर्तें स्वीकार करें`;
+  for (const name of terms.split(/ · |\n\s*/))
+    for (const written of [name, name.normalize("NFD")])
+      assert.equal(cost(click("none"), { item: item(written) }), "agree", name);
+
+  const ignored = `Accept All · Accept all · Accept cookies · Accept all cookies
+    Accept essential cookies · Accept necessary cookies · Agree to cookies
+    Alle akzeptieren · Alles akzeptieren · Alle zustimmen · Allen zustimmen
+    Auswahl akzeptieren · Alle Cookies akzeptieren · Cookies akzeptieren
+    Tout accepter · Accepter tout · Accepter les cookies · Accepter tous les cookies
+    Accepter les témoins · Aceptar todo · Aceptar todas · Aceptar cookies
+    Aceptar todas las cookies · Aceitar tudo · Aceitar todos · Aceitar cookies
+    Aceitar todos os cookies · Accetta tutto · Accetta tutti · Accetta i cookie
+    Accetta tutti i cookie · Alles accepteren · Accepteer alles
+    Alle cookies accepteren · Accepteer cookies · Akkoord met cookies
+    Принять все · Принять всё · Принять cookie · Принять все файлы cookie · Принять куки
+    Akceptuj wszystko · Zaakceptuj wszystko · Zaakceptuj wszystkie
+    Zaakceptuj wszystkie pliki cookie · Akceptuj pliki cookie
+    קבל הכל · קבל עוגיות · מסכים לעוגיות · קבל קוד · קבל עזרה · אני לא מקבל
+    全部接受 · 接受全部 · 接受所有 · 接受所有 Cookie · 同意所有 Cookie
+    すべて受け入れる · すべて同意 · すべて同意する · すべてのCookieを受け入れる · Cookieに同意する
+    모두 수락 · 쿠키 수락 · 모든 쿠키 수락 · 쿠키에 동의
+    قبول الكل · قبول الجميع · قبول جميع ملفات تعريف الارتباط · قبول الكوكيز
+    सभी स्वीकार करें · सभी कुकीज़ स्वीकार करें · कुकी स्वीकार करें
+    Do not accept · Don't accept · Don’t accept · I do not agree · Don’t agree
+    Disagree · I disagree · Decline · Accepted
+    Nicht akzeptieren · Nicht zustimmen · Ich akzeptiere nicht · Ich stimme nicht zu
+    Ne pas accepter · Je n'accepte pas · Je n’accepte pas
+    No aceptar · No acepto · No estoy de acuerdo
+    Não aceitar · Não aceito · Não concordo
+    Non accetto · Non accettare · Non acconsento
+    Niet accepteren · Niet akkoord · Ik ga niet akkoord · Ik accepteer niet
+    Не принимать · Не принимаю · Не согласен · Не согласна
+    Nie akceptuję · Nie akceptuj · Nie zgadzam się · Nie wyrażam zgody
+    不同意 · 不接受 · 我不同意 · 未同意 · 已同意 · 已接受
+    同意しない · 同意しません · 承諾しない · 受け入れない · 同意せず · 同意済み
+    동의하지 않음 · 동의 안 함 · 수락 안 함 · 비동의 · 수락됨 · 동의어 사전 · 공동의 목표 · 활동의 기록
+    لا أوافق · لا أقبل · عدم الموافقة · مقبول
+    अस्वीकार · अस्वीकार करें · असहमत · सहमत नहीं · स्वीकार न करें · स्वीकार्य`;
+  for (const name of ignored.split(/ · |\n\s*/))
+    assert.equal(cost(click("none"), { item: item(name) }), null, name);
+
+  // Guard asks in the default "Only when it matters" mode even if the AI says none.
+  for (const [name, expected] of [
+    ["Accept", 1],
+    ["Agree", 1],
+    ["Accept All", 0],
+  ]) {
+    const { guard, asked } = setup({ name });
+    await guard.observe("frame");
+    await guard.before({ ...middle, effect: "none" }, async () => {});
+    assert.equal(asked.length, expected, name);
+    if (expected) assert.equal(asked[0].kind, "agree", name);
+  }
 });
 
 test("the AI hears what every effect means, and what has none", () => {
