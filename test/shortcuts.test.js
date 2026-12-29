@@ -170,7 +170,16 @@ test("model shortcuts are checked before any step in the batch runs", () => {
       /Unsupported shortcut/,
       text,
     );
-  for (const text of ["primary+[", "Ctrl + Shift + T", "meta+]", "escape"]) {
+  for (const text of [
+    "primary+[",
+    "Ctrl + Shift + T",
+    "meta+]",
+    "escape",
+    "meta",
+    "win",
+    "meta+e",
+    "meta+s",
+  ]) {
     validate([{ action: "press", text }]);
     chord(text);
   }
@@ -620,4 +629,34 @@ test("open still rejects web addresses and anything unlisted", () => {
       /Unsupported app/,
       text,
     );
+});
+
+test("meta alone opens Start when the taskbar is hidden, other modifiers alone stay invalid", () => {
+  for (const text of ["meta", "win", "windows", "super"])
+    assert.equal(validate([{ action: "press", text }])[0].text, "meta", text);
+  assert.deepEqual(chord("meta"), { mods: [], key: "super" });
+  assert.deepEqual(local("press win"), { action: "press", text: "meta" });
+  for (const text of ["primary", "ctrl", "alt", "shift"])
+    assert.throws(
+      () => validate([{ action: "press", text }]),
+      /Unsupported shortcut/,
+      text,
+    );
+});
+test("Windows phrases use keyboard shortcuts instead of a hidden taskbar", () => {
+  for (const [input, text] of [
+    ["open start menu", "meta"],
+    ["open search", "meta+s"],
+    ["show desktop", "meta+d"],
+    ["task view", "meta+tab"],
+    ["task manager", "ctrl+shift+escape"],
+    ["clipboard history", "meta+v"],
+  ]) {
+    assert.deepEqual(
+      local(input, "auto", "win32"),
+      { action: "press", text },
+      input,
+    );
+    assert.equal(local(input, "auto", "darwin"), undefined, input);
+  }
 });
