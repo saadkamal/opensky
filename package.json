@@ -222,5 +222,8 @@
     "minimatch@>=7": "11.0.13",
     "semver@7": "7.8.6",
     "plist": "5.0.1"
+  },
+  "optionalDependencies": {
+    "longmemory": "^2.1.6"
   }
 }
