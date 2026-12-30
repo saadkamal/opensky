@@ -61,6 +61,8 @@ function region(frame, step, marker, area) {
 }
 // A text box is small, so it gets what a click's patch gets.
 const few = 78;
+const most = (pixels, area) =>
+  Math.min(320, Math.max(area ? few : 0, Math.ceil(pixels * 0.003)));
 // About a button and what lights up around it.
 const beside = { width: 360, height: 108 };
 // With `except`, whether everything but what's around that click is the same.
@@ -77,10 +79,7 @@ function patchMatches(old, current, step, area, except) {
   if (!first.length || first.length !== second.length) return false;
   // Ignore small JPEG fluctuations and a blinking caret, not a new button.
   let different = 0;
-  const limit = Math.min(
-    320,
-    Math.max(area ? few : 0, Math.ceil((first.length / 4) * 0.003)),
-  );
+  const limit = most(first.length / 4, area);
   const own = except && around(size, except, beside);
   const known = (i) => {
     const x = (i % size.width) - own.x,
@@ -109,7 +108,11 @@ const differs = (a, b, i) => apart(a, b, i) > 84;
 // compared:
 // `spot` is the inside of the control or text box. Without one, it's what is
 // right at the pointer. `rest` is everything that stood still meanwhile.
-// `itself` means that the spot moves too, such as a button that glows.
+// `itself` means that the spot moves too, such as a button that glows. `plays`
+// tells whether that pixel of the whole picture is in a video.
+// An area without a box is a whole window with a video somewhere. A dialog that
+// opens or fades in meanwhile is soon done, so only what still changes three
+// rounds later counts as moving there.
 const small = { width: 32, height: 16 };
 const block = 8;
 function movement(step, area, box) {
@@ -117,7 +120,9 @@ function movement(step, area, box) {
   let rounds = 0,
     lively = 0,
     itself = false;
-  const moved = new Set();
+  const moved = new Set(),
+    since = new Map();
+  const whole = !!area && !box;
   const pixels = (frame) => {
     if (!frame) return null;
     const image = nativeImage.createFromDataURL(frame);
@@ -139,7 +144,7 @@ function movement(step, area, box) {
       for (let i = 0; i < place.width * place.height; i++) if (inSpot(i)) own++;
       if (!own) return null;
       // A cursor can blink in a text box, but not on a button.
-      limit = area ? few : Math.min(few, Math.ceil(own * 0.05));
+      limit = area && box ? few : Math.min(few, Math.ceil(own * 0.05));
     }
     if (!place || width !== size.width || height !== size.height) return null;
     return image.crop(place).toBitmap();
@@ -147,12 +152,13 @@ function movement(step, area, box) {
   const blockOf = (i) =>
     Math.floor(i / place.width / block) * place.width +
     Math.floor((i % place.width) / block);
-  const same = (old, now, counts, most) => {
+  const same = (old, now, counts, limit) => {
     const [a, b] = [pixels(old), pixels(now)];
     if (!a || !b) return false;
     let different = 0;
     for (let i = 0; i < a.length / 4; i++)
-      if (counts(i) && differs(a, b, i * 4) && ++different > most) return false;
+      if (counts(i) && differs(a, b, i * 4) && ++different > limit)
+        return false;
     return true;
   };
   return (frame) => {
@@ -174,7 +180,9 @@ function movement(step, area, box) {
       );
       if (gap) any++;
       if (gap <= 8) continue;
-      moved.add(blockOf(i));
+      const at = blockOf(i);
+      if (!since.has(at)) since.set(at, rounds);
+      if (!whole || rounds - since.get(at) > 2) moved.add(at);
       all++;
       if (inSpot(i)) own++;
     }
@@ -187,13 +195,60 @@ function movement(step, area, box) {
     // Something that swings back looks almost the same for a moment, so one calm
     // round is fine.
     if (rounds - lively > 1) return null;
-    if (lively < 3) return undefined;
+    if (lively < (whole ? 4 : 3)) return undefined;
+    const videos = whole ? fill(moved, since, place.width) : [];
     return {
       itself,
+      plays: (x, y) => {
+        const column = Math.floor((x - place.x) / block),
+          row = Math.floor((y - place.y) / block);
+        return videos.some(
+          ([x1, y1, x2, y2]) =>
+            column >= x1 && column <= x2 && row >= y1 && row <= y2,
+        );
+      },
       spot: (old, now) => same(old, now, inSpot, limit),
-      rest: (old, now) => same(old, now, (i) => !moved.has(blockOf(i)), few),
+      // In a whole window, their mouse pointer can have moved.
+      rest: (old, now) =>
+        same(
+          old,
+          now,
+          (i) => !moved.has(blockOf(i)),
+          whole ? most(place.width * place.height, area) : few,
+        ),
     };
   };
+}
+// Not every part of a video moves all the time. So in the rectangle around what
+// keeps moving, what moved at all counts as well. A dialog that was there before
+// doesn't move. Two videos that are further apart than this stay separate.
+// Returns those rectangles, without a blinking cursor. It's never this wide.
+const near = 4;
+function fill(moved, since, row) {
+  const left = new Set(moved),
+    videos = [];
+  for (const start of moved) {
+    if (!left.delete(start)) continue;
+    const found = [start];
+    let [x1, y1] = [start % row, Math.floor(start / row)],
+      [x2, y2] = [x1, y1];
+    for (const at of found) {
+      const x = at % row,
+        y = Math.floor(at / row);
+      [x1, y1] = [Math.min(x1, x), Math.min(y1, y)];
+      [x2, y2] = [Math.max(x2, x), Math.max(y2, y)];
+      for (let dy = -near; dy <= near; dy++)
+        for (let dx = -near; dx <= near; dx++) {
+          const next = (y + dy) * row + x + dx;
+          if (x + dx >= 0 && left.delete(next)) found.push(next);
+        }
+    }
+    for (let y = y1; y <= y2; y++)
+      for (let x = x1; x <= x2; x++)
+        if (since.has(y * row + x)) moved.add(y * row + x);
+    if (x2 - x1 > 2) videos.push([x1, y1, x2, y2]);
+  }
+  return videos;
 }
 // Without its edge and its round corners, where the page behind it shows.
 function inside(size, { x, y, w, h }) {
@@ -212,19 +267,21 @@ function inside(size, { x, y, w, h }) {
 // the blinking cursor though, by at least 1.5 pixels for each letter. It's also
 // at least two pixels high, even on a large screen, and never right at the upper
 // or lower edge. A line or a ring is drawn there when a box gets the keyboard.
-function leftText(old, current, area, text) {
+// What `plays` is a video, and says nothing about the text.
+function leftText(old, current, area, text, plays) {
   if (!old || !current || old === current) return false;
   const step = { action: "type" };
   // Signs such as a dash can be as thin as a line.
   const thin = !/[\p{L}\p{N}]/u.test(text);
-  if (thin && !patchMatches(old, current, step, area)) return true;
+  if (thin && !plays && !patchMatches(old, current, step, area)) return true;
   const a = region(old, step, null, area),
     b = region(current, step, null, area);
   const { width, height } = a.getSize(),
     other = b.getSize();
   if (width !== other.width || height !== other.height) return false;
   const full = nativeImage.createFromDataURL(old).getSize();
-  const y = (area.y * full.height) / 1000 - placeOf(full, step, area).y,
+  const place = placeOf(full, step, area);
+  const y = (area.y * full.height) / 1000 - place.y,
     h = (area.h * full.height) / 1000;
   const trim = thin ? -edge : Math.min(3, Math.floor(h * 0.15));
   const top = Math.max(0, Math.floor(y) + trim),
@@ -236,7 +293,10 @@ function leftText(old, current, area, text) {
   const columns = new Set(),
     rows = new Set();
   for (let i = top * width * 4; i < bottom * width * 4; i += 4)
-    if (differs(first, second, i)) {
+    if (
+      differs(first, second, i) &&
+      !plays?.(place.x + ((i / 4) % width), place.y + Math.floor(i / 4 / width))
+    ) {
       columns.add((i / 4) % width);
       rows.add(Math.floor(i / 4 / width));
       if (columns.size >= wide && (thin || rows.size > 1)) return true;

@@ -1678,6 +1678,299 @@ test("a change is looked at again only twice, and only once it's calm", async ()
   assert.equal(await skip(video, type), null);
   assert(video.waits <= 15, "It waits only briefly");
 });
+// In Safari, the page itself has the keyboard and fills the window. A video plays
+// in it. Each part turns at its own pace, so no picture comes back soon.
+const page = {
+  window: "browser",
+  frame: places.browser,
+  field: { id: "page", ...box(0, 90, 1200, 800) },
+};
+const film = [410, 520, 630].map((y, i) => {
+  places["film" + i] = box(60, y, 700, 100);
+  return "film" + i;
+});
+const beside = (options) =>
+  lively({ known: false, moves: film, over: {}, focus: page, ...options });
+const reload = { action: "press", text: "primary+r" };
+const harmless = [reload, { ...enter, effect: "none" }, type];
+// Opensky clicks next to the video. `own` is how many clicks the system counts.
+async function clickBeside(desk, step, { own = 1, meanwhile } = {}) {
+  await press(desk);
+  const hand = { ...desk.guard.hands(), own: { clicks: 1 }, keys: step };
+  desk.clicks += own;
+  meanwhile?.(desk);
+  const how = { arrived: true, settle: true, hand };
+  await desk.guard.after(button, step, how);
+  return desk;
+}
+test("keys on a page with a video are decided again, but only after a click", async () => {
+  for (const step of harmless) {
+    const desk = await beside();
+    // Not forever, and never without the click it asks for.
+    for (const again of [true, true, false]) {
+      const said = await skip(desk, step);
+      if (again) assert.match(said, /was not sent.*click (?:it|the box)/i);
+      else assert.equal(said, null);
+      await desk.look();
+    }
+  }
+  // Whatever the person does meanwhile still ends it.
+  for (const act of [
+    (desk) => desk.clicks++,
+    (desk) => desk.strokes++,
+    (desk) => (desk.focus = { window: "terminal", frame: places.terminal }),
+  ])
+    for (const when of [3, 8]) {
+      const desk = await beside();
+      desk.drawn = (reads) => reads === when && act(desk);
+      assert.equal(await skip(desk, reload), null);
+    }
+  // A click can't help if nobody names what has the keyboard or counts clicks.
+  const { field, ...window } = page;
+  for (const focus of [null, window])
+    assert.equal(await skip(await beside({ focus }), reload), null);
+  const linux = await beside();
+  linux.clicks = linux.strokes = null;
+  linux.quiet = () => true;
+  await linux.look();
+  assert.equal(await skip(linux, reload), null);
+  // Nor for a key that could cost something.
+  assert.equal(await skip(await beside(), enter), null);
+  // Nor does another one if a click just ran.
+  assert.equal(await skip(await beside(), reload, [click]), null);
+});
+test("keys follow Opensky's click beside a video", async () => {
+  for (const step of harmless) {
+    const desk = await clickBeside(await beside(), step);
+    await desk.guard.before(step, fine);
+    // Also as the answer to the new picture.
+    const again = await beside();
+    assert(await skip(again, step));
+    await again.look();
+    await clickBeside(again, step);
+    await again.guard.before(step, fine);
+  }
+  // They only moved the mouse, and its pointer is in the picture.
+  places.pointer = box(900, 600, 20, 32);
+  const moved = await clickBeside(await beside(), type);
+  moved.draw("pointer", 60);
+  await moved.guard.before(type, fine);
+  // Enter goes where the text went.
+  const [, submit] = harmless;
+  const desk = await clickBeside(await beside(), type);
+  await desk.guard.before(type, fine);
+  const hand = { ...desk.guard.hands(), own: {}, keys: submit };
+  places.typed = box(960, 440, 120, 20);
+  desk.draw("typed", 60);
+  await desk.guard.after(type, submit, { settle: true, hand });
+  await desk.guard.before(submit, fine);
+});
+test("a video doesn't pass for text that never came", async () => {
+  const [, submit] = harmless;
+  for (const text of ["example.org", "-"]) {
+    const step = { ...type, text };
+    const desk = await clickBeside(await beside(), step);
+    await desk.guard.before(step, fine);
+    const hand = { ...desk.guard.hands(), own: {}, keys: submit };
+    await desk.guard.after(step, submit, { settle: true, hand });
+    assert.equal(desk.guard.unverified, true, text);
+    await assert.rejects(desk.guard.before(submit, fine), /new screen/);
+  }
+});
+test("a scene cut isn't text, and a cursor doesn't hide a single letter", async () => {
+  places.talk = box(60, 410, 100, 300);
+  places.subtitles = box(160, 690, 600, 20);
+  places.wall = box(300, 450, 200, 150);
+  places.blink = box(1008, 440, 4, 36);
+  places.letter = box(1012, 444, 10, 28);
+  const step = { ...type, text: "5" };
+  const [, submit] = harmless;
+  for (const [place, came] of [
+    ["wall", false],
+    ["letter", true],
+  ]) {
+    const moves = ["talk", "subtitles", "blink"];
+    const desk = await clickBeside(await beside({ moves }), step);
+    await desk.guard.before(step, fine);
+    const hand = { ...desk.guard.hands(), own: {}, keys: submit };
+    desk.draw(place, 60);
+    await desk.guard.after(step, submit, { settle: true, hand });
+    assert.equal(!desk.guard.unverified, came, place);
+  }
+});
+test("a part of the video that moved only once still belongs to it", async () => {
+  // Somebody talks at the side, and the words below them go by. The wall in
+  // between moves only once.
+  places.talk = box(60, 410, 100, 300);
+  places.subtitles = box(160, 690, 600, 20);
+  places.wall = box(300, 450, 200, 150);
+  places.below = box(60, 760, 700, 100);
+  const moves = ["talk", "subtitles"];
+  // Not what's outside, or what was there before Opensky watched.
+  for (const [place, when, sent] of [
+    ["wall", 8, true],
+    ["below", 8, false],
+    ["wall", 1, false],
+  ]) {
+    const desk = await clickBeside(await beside({ moves }), type);
+    const from = desk.reads;
+    desk.drawn = (reads) => reads === from + when && desk.draw(place, 60);
+    const result = desk.guard.before(type, fine);
+    if (sent) await result;
+    else await assert.rejects(result, changed, `${place} ${when}`);
+  }
+  // Nor what's between two videos.
+  places.ad = box(500, 410, 100, 300);
+  const two = await clickBeside(await beside({ moves: ["talk", "ad"] }), type);
+  const from = two.reads;
+  two.drawn = (reads) => reads === from + 8 && two.draw("wall", 60);
+  await assert.rejects(two.guard.before(type, fine), changed);
+});
+test("keys don't follow that click if anything else could get them", async () => {
+  places.dialog = box(200, 500, 400, 200);
+  const dialog = { id: "dialog", ...places.dialog };
+  const stops = (desk, step, why) =>
+    assert.rejects(desk.guard.before(step, fine), changed, `${why}`);
+  for (const act of [
+    (desk) => desk.clicks++,
+    (desk) => desk.strokes++,
+    (desk) => (desk.focus = { ...page, field: address }),
+    (desk) => (desk.focus = { ...page, field: dialog }),
+    (desk) => (desk.focus = { ...page, field: undefined }),
+    (desk) => (desk.focus = { window: "terminal", frame: places.terminal }),
+    // Something else is where the click was.
+    (desk) => desk.draw("start", 60),
+    // A dialog opened far from it, and the page says nothing.
+    (desk) => desk.draw("list", 60),
+    // The window moved by itself.
+    (desk) => (desk.focus = { ...page, frame: { ...places.browser, y: 20 } }),
+  ])
+    for (const step of harmless) {
+      const desk = await clickBeside(await beside(), step);
+      act(desk);
+      await stops(desk, step, act);
+      // The same while Opensky watches the video.
+      for (const when of [1, 5]) {
+        const late = await clickBeside(await beside(), step);
+        const from = late.reads;
+        late.drawn = (reads) => reads === from + when && act(late);
+        await stops(late, step, act);
+      }
+    }
+  // It's over the video. If it opened while Opensky watches, that would look just
+  // like the next scene.
+  const covered = await clickBeside(await beside(), type);
+  covered.draw("dialog", 255);
+  await stops(covered, type, "over the video");
+  // Another window or box took over before the next picture, and stayed.
+  const terminal = { id: "shell", ...box(0, 40, 1200, 840) };
+  for (const focus of [
+    { ...page, field: { ...page.field, id: "other" } },
+    { window: "terminal", frame: places.browser, field: terminal },
+    { ...page, window: "terminal" },
+    { ...page, frame: { ...places.browser, y: 20 } },
+    { ...page, field: { ...page.field, y: 150, height: 740 } },
+  ]) {
+    const desk = await clickBeside(await beside(), type);
+    desk.focus = focus;
+    await desk.guard.read();
+    await desk.look();
+    await stops(desk, type, "another one");
+  }
+  // Nobody ever named what has the keyboard.
+  const { field, ...window } = page;
+  const unnamed = await clickBeside(await beside({ focus: window }), type);
+  await stops(unnamed, type, "no name");
+  // On a page without a video, a change is only a change.
+  const still = await clickBeside(await beside({ moves: [] }), type);
+  still.draw("list", 60);
+  await stops(still, type, "no video");
+  // A mistake would cost something, or they allowed exactly what they saw.
+  for (const text of ["enter", "primary+backspace"]) {
+    const step = { action: "press", text };
+    await stops(await clickBeside(await beside(), step), step, text);
+  }
+  const asked = await clickBeside(
+    await beside({ time: { review: true } }),
+    type,
+  );
+  await stops(asked, type, "allowed");
+});
+test("after something else came to the clicked spot, the AI has to click again", async () => {
+  // A short word there gave way to another one.
+  places.word = box(994, 444, 12, 12);
+  for (const step of harmless) {
+    const desk = await clickBeside(await beside(), step);
+    desk.draw("word", 60);
+    for (let i = 0; i < 2; i++) {
+      const said = await skip(desk, step);
+      assert.match(said, /click (?:it|the box)/i);
+      const hint = /empty place that stands still, not the video/.test(said);
+      if (!i) assert.equal(hint, step.action === "press");
+      await desk.look();
+    }
+  }
+});
+test("a panel that fades in while Opensky watches a video isn't part of it", async () => {
+  places.panel = box(800, 500, 300, 200);
+  // It can change over a few pictures, across several rounds of the watch.
+  for (const start of [1, 2, 3, 4, 5, 6]) {
+    const desk = await clickBeside(await beside(), type);
+    const from = desk.reads;
+    desk.drawn = (reads) => {
+      const shown = Math.min(5, reads - from - start);
+      if (shown > 0) desk.draw("panel", 220 - shown * 40);
+    };
+    await assert.rejects(desk.guard.before(type, fine), changed, `${start}`);
+  }
+});
+test("another click isn't asked for if the app never names what has the keyboard", async () => {
+  const { field, ...window } = page;
+  const desk = await clickBeside(await beside({ focus: window }), type);
+  assert.equal(await skip(desk, type), null);
+});
+test("a click that just ran beside a video isn't asked for again", async () => {
+  const desk = await clickBeside(await beside(), type);
+  desk.draw("list", 60);
+  assert.equal(await skip(desk, type, [button]), null);
+});
+test("Enter doesn't follow text that opened something else", async () => {
+  const [, submit] = harmless;
+  const desk = await clickBeside(await beside(), type);
+  await desk.guard.before(type, fine);
+  const hand = { ...desk.guard.hands(), own: {}, keys: submit };
+  desk.focus = { ...page, field: { ...page.field, id: "other" } };
+  await desk.guard.after(type, submit, { settle: true, hand });
+  await assert.rejects(desk.guard.before(submit, fine), changed);
+});
+test("a click that somebody else could have made says nothing about the keys", async () => {
+  // They clicked or pressed a key too, or the system missed Opensky's click and
+  // theirs would pass for it. The AI has to click first.
+  const theirs = (desk) => desk.clicks++;
+  for (const options of [
+    { later: theirs },
+    { meanwhile: (desk) => desk.clicks++ },
+    { meanwhile: (desk) => desk.strokes++ },
+    { own: 0, later: theirs },
+  ]) {
+    const desk = await clickBeside(await beside(), type, options);
+    options.later?.(desk);
+    // A new picture, from after all that.
+    await desk.guard.read();
+    await desk.look();
+    assert.match(
+      await skip(desk, type),
+      /Click the box where the text belongs/,
+    );
+  }
+  // Typing afterwards doesn't make it Opensky's click again.
+  const [, submit] = harmless;
+  const desk = await clickBeside(await beside(), type);
+  theirs(desk);
+  const hand = { ...desk.guard.hands(), own: {}, keys: submit };
+  await desk.guard.after(type, submit, { settle: true, hand });
+  await assert.rejects(desk.guard.before(submit, fine), changed);
+});
 test("text that never gets through isn't tried forever, even if the click works", async () => {
   // The AI clicks the box again each time. That works, but the text doesn't.
   let desk = desktop();
@@ -1992,11 +2285,13 @@ async function lively({
     const { shades } = desk;
     desk.shades = {};
     for (const [i, place] of moves.entries())
-      desk.shades[place] = place.startsWith("stripe")
-        ? 60 + 100 * ((n >> i) & 1)
-        : n
-          ? 100 + ((n * 37 + i * 50) % 110)
-          : 30;
+      desk.shades[place] = place.startsWith("film")
+        ? 40 + 40 * (n % [2, 3, 5][i])
+        : place.startsWith("stripe")
+          ? 60 + 100 * ((n >> i) & 1)
+          : n
+            ? 100 + ((n * 37 + i * 50) % 110)
+            : 30;
     for (const [place, shade] of Object.entries({ ...over, ...shades }))
       if (!moves.includes(place)) desk.shades[place] = shade;
   };

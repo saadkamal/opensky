@@ -92,11 +92,19 @@ const stale = () => {
 };
 // The same window or control, but its picture changed before anything was sent.
 // `area` is what had to look the same for keys, and `lively` means that the place
-// never stands still. With `pressed`, only a key of theirs was in the way. See
-// lookAgain.
-const redrawn = (step, area = null, lively = false, pressed = false) => {
+// never stands still. With `pressed`, only a key of theirs was in the way.
+// `follows` means that keys may follow a click of Opensky's. See lookAgain.
+const redrawn = (
+  step,
+  area = null,
+  lively = false,
+  pressed = false,
+  follows = false,
+) => {
   const error = Error("Paused · The target changed. Ask again.");
-  throw Object.assign(error, { redrawn: { step, area, lively, pressed } });
+  throw Object.assign(error, {
+    redrawn: { step, area, lively, pressed, follows },
+  });
 };
 const needsFocus =
   "Paused · Click the window on the shared screen, then carry on.";
@@ -156,6 +164,14 @@ function keyArea(seen, now, touched = false) {
   if (!seen.frame || !now.frame) return null;
   return still(seen.frame, now.frame) && overlap(seen.frame, everything);
 }
+// The counts once Opensky's own input is in them, or null if nobody counts.
+const counted = ({ clicks, strokes, own = {} } = {}) =>
+  clicks == null || strokes == null
+    ? null
+    : {
+        clicks: clicks + (own.clicks ?? 0),
+        strokes: strokes + (own.strokes ?? 0),
+      };
 const contains = (box, { x, y }) =>
   x >= box.x && x < box.x + box.w && y >= box.y && y < box.y + box.h;
 const within = (box) =>
@@ -971,7 +987,13 @@ class Guard {
       if (!--looks) {
         if (await this.painted(before, step)) break;
         if (!(await this.watchPlace(before, step, area)))
-          redrawn(step, area, !!before.place?.movement);
+          redrawn(
+            step,
+            area,
+            !!before.place?.movement,
+            false,
+            before.place.ordinary && !before.exact,
+          );
         // Everything above counts again after that. Something can pass right
         // over the place, such as snow, so look a few times.
         looks = 4;
@@ -1172,8 +1194,13 @@ class Guard {
       // clicked in it, they go there, as long as nobody did anything since.
       const at = this.placed;
       if (!area || !at || !contains(area, at)) return false;
+      // X11 watches only what's around the click. Elsewhere the video can be
+      // anywhere in the window. Then only a step that costs nothing may follow,
+      // and nothing that somebody allowed for exactly what they saw.
+      const { hands } = at;
+      if (hands && (!place.ordinary || before.exact)) return false;
       place.clicked = at;
-      compare = this.movement(asClick(at), null, null);
+      compare = this.movement(asClick(at), hands ? area : null, null);
     }
     let found;
     for (let i = 0; found === undefined; i++) {
@@ -1198,7 +1225,8 @@ class Guard {
     const { movement, ordinary, background, clicked } = place ?? {};
     if (!movement || (keys(step) && !(clicked ? area : area?.field)))
       return false;
-    if (!ordinary && !movement.rest(frame, now)) return false;
+    if ((!ordinary || clicked?.hands) && !movement.rest(frame, now))
+      return false;
     const known = keys(step) ? !clicked : target && step.action === "click";
     if (
       !movement.spot(frame, now) &&
@@ -1206,13 +1234,29 @@ class Guard {
     )
       return false;
     if (clicked) {
-      const quiet = await this.quietSince(clicked.at);
+      // Then the video doesn't pass for the text. See after.
+      if (clicked.hands) clicked.plays = movement.plays;
+      const quiet = await this.keptBy(clicked);
       return quiet === null ? false : quiet || null;
     }
     if (!target) return true;
     const same = await this.access.run("matches", target);
     this.signal.throwIfAborted();
     return same === true || null;
+  }
+  // Whether the keys still go where Opensky's click put them. Where clicks and
+  // keys are counted, the app also has to name the same place as after it.
+  async keptBy({ at, hands, focus }) {
+    if (!hands) return this.quietSince(at);
+    const { aimed } = this;
+    return (
+      !!focus?.field &&
+      focus.field.id === aimed?.field?.id &&
+      sameWindow(focus, aimed) &&
+      still(focus.field, aimed.field) &&
+      still(focus.frame, aimed.frame) &&
+      this.idle(hands, this.hands())
+    );
   }
   // Whether nobody did anything since then. X11 can need up to a second to tell,
   // and the last picture is old by then. Null means to look again and ask again.
@@ -1230,7 +1274,7 @@ class Guard {
   // steps of this call that came before.
   async lookAgain(error, ran = []) {
     const { signal, capture, observation } = this;
-    const { step, area, lively, pressed } = error?.redrawn ?? {};
+    const { step, area, lively, pressed, follows } = error?.redrawn ?? {};
     if (
       !step ||
       !observation ||
@@ -1257,9 +1301,24 @@ class Guard {
     const until = performance.now() + 1200;
     // Nothing moved if only the click is missing, and a game never gets calm.
     let calm = lively || (this.unplaced && keys(step));
+    // Something else is where Opensky clicked beside a video, so that click says
+    // nothing any more.
+    const whole = keys(step) && !!area && !area.field;
+    let moving = lively && whole && !!this.placed?.hands;
+    // Another click can't help if one just ran, or if the app doesn't name what
+    // has the keyboard. See keptBy.
+    const clicked = ran.some((s) => s.action.includes("click"));
+    const hopeless = !whole || !follows || clicked || !seen?.field;
+    if (moving && hopeless) return null;
     let frame = !calm && (await this.read());
     for (let i = 0; !calm; i++) {
-      if (i > 10 || performance.now() >= until) return null;
+      if (i > 10 || performance.now() >= until) {
+        // A video in the window never gets calm. Nothing was sent, so the AI can
+        // decide again, but keys then need a click that says where they go.
+        if (hopeless || !counted(this.hands())) return null;
+        moving = true;
+        break;
+      }
       await this.delay(100);
       signal.throwIfAborted();
       const last = frame;
@@ -1275,7 +1334,10 @@ class Guard {
     if (keys(step)) this.held = kindOf(step);
     this.skipped = this.unfinished = true;
     this.unplaced ||=
-      pressed || step.action.includes("click") || (keys(step) && !area);
+      moving ||
+      pressed ||
+      step.action.includes("click") ||
+      (keys(step) && !area);
     // Then the AI has to click the box again, also if it was selected already and
     // that click showed nothing. A button that the app names is remembered by its
     // name, and stays refused.
@@ -1297,6 +1359,9 @@ class Guard {
       count && `Only the first ${count > 1 ? count + " steps" : "step"} ran.`,
       "The screen changed before the next step, so it was not sent. Remaining actions were skipped. Inspect the new image and decide again.",
       this.unplaced && clickFirst(step, this.oneStep()),
+      moving &&
+        step.action === "press" &&
+        "If they are for the page itself, click an empty place that stands still, not the video.",
       count &&
         `${this.unplaced ? "Apart from that click, do" : "Do"} not repeat a step that ran.`,
     ]
@@ -1526,7 +1591,8 @@ class Guard {
         frame === earlier ||
         (local && this.patchMatches(earlier, frame, step)) ||
         (scrolling && !scrolled) ||
-        (field && !this.leftText(earlier, frame, field, step.text))
+        (field &&
+          !this.leftText(earlier, frame, field, step.text, placed?.plays))
       );
     };
     let frame = await next();
@@ -1722,8 +1788,23 @@ class Guard {
       : step.action === "type" && placed;
     const window = spot && at && (await observation.focus);
     signal.throwIfAborted();
-    if (window && sameWindow(window, at))
-      this.placed = { x: spot.x, y: spot.y, at: done };
+    // Count from before the click, so that whatever the person did since counts.
+    // Text goes on from there, and what Opensky types isn't counted. If the
+    // counts say anything else by now, nobody knows where the keys go.
+    const inputs = clicks ? counted(hand) : placed?.hands;
+    if (
+      window &&
+      sameWindow(window, at) &&
+      (!inputs || this.idle(inputs, this.hands()))
+    )
+      this.placed = {
+        x: spot.x,
+        y: spot.y,
+        at: done,
+        hands: inputs,
+        // Text can open something else, but the click didn't choose that.
+        focus: clicks ? at : placed.focus,
+      };
     // What follows would go to the wrong place if the old window still has the
     // keys after opening an app, or another box after typing. Look again first.
     // So would they after the person clicked something meanwhile.
