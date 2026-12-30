@@ -105,9 +105,9 @@ Check the steps below the bar. You can edit the whole command before you save it
 
 | Type | Result |
 | --- | --- |
-| `open browser` · `open chrome` · `open files` | Launch the configured browser, Chrome or the file manager. On Windows, Opensky checks Chrome’s standard system and per-user install folders. On Linux, `open chrome` starts Google Chrome, or Chromium if Chrome isn’t installed. |
+| `open browser` · `open chrome` · `open files` | Launch the default browser, Chrome or the file manager. On Windows, Opensky checks Chrome’s standard system and per-user install folders. On Linux, `open chrome` starts Google Chrome, or Chromium if Chrome isn’t installed. |
 | `open calculator` · `open calendar` · `open notes` · `open discord` | Open the corresponding app if installed. See the [Mac and Windows list](../app/commands.js) or [Linux list](../app/linux.js). |
-| `open safari` · `open finder` · `open up the calculator app` | Common names such as Safari, Finder, File Explorer, Google Chrome and System Settings map to the entries above. `open up` and a trailing `app` are optional. |
+| `open safari` · `open finder` · `open up the calculator app` | Common names such as Safari, Finder, File Explorer, Google Chrome and System Settings map to the entries above. On a Mac, `open safari` always opens Safari. `open up` and a trailing `app` are optional. |
 | `open edge` · `open word` · `open excel` · `open vs code` | On Windows, Opensky looks in the standard install folders for Edge, Office 16 or Microsoft 365, and VS Code. |
 | `open whatsapp` · `open teams` | On Windows, Opensky opens the packaged version registered for your account. |
 | `open downloads` · `open my pictures folder` | Open a standard folder in the system file manager. Desktop, Documents and Videos also work. The command accepts only these five folder names. |

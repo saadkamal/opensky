@@ -459,7 +459,8 @@ const apps = {
         };
     };
     window.launch = (name) => {
-      if (name !== "browser") return void state.opened.push(name);
+      if (!["browser", "safari"].includes(name))
+        return void state.opened.push(name);
       const box = show(
         "New tab",
         '<p><input id="address" placeholder="Search or type an address" style="width:100%"></p><h1></h1>',

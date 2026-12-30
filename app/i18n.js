@@ -19,6 +19,8 @@ const korean = {
     "브라우저 명령을 확인하세요. 한 사이트에서 화면에 보이는 항목 하나만 지정하세요.",
   "Couldn’t open this page. Check the site’s final https:// address.":
     "페이지를 열 수 없습니다. 사이트의 최종 https:// 주소를 확인하세요.",
+  "Couldn’t open your browser. Check the default browser in System Settings.":
+    "브라우저를 열 수 없습니다. 시스템 설정에서 기본 브라우저를 확인하세요.",
   "Learning · {count}/8": "학습 중 · {count}/8",
   "Saved {workflow}": "{workflow} 저장됨",
   "Edit workflow…": "워크플로 편집…",
@@ -1130,6 +1132,8 @@ const simplifiedChinese = {
     "请检查浏览器命令。每次只指定一个网站和一个可见的控件。",
   "Couldn’t open this page. Check the site’s final https:// address.":
     "无法打开此页面。请检查网站的最终 https:// 地址。",
+  "Couldn’t open your browser. Check the default browser in System Settings.":
+    "无法打开浏览器。请在系统设置中检查默认浏览器。",
   "Learning · {count}/8": "学习中 · {count}/8",
   "Saved {workflow}": "已保存 {workflow}",
   "Edit workflow…": "编辑工作流…",
@@ -2192,6 +2196,8 @@ const traditionalChinese = {
     "請檢查瀏覽器指令。每次只指定一個網站和一個可見的控制項。",
   "Couldn’t open this page. Check the site’s final https:// address.":
     "無法開啟此頁面。請檢查網站的最終 https:// 網址。",
+  "Couldn’t open your browser. Check the default browser in System Settings.":
+    "無法開啟瀏覽器。請在系統設定中檢查預設瀏覽器。",
   "Learning · {count}/8": "學習中 · {count}/8",
   "Saved {workflow}": "已儲存 {workflow}",
   "Edit workflow…": "編輯工作流程…",

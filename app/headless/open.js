@@ -6,6 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { promisify } = require("node:util");
 const { folders, programs } = require("../commands");
+const { defaultBrowser, openBrowser } = require("../default-browser");
 const { windowsApps, openWindowsApp } = require("../windows-apps");
 
 const folderNames = {
@@ -102,6 +103,7 @@ function createOpen({
   run = spawn,
   openApp = openWindowsApp,
   knownFolder = windowsFolder,
+  browser = defaultBrowser,
 } = {}) {
   const mac = platform === "darwin";
   const launcher = launchers[platform] || "xdg-open";
@@ -132,6 +134,7 @@ function createOpen({
       return openApp(name);
     if (!Object.hasOwn(programs, name)) throw Error("Unsupported app");
     if (platform === "linux") return driver.launch(name);
+    if (mac && name === "browser") return openBrowser(browser(), exec);
     const target = programs[name][mac ? 0 : 1];
     if (mac) await exec(launcher, ["-a", target]);
     else if (target.endsWith(".exe")) await detach(target, [], run);

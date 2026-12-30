@@ -58,6 +58,7 @@ const {
   whisperLanguage,
 } = require("./languages");
 const { LocalCommands, folders, programs, validate } = require("./commands");
+const { defaultBrowser, openBrowser } = require("./default-browser");
 const { saveFile } = require("./save-file");
 const { windowsApps, openWindowsApp } = require("./windows-apps");
 const Live = require("./realtime");
@@ -2389,6 +2390,12 @@ function restPointer() {
   clearTimeout(pointerTimer);
   pointerTimer = setTimeout(clearOverlay, 900);
 }
+// What macOS opens for a name: an app's name, or the path of the default browser.
+const macApp = (name) =>
+  name === "browser" ? defaultBrowser() : programs[name]?.[0];
+// The name on disk, to compare with the app in front.
+const macFile = (target) =>
+  path.isAbsolute(target) ? path.basename(target) : target + ".app";
 async function openProgram(name) {
   if (folders.includes(name)) {
     const error = await shell.openPath(app.getPath(name));
@@ -2401,11 +2408,14 @@ async function openProgram(name) {
   }
   if (process.platform === "win32" && windowsApps.includes(name))
     return openWindowsApp(name);
-  const target = programs[name][mac ? 0 : 1];
   if (mac) {
-    await promisify(execFile)("/usr/bin/open", ["-a", target]);
-    return target + ".app";
+    const target = macApp(name);
+    const run = promisify(execFile);
+    if (name !== "browser") await run("/usr/bin/open", ["-a", target]);
+    else await openBrowser(target, run);
+    return macFile(target);
   }
+  const target = programs[name][1];
   if (target.endsWith(".exe")) {
     await new Promise((resolve, reject) => {
       const child = require("node:child_process").spawn(target, [], {
@@ -2445,10 +2455,10 @@ async function openLocal(name, signal) {
 // Whether opening this app brings back a window that's in front already. On
 // Windows, most apps open another one, and text has to wait for that.
 function alreadyThere(name) {
-  const target = programs[name]?.[mac ? 0 : 1];
+  const target = mac ? macApp(name) : programs[name]?.[1];
   const app = target && frontApp();
   if (!app) return false;
-  if (mac) return app.file === target + ".app";
+  if (mac) return app.file === macFile(target);
   return (
     app.id.toLowerCase() === target.replace(/:$/, ".exe") && /:$/.test(target)
   );

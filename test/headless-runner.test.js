@@ -807,6 +807,38 @@ test("a configured folder must exist and be a directory before launch", async (t
   assert.deepEqual(calls, []);
 });
 
+test("the CLI opens the Mac's default browser, and Safari only by name", async () => {
+  const calls = [];
+  let answer = "/Users/sample/Applications/Sample Browser.app";
+  let fail = false;
+  const open = createOpen({
+    platform: "darwin",
+    browser: () => answer,
+    exec: async (file, args) => {
+      calls.push([file, ...args]);
+      if (fail) throw Error("Command failed: " + file + " " + args.join(" "));
+    },
+  });
+  await open("browser");
+  assert.deepEqual(calls, [["/usr/bin/open", "-a", answer]]);
+  // Never another browser instead, and never a private path in the message.
+  fail = true;
+  await assert.rejects(open("browser"), {
+    message:
+      "Couldn’t open your browser. Check the default browser in System Settings.",
+  });
+  answer = null;
+  await assert.rejects(open("browser"), {
+    message:
+      "Couldn’t open your browser. Check the default browser in System Settings.",
+  });
+  assert.equal(calls.length, 2);
+  if (process.platform !== "darwin") return;
+  fail = false;
+  await open("safari");
+  assert.deepEqual(calls.at(-1), ["/usr/bin/open", "-a", "Safari"]);
+});
+
 test("open uses fixed tables per platform without a shell", async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-open-"));
   fs.mkdirSync(path.join(home, "Downloads"));

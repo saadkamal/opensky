@@ -84,9 +84,12 @@ function desktop(platform, client, extra = {}, wait = async () => {}, app) {
     "node:child_process": {
       execFile(file, args, done) {
         assert.equal(file, "/usr/bin/open");
-        state.onOpen(args);
-        done(null);
+        done(state.onOpen(args) ?? null);
       },
+    },
+    "./default-browser": {
+      ...require("../app/default-browser"),
+      defaultBrowser: () => state.browser ?? null,
     },
     "./controls/platform": {
       platformAccess: () => ({ close() {}, run: async () => null }),
@@ -763,6 +766,66 @@ test("Mac app launches wait for the requested app file even with a localized nam
       file === "Notes.app" ? [["new window", "enter"]] : [],
     );
   }
+});
+
+// The Mac says which app the default browser is. The next key waits for that app
+// and never goes to another one.
+const sample = "Sample Browser.app";
+const place = { x: 0, y: 0, w: 800, h: 600 };
+for (const [how, sent, act, front = "Editor.app"] of [
+  ["comes forward", true, (desk, come) => come(sample)],
+  ["was in front already", true, (desk) => desk.frame++, sample],
+  ["takes a moment", true, (desk, come) => (desk.later = () => come(sample))],
+  ["shows no window", false, () => {}],
+  ["isn't the app that came", false, (desk, come) => come("Safari.app")],
+  ["is stopped", false, (desk, come) => (come(sample), desk.stop())],
+])
+  test(`open browser on a Mac: ${sent ? "a" : "no"} key when it ${how}`, async () => {
+    const desk = desktop("darwin", null, {}, undefined, {
+      file: front,
+      pid: 1,
+    });
+    const opened = [];
+    let waits = 0;
+    desk.guard.focused = async () => ({ window: desk.focus, frame: place });
+    desk.guard.delay = async () => void (++waits === 3 && desk.later?.());
+    desk.browser = "/Users/sample/Applications/" + sample;
+    desk.onOpen = (args) => {
+      opened.push(args);
+      act(desk, (file) => {
+        desk.app = { file, pid: 2 };
+        desk.focus = "new window";
+        desk.frame++;
+      });
+    };
+    desk.guard.sights.set(String(desk.frame), desk.guard.focused());
+    await desk.guard.observe(String(desk.frame));
+    await desk
+      .act([{ action: "open", text: "browser" }, press])
+      .catch((error) => assert.match(error.message, /Cancelled|aborted/));
+    assert.deepEqual(opened, [["-a", desk.browser]]);
+    assert.equal(desk.keys.length, sent ? 1 : 0);
+  });
+
+test("without a default browser a Mac opens nothing, and errors hide its path", async () => {
+  const desk = desktop("darwin");
+  const opened = [];
+  desk.onOpen = (args) => {
+    opened.push(args);
+    return Error("Command failed: /usr/bin/open -a " + args[1]);
+  };
+  const open = () => desk.act([{ action: "open", text: "browser" }], true);
+  await assert.rejects(open(), {
+    message:
+      "Couldn’t open your browser. Check the default browser in System Settings.",
+  });
+  assert.deepEqual(opened, []);
+  desk.browser = "/Users/sample/Applications/Sample.app";
+  await assert.rejects(open(), {
+    message:
+      "Couldn’t open your browser. Check the default browser in System Settings.",
+  });
+  assert.equal(opened.length, 1);
 });
 
 // The app owns the checkbox and draws a focus ring even when it ignores a

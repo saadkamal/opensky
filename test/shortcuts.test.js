@@ -11,6 +11,9 @@ const LocalVision = require("../app/local-vision");
 const { Vercel } = require("../app/vercel");
 const { endpoint } = require("../app/local-services");
 
+// Only a Mac has Safari. Elsewhere people mean their browser.
+const safari = process.platform === "darwin" ? "safari" : "browser";
+
 test("allow only named folders and apps, including polite spoken requests", () => {
   for (const [input, name] of [
     ["Hey Opensky, can you open Chrome?", "chrome"],
@@ -26,7 +29,7 @@ test("allow only named folders and apps, including polite spoken requests", () =
       "downloads",
     ],
     ["open videos", "videos"],
-    ["Open Safari", "browser"],
+    ["Open Safari", safari],
     ["open Google Chrome", "chrome"],
     ["Open up Finder.", "files"],
     ["open the calculator app", "calculator"],
@@ -591,7 +594,7 @@ test("open accepts listed programs in any case and common aliases", () => {
   for (const [text, name] of [
     ["Chrome", "chrome"],
     [" Google Chrome.app ", "chrome"],
-    ["Safari", "browser"],
+    ["Safari", safari],
     ["Web Browser", "browser"],
     ["Finder", "files"],
     ["System Settings", "settings"],

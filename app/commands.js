@@ -7,13 +7,16 @@ const {
 const { shortcut } = require("./shortcuts");
 const { windowsApps } = require("./windows-apps");
 const folders = ["desktop", "downloads", "documents", "pictures", "videos"];
+const mac = process.platform === "darwin";
 const programs = {
   calendar: ["Calendar", "outlookcal:"],
   mail: ["Mail", "mailto:"],
   calculator: ["Calculator", "calc.exe"],
   notes: ["Notes", "notepad.exe"],
   files: ["Finder", "explorer.exe"],
-  browser: ["Safari", "https://www.google.com"],
+  // A Mac names its default browser when it's needed. See default-browser.js.
+  browser: [null, "https://www.google.com"],
+  ...(mac && { safari: ["Safari"] }),
   settings: ["System Settings", "ms-settings:"],
   music: ["Music", "spotify:"],
   camera: ["Photo Booth", "microsoft.windows.camera:"],
@@ -30,7 +33,8 @@ if (process.platform === "win32")
     if (!appNames.includes(name)) appNames.push(name);
 // Names models often use for the same programs.
 const aliases = {
-  safari: "browser",
+  // Only a Mac has Safari. Elsewhere people mean their browser.
+  ...(!mac && { safari: "browser" }),
   "web browser": "browser",
   "default browser": "browser",
   "google chrome": "chrome",
