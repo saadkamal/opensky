@@ -63,6 +63,7 @@ const places = {
   clock: box(1300, 0, 140, 24),
   caret: box(920, 410, 4, 16),
   digit: box(300, 200, 12, 28),
+  keycap: box(690, 420, 60, 60),
   cursor: box(330, 190, 4, 44),
   ring: box(690, 420, 60, 4),
   search: box(900, 400, 300, 32),
@@ -293,6 +294,49 @@ test("a click counts when only the rest of its window shows what it did", async 
   assert.match(more.said, /skipped/);
   assert.equal(more.guard.unverified, true);
 });
+test("a button that flashes and returns to normal does not confirm a click", async () => {
+  const step = { ...click, effect: "none" };
+  for (const how of [{ arrived: true }, { handed: true }]) {
+    for (const digit of [false, true]) {
+      const desk = desktop();
+      await desk.look();
+      await desk.guard.before(step, fine);
+      const hand = { ...desk.guard.hands(), own: {} };
+      desk.draw("keycap", 0);
+      desk.onWait = () => {
+        desk.draw("keycap", 240);
+        if (digit) desk.draw("digit", 0);
+      };
+      await desk.guard.after(step, false, { settle: true, hand, ...how });
+      assert.equal(desk.guard.doubtful, !digit);
+      await desk.look();
+      const next = desk.guard.before(step, fine);
+      if (digit) await next;
+      else await assert.rejects(next, /no visible effect/);
+    }
+  }
+});
+
+test("a brief button flash doesn't release the next keys", async () => {
+  for (const how of [
+    { handed: true },
+    { arrived: true, still: async () => false },
+  ]) {
+    const desk = desktop();
+    await desk.look();
+    await desk.guard.before(click, fine);
+    desk.draw("keycap", 0);
+    desk.onWait = () => desk.draw("keycap", 240);
+    const said = await desk.guard.after(click, enter, {
+      settle: true,
+      hand: { keys: true, own: {} },
+      ...how,
+    });
+    assert.match(said, /Remaining actions were skipped/);
+    await assert.rejects(desk.guard.before(enter, fine), /Waiting/);
+  }
+});
+
 test("the same click isn't sent again if something else can be the reason for a change", async () => {
   const arrow = { ...click, effect: "none" };
   let shade = 0;
