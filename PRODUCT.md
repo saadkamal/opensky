@@ -584,6 +584,8 @@ On ChatGPT, OpenAI Responses, compatible gateways and local vision connections t
 
 On compatible gateways and OpenAI Responses, Opensky offers a close-up only while showing the full screen and only if the request has close-ups left.
 
+When a gateway or the Responses API gets a close-up, the model can answer, choose one action at a point in the picture or wait for the full screen. Longer plans and button references are offered only on the full screen.
+
 **With several screens** on a Mac, Windows or X11, Opensky works where you do. Each request uses the screen with the window you’re in, or the one with your pointer if no window is open. It stays on that screen until the request ends, even if you click somewhere else meanwhile. If Opensky opens an app and that appears on another screen, it takes a new picture there before the next step. The bar and questions open on the same screen. If you drag the bar, it stays where you put it. A built-in command such as “scroll down” or “click” works at your pointer, whichever screen that’s on.
 
 A live conversation can share another screen when you switch windows between requests, even while you’re quiet. Moving the pointer alone doesn’t switch it.

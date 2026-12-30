@@ -104,8 +104,8 @@ async function readResponse(response, signal, onText, label = "the model") {
 class OpenAI extends WhisperGateway {
   static label = "OpenAI";
   static endpoint = "https://api.openai.com/v1/responses";
-  payload(messages, dialogue, closeups) {
-    const { name, description, parameters } = desktopTool(this, closeups);
+  payload(messages, dialogue, schema = desktopTool(this)) {
+    const { name, description, parameters } = schema;
     return {
       model: this.model,
       stream: !this.whole,

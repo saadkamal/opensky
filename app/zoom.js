@@ -1,6 +1,7 @@
 // Only request/response vision connections can return a close-up as their
 // next (and only) image. The executor never accepts a zoom action.
 const {
+  tool,
   validate,
   modelTool,
   modelSteps,
@@ -12,8 +13,7 @@ const zoomInstructions =
   ' If a small target is unclear, inspect it first. Use zoom alone in steps, for example [{"action":"zoom","x":400,"y":300,"w":200,"h":150,"effect":"none"}]. Give the top left and size as whole numbers on the 0–1000 full screen. Keep w and h between 10 and 500 and the rectangle inside the screen. This only reads the screen. At most three close-ups per request.';
 const detailPrompt =
   "Close-up only. Use 0 to 1000 across this image, starting at its top left. Ignore earlier coordinates. Answer, give ONE action at a point in this image, or wait to return to the full screen. Never guess.";
-const firstPrompt =
-  "Only the first close-up was taken. Send one zoom at a time. ";
+const firstPrompt = "Only the first close-up was taken. ";
 const fullPrompt = "Full screen again. Use full-screen coordinates.";
 const outdatedPrompt =
   "That part of the screen changed in the meantime, so there is no close-up. This is the full screen now. Decide again from it without the same close-up. Use full-screen coordinates.";
@@ -30,6 +30,30 @@ const desktopTool = (client, closeups = true) =>
     client,
     closeups && typeof client.zoom === "function" ? zoomInstructions : "",
   );
+
+// A close-up has its own coordinates and no full-screen button references.
+const detailActions = [
+  "move",
+  "click",
+  "double_click",
+  "right_click",
+  "label",
+  "box",
+  "line",
+  "wait",
+];
+function detailTool() {
+  const detail = structuredClone(tool);
+  detail.description = detailPrompt;
+  const { steps } = detail.parameters.properties;
+  steps.maxItems = 1;
+  const properties = steps.items.properties;
+  properties.action.enum = [...detailActions];
+  properties.text.description = "Text for a label.";
+  delete properties.dy;
+  delete properties.seconds;
+  return detail;
+}
 
 function validRegion(region) {
   const { x, y, w, h } = region ?? {};
@@ -92,12 +116,7 @@ function translate(step, crop, bounds) {
   if (step.action === "wait") return step;
   const { x, y, w, h } = crop;
   const mark = ["box", "line"].includes(step.action);
-  if (
-    !mark &&
-    !["move", "click", "double_click", "right_click", "label"].includes(
-      step.action,
-    )
-  )
+  if (!detailActions.includes(step.action))
     throw new InvalidCloseup(wrongCloseup.step);
   if (![step.x, step.y].every(Number.isFinite)) throw Error("Invalid position");
   const point = {
@@ -198,6 +217,10 @@ class View {
 
   get canZoom() {
     return !this.region && !this.left && this.count < 3;
+  }
+
+  get tool() {
+    return this.region ? detailTool() : desktopTool(this.#client, this.canZoom);
   }
 
   resolve(batch) {

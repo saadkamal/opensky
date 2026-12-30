@@ -146,6 +146,7 @@ test("a Responses turn can answer after a zoom without dispatching any actions",
   assert.deepEqual(log.actions, []);
   assert.match(JSON.stringify(requests[0].tools), /"zoom"/);
   assert.doesNotMatch(JSON.stringify(requests[1].tools), /zoom/);
+  assert.equal(requests[1].tools[0].parameters.properties.steps.maxItems, 1);
   assert.equal(requests[1].store, false);
   assert.deepEqual(requests[1].input.at(-1).content.at(-1), {
     type: "input_image",
@@ -307,6 +308,41 @@ test("the first of several close-ups in one call is taken", async () => {
   assert.match(told[1], /^Only the first close-up was taken/);
   assert.deepEqual(log.actions, [{ frame: updated, steps: [mapped] }]);
   assert.deepEqual(log.errors, []);
+});
+
+test("a close-up offers just one point action or wait, also during correction", async () => {
+  const { callbacks, log } = setup();
+  callbacks.controlRefs = true;
+  const requests = [];
+  const plans = [[zoom, { ...zoom, x: 100 }], [zoom], back];
+  const client = new CustomGateway("", callbacks, async (_, init) => {
+    requests.push(JSON.parse(init.body));
+    return chat(plans[requests.length - 1], requests.length);
+  });
+  await client.ask("Check the small icon");
+  client.close();
+  assert.deepEqual(log.errors, []);
+  assert.deepEqual(log.actions, [{ frame: updated, steps: back }]);
+  const [start, crop, correction, end] = requests;
+  assert.match(JSON.stringify(start.tools), /"click_control"/);
+  assert.deepEqual(end.tools, start.tools);
+  assert.deepEqual(correction.tools, crop.tools);
+  const { description, parameters } = crop.tools[0].function;
+  const { steps } = parameters.properties;
+  assert.equal(steps.maxItems, 1);
+  assert.deepEqual(steps.items.properties.action.enum, [
+    "move",
+    "click",
+    "double_click",
+    "right_click",
+    "label",
+    "box",
+    "line",
+    "wait",
+  ]);
+  assert(!steps.items.properties.ref);
+  assert.doesNotMatch(description, /copy_region|1–8/);
+  assert.doesNotMatch(crop.messages.at(-1).content[0].text, /send one zoom/i);
 });
 
 test("a model on this computer can correct a close-up too", async () => {
@@ -521,9 +557,10 @@ test("the AI gets the whole screen again if a close-up is out of date", async ()
     });
   };
   const requests = [];
+  const plans = [[zoom], [{ ...click, x: 1200 }], [click]];
   const client = new CustomGateway("", callbacks, async (_, init) => {
     requests.push(JSON.parse(init.body));
-    return chat([[zoom], [click]][requests.length - 1], requests.length);
+    return chat(plans[requests.length - 1], requests.length);
   });
   await client.ask("Check the small icon");
   assert.deepEqual(log.errors, []);
@@ -532,6 +569,8 @@ test("the AI gets the whole screen again if a close-up is out of date", async ()
   const { content } = requests[1].messages.at(-1);
   assert.match(content[0].text, /no close-up.*full-screen coordinates/is);
   assert.equal(content.at(-1).image_url.url, full);
+  assert.deepEqual(requests[2].tools, requests[0].tools);
+  assert.match(requests[2].messages.at(-1).content.at(-1).text, /1 to 8 steps/);
   // Positions are on the whole screen again.
   assert.deepEqual(log.actions, [{ frame: full, steps: [click] }]);
   client.close();

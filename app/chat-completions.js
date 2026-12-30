@@ -229,7 +229,7 @@ class ChatCompletions {
             "Content-Type": "application/json",
             ...this.constructor.headers,
           },
-          body: JSON.stringify(this.payload(messages, dialogue, view.canZoom)),
+          body: JSON.stringify(this.payload(messages, dialogue, view.tool)),
         }).catch((e) => {
           throw Error(this.failure(e));
         });
@@ -276,7 +276,7 @@ class ChatCompletions {
             // Discard even a string that looks like steps. Only a fresh
             // tool call can supply actions, within the same round limit.
             correctionRound = i + 1;
-            const size = box ? "one step" : `1 to ${maxSteps} steps`;
+            const size = view.region ? "one step" : `1 to ${maxSteps} steps`;
             const reason = error.hint
               ? ` ${error.message.replace(/\.$/, "")}. ${error.hint}`
               : "";
@@ -350,8 +350,8 @@ class ChatCompletions {
     return this.request(url, init);
   }
   // Services with another request format replace these two.
-  payload(messages, dialogue, closeups) {
-    const { name, description, parameters } = desktopTool(this, closeups);
+  payload(messages, dialogue, schema = desktopTool(this)) {
+    const { name, description, parameters } = schema;
     return {
       model: this.model,
       ...(this.constructor.stream ? { stream: true } : {}),
