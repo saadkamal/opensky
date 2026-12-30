@@ -116,6 +116,37 @@ test("the beginning is read on this computer, and once more only if it's close",
   assert.equal(asked.length, 1);
 });
 
+test("Hey Opensky is heard on a speech server that was already running", async (t) => {
+  t.after(() => usePackagedWhisper(null));
+  const audio = wave(Buffer.concat(Array(60).fill(block(3000))), 16000);
+  const asked = [];
+  usePackagedWhisper(
+    {
+      start: async () => {
+        throw Error("should not start the packaged server");
+      },
+    },
+    () => true,
+  );
+  const words = await heardName(
+    audio,
+    async (url, { body }) => {
+      asked.push(url);
+      if (String(url).endsWith("/health"))
+        return Response.json({ status: "ok" });
+      assert.equal(url, "http://127.0.0.1:8178/inference");
+      assert.equal(body.get("language"), "en");
+      return Response.json({ text: "Hey Opensky, open Chrome." });
+    },
+    new AbortController().signal,
+  );
+  assert.equal(words, "open Chrome.");
+  assert.deepEqual(asked, [
+    "http://127.0.0.1:8178/health",
+    "http://127.0.0.1:8178/inference",
+  ]);
+});
+
 test("a request in the same breath goes on to the bar, whole and in order", async () => {
   const { wake, reads, push, heard } = waiting(["open"]);
   await push(100, 20);

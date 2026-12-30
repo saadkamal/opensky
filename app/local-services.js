@@ -841,7 +841,8 @@ async function heardName(wav, request, signal) {
   if (!packaged) return;
   const audio = Buffer.from(wav.split(",")[1], "base64");
   if (onlyHiss(audio)) return;
-  const url = await ready("whisper", request, signal);
+  // An external server that was already running has no address of its own.
+  const url = (await ready("whisper", request, signal)) || endpoint("whisper");
   async function read(prompt) {
     const form = new FormData();
     form.append("file", new Blob([audio], { type: "audio/wav" }), "name.wav");
