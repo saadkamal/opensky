@@ -125,7 +125,8 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
     hide: () => state.switchTo("next"),
     showInactive() {},
     webContents: {
-      send(_, name, data) {
+      send(_, name, data, ...more) {
+        state.shown?.push([name, data, ...more]);
         if (name === "end") {
           state.ended.push({ ...data.notice, ...data });
           state.onEnd?.();
@@ -2224,6 +2225,38 @@ test("the bar and Stop stay visible while waiting for local speech recognition",
   assert.equal(desk.api.voice, false);
   assert.deepEqual(desk.sent, []);
   assert.deepEqual(desk.ended, []);
+});
+
+test("the bar hears that a sound may have no words before it closes anything", async (t) => {
+  for (const [words, blocks, end] of [
+    ["", 10, { kind: "missed", text: "" }],
+    ["", 20, { kind: "missed", text: "Didn’t catch that. Try again?" }],
+    ["List workflows", 10, { kind: "reply" }],
+  ]) {
+    const { desk, client, push } = await spokenRequest(t);
+    client.speech.recognize = async () => words;
+    client.workflow = async () => "No saved workflows";
+    desk.shown = [];
+    push(blocks, true);
+    push(70);
+    await new Promise(setImmediate);
+    const steps = desk.shown.filter(([name]) =>
+      ["status", "partial", "end"].includes(name),
+    );
+    assert.deepEqual(steps[0], ["status", "Working", true]);
+    assert.deepEqual(steps[1].slice(0, 2), ["partial", words]);
+    assert.equal(steps.length, 3);
+    assert.equal(steps[2][0], "end");
+    assert.equal(steps[2][1].kind, end.kind);
+    if (!words) assert.equal(steps[2][1].text, end.text);
+    // Every other step belongs to a request.
+    desk.shown = [];
+    client.status("Looking…");
+    assert.ok(
+      desk.shown.some(([name, , wordless]) => name === "status" && !wordless),
+    );
+    desk.api.stop();
+  }
 });
 
 test("only a final standalone spoken Stop closes the session before any picture or model request", async (t) => {

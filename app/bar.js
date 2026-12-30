@@ -106,7 +106,7 @@ function refresh() {
     ? lesson.editor
       ? tr("Edit workflow…")
       : tr("Learning · {count}/8", { count: lesson.count })
-    : hasReply
+    : hasReply && !hint
       ? tr("Ask a follow-up…")
       : hint || (prefs?.oneWindow ? tr("One window only") : tr("Ask Opensky…"));
   closeReply.hidden = !!lesson || !hasReply || !idle || running;
@@ -148,13 +148,16 @@ function refresh() {
     input.focus();
   fit();
 }
-function show(next, text = "") {
+// A sound is being turned into text, and may have no words in it.
+let wordless = false;
+function show(next, text = "", keep = false) {
   clearTimeout(doneTimer);
   clearInterval(recordTimer);
   mode = next;
   said = text;
   hint = "";
-  if (!["idle", "listening"].includes(next)) closeSheet();
+  wordless = keep;
+  if (!keep && !["idle", "listening"].includes(next)) closeSheet();
   announce(next === "listening" ? tr("Listening") : text);
   refresh();
 }
@@ -273,6 +276,7 @@ function notice({
 }) {
   mode = "idle";
   said = "";
+  wordless = false;
   const button = (kind, b) =>
     btn(kind, b.label, () => {
       if (request !== undefined) {
@@ -624,7 +628,7 @@ document.onkeydown = (e) => {
   }
   if (e.key !== "Escape") return typeInstead(e);
   if (!$("settings").hidden) settingsBack();
-  else if (lesson) sky.send("stop");
+  else if (lesson || wordless) sky.send("stop");
   else if (!$("sheet").hidden) {
     const { kind } = $("sheet").dataset;
     if (kind === "notice" && updateRequest === undefined)
@@ -844,7 +848,7 @@ function record(seconds) {
   announce(said);
   recordTimer = setInterval(tick, 500);
 }
-sky.on("ui", async (name, data) => {
+sky.on("ui", async (name, data, keep) => {
   switch (name) {
     case "prefs":
       applyPrefs(data);
@@ -907,7 +911,7 @@ sky.on("ui", async (name, data) => {
       clearTimeout(startErrorTimer);
       if (mode === "waiting" || mode === "recording") break;
       if (voice) waiting = false;
-      show("working", data);
+      show("working", data, keep);
       break;
     case "listening":
       if (voice) show("listening");
@@ -926,6 +930,8 @@ sky.on("ui", async (name, data) => {
         said = data;
         refresh();
       }
+      // There are words now, so what was open closes.
+      else if (wordless && data) show("working", said);
       break;
     case "record":
       record(data);

@@ -9,6 +9,7 @@ const LocalVision = require("../app/local-vision");
 const { Vercel, CustomGateway } = require("../app/vercel");
 const { OpenRouter } = require("../app/openrouter");
 const { DeepSeek } = require("../app/deepseek");
+const { Subscription } = require("../app/codex");
 const { complete } = require("../app/complete");
 const { LocalCommands } = require("../app/commands");
 
@@ -973,6 +974,60 @@ test("a cough while nothing is running isn’t a request that went wrong", async
     await tick();
     assert.deepEqual(missed, [[brief]]);
   }
+});
+
+test("every connection says when a sound becomes words, before it does anything", async () => {
+  const clients = [LocalVision, CustomGateway, Vercel, OpenRouter, DeepSeek];
+  for (const Client of [...clients, Subscription])
+    for (const words of ["", "list workflows"]) {
+      const events = [];
+      const log = (name) => (text) => void events.push([name, text]);
+      const callbacks = {
+        baseUrl: "https://gateway.example.com/v1",
+        localVoice: true,
+        arm() {},
+        cancel() {},
+        status: log("status"),
+        partial: log("partial"),
+        done: log("done"),
+        missed: log("missed"),
+        error: assert.fail,
+        frame: assert.fail,
+        workflow: () => Promise.resolve("No saved workflows"),
+      };
+      const client =
+        Client === Subscription
+          ? new Client(
+              null,
+              callbacks,
+              class {
+                account = () => true;
+                close() {}
+                async request(method) {
+                  if (method === "config/read") return { config: {} };
+                  if (method === "model/list")
+                    return {
+                      data: [{ model: "mock", inputModalities: ["image"] }],
+                    };
+                  return { thread: { id: "test" } };
+                }
+              },
+            )
+          : new Client(null, callbacks);
+      await client.ready;
+      client.speech.recognize = async () => words;
+      await client.ask(null, "data:audio/wav;base64,AA==");
+      assert.deepEqual(
+        events,
+        [
+          ["status", "Transcribing locally…"],
+          ["partial", words],
+          words ? ["done", "No saved workflows"] : ["missed", false],
+        ],
+        Client.name,
+      );
+      client.close();
+    }
 });
 
 test("a steady noise becomes the room, and a request in it still ends", async () => {

@@ -313,12 +313,13 @@ let config = {},
   barReady = false,
   startedAtLogin = false;
 let toBar = (...message) => bar.webContents.send(...message);
-const ui = (name, data) => bar && !bar.isDestroyed() && toBar("ui", name, data);
+const ui = (name, data, keep) =>
+  bar && !bar.isDestroyed() && toBar("ui", name, data, keep);
 // What the menu says while something happens.
 let doingNow = "";
-const status = (text) => {
+const status = (text, keep) => {
   doingNow = text;
-  ui("status", text);
+  ui("status", text, keep);
 };
 // Show how a request ended: “done”, “reply”, “paused”, “missed” or “notice”.
 function end(kind, data) {
@@ -2485,7 +2486,9 @@ const steps = {
 };
 function progress(text) {
   if (text === "Listening…") return ui("listening");
-  if (Object.hasOwn(steps, text)) return status(tr(steps[text]));
+  // A sound could be a door. The bar closes nothing until there are words.
+  if (Object.hasOwn(steps, text))
+    return status(tr(steps[text]), text === "Transcribing locally…");
   ui("answering", text);
 }
 let executing;

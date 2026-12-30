@@ -174,7 +174,7 @@ function loadBar(options = {}) {
     text: (id) => text(get(id)),
     // The two buttons under a message.
     buttons: () => get("sheet").children.at(-1).children,
-    ui: (name, data) => emit(name, data),
+    ui: (...message) => emit(...message),
     key: (event) => sandbox.document.onkeydown(event),
     submit: () => get("command").onsubmit({ preventDefault() {} }),
     // What a key or an input method puts into the field.
@@ -468,6 +468,98 @@ test("spoken words show in the bar and never land in the typed draft", async () 
   await ui("reset");
   assert.equal(get("words").hidden, true);
   assert.equal(get("prompt").hidden, false);
+});
+
+// What the main process sends for a sound, up to turning it into text.
+async function hear(ui) {
+  await ui("listening");
+  await ui("busy", true);
+  await ui("status", "Working", true);
+}
+test("a noise without words leaves the answer open", async (t) => {
+  const { get, key, sent, text, ui, submit } = loadBar();
+  t.after(() => ui("reset"));
+  await submit();
+  await ui("end", { kind: "reply", text: "Over budget in March." });
+  const [answer] = get("sheet").children;
+  await hear(ui);
+  // It still says what it's doing, with Stop in reach.
+  assert.equal(get("words").textContent, "Working");
+  assert.equal(get("stop").hidden, false);
+  assert.equal(get("sheet").children[0], answer);
+  await ui("partial", "");
+  await ui("end", { kind: "missed", text: "" });
+  await ui("busy", false);
+  assert.equal(get("wave").hidden, false);
+  assert.equal(get("sheet").hidden, false);
+  assert.equal(get("sheet").children[0], answer);
+  assert.match(text("sheet"), /Over budget in March/);
+  // A longer one says that it wasn't understood, next to the answer.
+  await hear(ui);
+  await ui("partial", "");
+  await ui("end", { kind: "missed", text: "Didn’t catch that. Try again?" });
+  await ui("busy", false);
+  assert.equal(get("sheet").children[0], answer);
+  assert.equal(get("prompt").placeholder, "Didn’t catch that. Try again?");
+  // Stop and Esc don't wait for the words. The answer stays then as well.
+  await hear(ui);
+  key({ key: "Escape", target: get("stop"), preventDefault() {} });
+  assert.deepEqual(sent.splice(0), [["stop"]]);
+  await ui("reset");
+  assert.equal(get("sheet").children[0], answer);
+  assert.equal(get("prompt").placeholder, "Ask a follow-up…");
+  assert.deepEqual(sent, []);
+});
+
+test("spoken words close the answer to the last question", async (t) => {
+  const { get, ui, submit } = loadBar();
+  t.after(() => ui("reset"));
+  await submit();
+  await ui("end", { kind: "reply", text: "Over budget in March." });
+  await ui("listening");
+  // Words can still change while somebody speaks.
+  await ui("partial", "and");
+  await ui("status", "Working", true);
+  assert.equal(get("sheet").hidden, false);
+  await ui("partial", "and in April");
+  assert.equal(get("sheet").hidden, true);
+  assert.equal(get("words").textContent, "Working");
+  // A reply that is being written is never closed by that.
+  await ui("answering", "April is");
+  await ui("partial", "late");
+  assert.equal(get("sheet").hidden, false);
+  // Any other step closes what was open.
+  await ui("status", "Thinking");
+  assert.equal(get("sheet").hidden, true);
+});
+
+test("a noise leaves a message and its buttons as they are", async (t) => {
+  const { buttons, get, key, sent, ui, submit } = loadBar();
+  t.after(() => ui("reset"));
+  await submit();
+  await ui("end", {
+    kind: "notice",
+    notice: {
+      title: "Paused",
+      text: "The target changed.",
+      left: { label: "Stop", act: "dismiss" },
+      right: { label: "Carry on", act: "carry" },
+    },
+  });
+  await hear(ui);
+  await ui("partial", "");
+  await ui("end", { kind: "missed", text: "" });
+  assert.equal(get("sheet").hidden, false);
+  assert.deepEqual(sent, []);
+  buttons()[1].onclick();
+  assert.deepEqual(sent.splice(0), [["next", "carry"]]);
+  assert.equal(get("sheet").hidden, true);
+  // A message that comes while a sound is being read closes with Esc as usual.
+  await hear(ui);
+  await ui("update", { title: "Downloading", text: "You can keep working." });
+  key({ key: "Escape", target: get("stop"), preventDefault() {} });
+  assert.equal(get("sheet").hidden, true);
+  assert.ok(!sent.some(([name]) => name === "stop"));
 });
 
 test("a typed draft survives a voice session and submits as typed", async () => {
