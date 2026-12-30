@@ -98,6 +98,46 @@ test("every localized shortcut is exact in automatic and explicit language modes
   assert.equal(local("label مرحبا ١٢٣", "ar").text, "مرحبا ١٢٣");
 });
 
+test("Hebrew built-in commands keep the greeting and please that English already allows", () => {
+  assert.deepEqual(local("Hey Opensky, scroll down", "en"), {
+    action: "scroll",
+    dy: 600,
+  });
+  assert.deepEqual(local("scroll down, please", "en"), {
+    action: "scroll",
+    dy: 600,
+  });
+  for (const mode of ["auto", "he"]) {
+    assert.deepEqual(local("גלול למטה", mode), { action: "scroll", dy: 600 });
+    assert.deepEqual(local("Hey Opensky, גלול למטה", mode), {
+      action: "scroll",
+      dy: 600,
+    });
+    assert.deepEqual(local("Hey Opensky. פתח את המחשבון!", mode), {
+      action: "open",
+      text: "calculator",
+    });
+    assert.deepEqual(local("גלול למטה בבקשה", mode), {
+      action: "scroll",
+      dy: 600,
+    });
+    assert.deepEqual(local("בבקשה גלול למעלה", mode), {
+      action: "scroll",
+      dy: -600,
+    });
+    assert.deepEqual(local("פתח את הדפדפן, בבקשה", mode), {
+      action: "open",
+      text: "browser",
+    });
+    assert.equal(local("גלול למטה ועוד משהו", mode), undefined);
+    assert.equal(local("בבקשה גלול למטה ועכשיו תלחץ", mode), undefined);
+  }
+  assert.equal(spokenStop("עצור בבקשה"), true);
+  assert.equal(spokenStop("בבקשה תעצור"), true);
+  assert.equal(spokenStop("Hey Opensky, עצור בבקשה."), true);
+  assert.equal(spokenStop("בבקשה תעצור את הסרטון"), false);
+});
+
 test("a spoken stop works in every language of the phrasebook, and only alone", () => {
   for (const [id, { stop, ...row }] of Object.entries(phrases)) {
     assert.ok(stop?.length, id);

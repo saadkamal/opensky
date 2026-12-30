@@ -21,7 +21,7 @@ open downloads
 - **Voice.** When speech becomes text on your computer, Opensky checks for a built-in command before asking your AI or taking a screenshot. Try “go to the next tab” or “zoom in”. Other requests send the text and a screenshot to the AI you chose. This is how Opensky starts. If **Settings → Voice** says an AI hears you directly, your voice goes there first.
 - **Live conversation.** Google or OpenAI hears you directly and can see your screen until you stop. [Privacy details](../SECURITY.md)
 
-Spoken English can include “Hey Opensky”, “Can you”, “Could you” and “please”. For example, try “Hey Opensky, can you open Chrome?” The greeting is optional. It turns the microphone on only if you chose that under **Settings → Voice → Start with “Hey Opensky”**. For other languages, see the [exact local phrases](../app/phrases.json) or choose a [translated README](languages/README.md).
+Spoken English can include “Hey Opensky”, “Can you”, “Could you” and “please”. For example, try “Hey Opensky, can you open Chrome?” The greeting is optional. It turns the microphone on only if you chose that under **Settings → Voice → Start with “Hey Opensky”**. The same greeting can come before a built-in command in another language, such as “Hey Opensky, גלול למטה”. Hebrew can also add “בבקשה”. For the phrases themselves, see the [exact local phrases](../app/phrases.json) or choose a [translated README](languages/README.md).
 
 ## Keep other windows private
 

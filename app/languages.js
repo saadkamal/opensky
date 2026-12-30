@@ -79,7 +79,8 @@ function withoutCommandPrefix(input) {
   return input
     .replace(/^(?:hey,?\s+)?open\s*sky[,.!]?\s+/i, "")
     .replace(/^(?:please,?\s+)?(?:can|could)\s+you\s+/i, "")
-    .replace(/^please,?\s+/i, "");
+    .replace(/^please,?\s+/i, "")
+    .replace(/^בבקשה,?\s+/u, "");
 }
 // What followed “Hey Opensky”, or undefined if it didn't start with that. In a
 // noisy room, or with an accent, it reads as “They open sky” or “He opens sky”.
@@ -104,7 +105,9 @@ function spoken(input) {
   const text = withoutTrailingPunctuation(input.trim().toLowerCase())
     .trim()
     .replace(/\s+/g, " ");
-  return withoutCommandPrefix(text).replace(/,? please$/, "");
+  return withoutCommandPrefix(text)
+    .replace(/,? please$/, "")
+    .replace(/,?\s*בבקשה$/u, "");
 }
 // Spanish puts a mark at both ends of an exclamation.
 function sentence(text) {
@@ -159,7 +162,7 @@ for (const [code, row] of Object.entries(phrases)) {
   }
 }
 function quickCommand(text, language) {
-  const hit = shortcuts.get(normalize(text));
+  const hit = shortcuts.get(normalize(spoken(text)));
   if (!hit) return;
   const id = languageCode(language);
   if (
