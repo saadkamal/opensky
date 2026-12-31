@@ -44,9 +44,11 @@ function unanswered(error, provider, text, values) {
 async function checkKey(id, model, key, request = fetch) {
   const service = serviceName(id);
   const values = { service };
-  // TrustedRouter lists its models to anyone, so only a real request can tell.
+  // These gateways list models publicly, so only a real request can check a key.
   const [url, header] = checks[id]?.(encodeURIComponent(model)) || [
-    "https://api.trustedrouter.com/v1/chat/completions",
+    id === "fluence"
+      ? "https://api.fluence.cloud/v1/chat/completions"
+      : "https://api.trustedrouter.com/v1/chat/completions",
   ];
   const init = checks[id]
     ? {}

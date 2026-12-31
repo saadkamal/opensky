@@ -801,7 +801,9 @@ const screens = {
           ".from",
           null,
           known.unknown
-            ? tr("Opensky doesn’t recognize this key. It works with keys from")
+            ? tr(
+                "Opensky doesn’t recognize this key. Which service is it from?",
+              )
             : tr("Works with keys from these. Choose one to get a key."),
           h(
             ".chips",
@@ -809,7 +811,10 @@ const screens = {
             ...services.map((s) =>
               h(
                 "button",
-                { onclick: () => sky.invoke("getKey", s.keyPage) },
+                {
+                  onclick: () =>
+                    known.unknown ? pick(s) : sky.invoke("getKey", s.keyPage),
+                },
                 s.name,
               ),
             ),
@@ -828,7 +833,7 @@ const screens = {
       copy(
         tr("Paste your API key"),
         tr(
-          "Opensky works out who it’s from and suggests a model. You’ll find more in Settings.",
+          "Opensky suggests a model after you choose the service. You’ll find more in Settings.",
         ),
         true,
       ),

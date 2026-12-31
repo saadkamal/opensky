@@ -34,7 +34,7 @@ For fast responses, keep Qwen4 in memory if it fits. In the latest Studio source
 
 After an answer, try “What did I just ask?” or “No, I meant the second suggestion. Why is it faster?” In English, Opensky can answer explicit questions about the conversation and corrections using the recent dialogue without adding a new screenshot or control labels. It keeps up to four exchanges while the same client is open. A question like “Which button is selected?” still uses a fresh screen.
 
-This applies to your own server, Vercel AI Gateway, OpenRouter and TrustedRouter, typed or spoken. It does not change a live conversation. The company or server you chose still receives the question and conversation history.
+This applies to your own server, Vercel AI Gateway, OpenRouter, TrustedRouter and Fluence, typed or spoken. It does not change a live conversation. The company or server you chose still receives the question and conversation history.
 
 ## Add voice with Whisper
 
