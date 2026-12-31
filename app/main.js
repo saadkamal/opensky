@@ -43,6 +43,10 @@ if (needsX11Relaunch(process.env, process.argv, process.platform))
 // leave over. With every core busy, a question would never get to appear, and
 // not answering means no.
 app.commandLine.appendSwitch("disable-renderer-backgrounding");
+if (linux) {
+  const store = require("./linux").passwordStore?.(process.env, process.argv);
+  if (store) app.commandLine.appendSwitch("password-store", store);
+}
 
 const fs = require("node:fs");
 const path = require("node:path");

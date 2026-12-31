@@ -1,5 +1,5 @@
 // Linux input is deliberately unprivileged. Never interpolate a prompt into a shell.
-const { execFile, spawn } = require("node:child_process");
+const { execFile, execFileSync, spawn } = require("node:child_process");
 const { homedir } = require("node:os");
 const { join } = require("node:path");
 const { gnome, isGnomeWayland } = require("./gnome");
@@ -620,4 +620,54 @@ function linux(env = process.env, exec = run, keys = spareKeys({ env })) {
     },
   };
 }
-module.exports = { linux, chord };
+// Chromium only picks libsecret or KWallet for a fixed list of desktops. On
+// tiling window managers such as i3, Hyprland, Sway or niri, it falls back to
+// basic_text even when a Secret Service or KWallet daemon is running on D-Bus.
+const knownKeyStoreDesktops = new Set([
+  "gnome",
+  "kde",
+  "xfce",
+  "x-cinnamon",
+  "cinnamon",
+  "unity",
+  "pantheon",
+]);
+function passwordStore(env = process.env, argv = process.argv, listNames) {
+  if (
+    argv.some(
+      (arg) =>
+        arg === "--password-store" || arg.startsWith("--password-store="),
+    )
+  )
+    return null;
+  if (env.KDE_FULL_SESSION === "true") return null;
+  const desktops = (env.XDG_CURRENT_DESKTOP || "")
+    .split(":")
+    .map((name) => name.trim().toLowerCase());
+  if (desktops.some((name) => knownKeyStoreDesktops.has(name))) return null;
+  let output;
+  try {
+    output = listNames
+      ? listNames()
+      : execFileSync(
+          "dbus-send",
+          [
+            "--session",
+            "--dest=org.freedesktop.DBus",
+            "--type=method_call",
+            "--print-reply",
+            "/org/freedesktop/DBus",
+            "org.freedesktop.DBus.ListNames",
+          ],
+          { encoding: "utf8", timeout: 500, env },
+        );
+  } catch {
+    return null;
+  }
+  if (typeof output !== "string") return null;
+  if (output.includes('"org.freedesktop.secrets"')) return "gnome-libsecret";
+  if (output.includes('"org.kde.kwalletd6"')) return "kwallet6";
+  if (output.includes('"org.kde.kwalletd5"')) return "kwallet5";
+  return null;
+}
+module.exports = { linux, chord, passwordStore };
