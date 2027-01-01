@@ -97,7 +97,8 @@ function x11(exec, env) {
       .trim()
       .split(/\s+/)
       .map(Number);
-    if (!(width > 0 && height > 0)) throw Error("Cannot read the X11 screen.");
+    if (![width, height].every((n) => Number.isSafeInteger(n) && n > 0))
+      throw Error("Cannot read the X11 screen.");
     return { x: 0, y: 0, width, height };
   }
   const grab = (r) => [
@@ -137,8 +138,10 @@ function x11(exec, env) {
         throw Error("Cannot read the X11 pointer.");
       return { x, y };
     },
-    async frame(signal) {
+    frameSize: fit,
+    async frame(signal, checkSize) {
       const b = await bounds();
+      checkSize?.(b);
       const size = fit(b.width, b.height);
       // mjpeg q:v 5 is close to JPEG quality 78 in size and detail.
       return jpeg(
@@ -154,8 +157,9 @@ function x11(exec, env) {
         ]),
       );
     },
-    async crop(arg, signal) {
+    async crop(arg, signal, checkSize) {
       const b = await bounds();
+      checkSize?.(b);
       return png(
         await guard(exec, signal)("ffmpeg", [
           ...grab(region(arg, b.width, b.height)),

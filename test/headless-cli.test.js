@@ -970,6 +970,154 @@ const model = (steps) => async (client) => {
   client.done("Done");
 };
 
+function resizingDesk() {
+  const d = desk();
+  let geometry = "1280 900";
+  const screen = createScreen({
+    platform: "linux",
+    env: { DISPLAY: ":1" },
+    async exec(file, args) {
+      if (args[0] === "getdisplaygeometry") return geometry;
+      if (file === "ffmpeg") return Buffer.from("frame");
+      throw Error("Unexpected command");
+    },
+  });
+  d.driver.scroll = async () => d.log.push("scroll");
+  return {
+    ...d,
+    screen: { ...screen, cursor: d.cursor },
+    resize() {
+      geometry = "1281 900";
+    },
+  };
+}
+
+test("a resize during a wait cancels a positioned scroll before any move", async () => {
+  const d = resizingDesk();
+  const run = harness({
+    ...d,
+    argv: ["scroll the list of orders"],
+    createRunner: (options) =>
+      createRunner({ ...options, platform: "linux", delay: d.resize }),
+    async ask(client) {
+      await client.lockFrameSize();
+      await client.frame();
+      await client.act([
+        { action: "wait" },
+        { action: "scroll", x: 250, y: 500, dy: 100 },
+      ]);
+      client.done("Done");
+    },
+  });
+  assert.equal(await run.code, 1);
+  assert.match(run.stderr(), /target changed/);
+  assert.deepEqual(d.log, []);
+});
+
+test("X11 rejects a resize between capture and the next model batch", async () => {
+  const d = resizingDesk();
+  const run = harness({
+    ...d,
+    argv: ["select the checkbox"],
+    async ask(client) {
+      await client.lockFrameSize();
+      await client.frame();
+      d.resize();
+      await client.act([{ action: "click", x: 250, y: 500 }]);
+      client.done("Done");
+    },
+  });
+  assert.equal(await run.code, 1);
+  assert.match(run.stderr(), /target changed/);
+  assert.deepEqual(run.approvals, []);
+  assert.deepEqual(d.log, []);
+});
+
+test("a one-pixel resize in the final crop stops a click even with identical pixels", async () => {
+  const d = resizingDesk();
+  const { crop } = d.screen;
+  d.screen.crop = (...args) => {
+    // The pointer moved after approval. The last display check just passed.
+    if (d.log.length) d.resize();
+    return crop(...args);
+  };
+  const run = harness({
+    ...d,
+    argv: ["select the checkbox"],
+    async ask(client) {
+      await client.lockFrameSize();
+      await client.frame();
+      await client.act([{ action: "click", x: 10, y: 10 }]);
+      client.done("Done");
+    },
+  });
+  const code = await run.code;
+  assert.deepEqual(d.log, [["move", 12, 9]]);
+  assert.equal(code, 1);
+  assert.match(run.stderr(), /target changed/);
+});
+
+test("a late size lookup after cancellation cannot change the next request", async () => {
+  const d = resizingDesk();
+  const stdin = new PassThrough();
+  const { bounds } = d.screen;
+  const first = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const finished = Promise.withResolvers();
+  let pending = false;
+  d.screen.bounds = async () => {
+    if (pending) return bounds();
+    pending = true;
+    const old = await bounds();
+    started.resolve();
+    await first.promise;
+    return old;
+  };
+  const run = harness({
+    ...d,
+    stdin,
+    async ask(client, text) {
+      if (text === "first") {
+        try {
+          await client.lockFrameSize();
+        } finally {
+          finished.resolve();
+        }
+        return;
+      }
+      await client.lockFrameSize();
+      first.resolve();
+      await finished.promise;
+      await client.frame();
+      client.done("fresh frame");
+    },
+  });
+  stdin.write("first\n");
+  await started.promise;
+  run.signals.emit("SIGINT");
+  d.resize();
+  stdin.end("second\n");
+  assert.equal(await run.code, 1);
+  assert.equal(run.stderr(), "Cancelled\n");
+  assert.equal(run.stdout(), "fresh frame\n");
+});
+
+test("local commands after a resize don't inherit the model's frame size", async () => {
+  const d = resizingDesk();
+  const run = harness({
+    ...d,
+    stdin: "describe the window\nscroll down\nscroll up\n",
+    async ask(client) {
+      await client.lockFrameSize();
+      await client.frame();
+      client.done("Done");
+      d.resize();
+    },
+  });
+  assert.equal(await run.code, 0);
+  assert.deepEqual(d.log, ["scroll", "scroll"]);
+});
+
 test("a model click is bound to where the pointer was before the prompt", async () => {
   const d = screenDesk();
   let pointer = { x: 100, y: 100 };

@@ -200,8 +200,9 @@ function createSession({
   const captured = createScreen();
   const screen = {
     ...captured,
-    frame: (...args) => track(captured.frame(...args)),
-    crop: (...args) => track(captured.crop(...args)),
+    frame: (signal) => track(captured.frame(signal, current?.checkSize)),
+    crop: (area, signal) =>
+      track(captured.crop(area, signal, current?.checkSize)),
   };
   const runner = createRunner({
     driver,
@@ -261,6 +262,20 @@ function createSession({
   const callbacks = {
     provider: provider.id,
     model: provider.model,
+    // Bind geometry to this request only. Later turns can use a new size.
+    lockFrameSize:
+      screen.frameSize &&
+      (async () => {
+        const request = current;
+        if (!request) throw Error("Cancelled");
+        const { width, height } = await screen.bounds();
+        if (request !== current) throw Error("Cancelled");
+        request.checkSize = (b) => {
+          if (b.width !== width || b.height !== height)
+            throw Error("Paused · The target changed. Ask again.");
+        };
+        return screen.frameSize(width, height);
+      }),
     ...provider.options,
     language,
     preferences: languageInstructions(),
@@ -310,14 +325,18 @@ function createSession({
     // Same review rule as the desktop, applied to the whole batch before any
     // step runs. Built-in commands skip it there too.
     if (localOnly) return runner.act(steps, { signal });
+    const { checkSize } = request;
     supported(steps);
     const review = steps.some((s) => needsReview(s));
     // Model keys that need no prompt still must reach the window they were
     // meant for. If focus moves before one, stop there instead of asking.
     if (!review) {
-      if (!steps.some((s) => keyboard(s.action)))
+      // bindTarget also checks the display again before every input, even
+      // a scroll that follows a wait and needs no keyboard or approval.
+      if (!checkSize && !steps.some((s) => keyboard(s.action)))
         return runner.act(steps, { signal });
       const target = await bindTarget(steps, screen, { signal, review });
+      checkSize?.(target.bounds);
       return runner.act(target.steps, {
         signal,
         verify: target.verify,
@@ -328,6 +347,7 @@ function createSession({
     // the batch is bound to the new screen and asked about again.
     for (let rest = steps; ;) {
       const target = await bindTarget(rest, screen, { signal });
+      checkSize?.(target.bounds);
       await approve(target.steps, signal);
       await target.ready({
         patience,

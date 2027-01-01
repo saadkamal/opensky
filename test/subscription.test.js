@@ -969,6 +969,94 @@ test("ChatGPT must specify the image region before anything can be copied", asyn
     assert.deepEqual(events, ["frame", [region], "frame"]);
   }
 });
+test("X11 Terra points use the pixels of the picture, including after scaling", async (t) => {
+  const { createScreen } = require("../app/headless/capture");
+  const { createRunner } = require("../app/headless/runner");
+  let geometry = "1280 900";
+  let cursor = { x: 0, y: 0 };
+  const screen = createScreen({
+    platform: "linux",
+    env: { DISPLAY: ":1" },
+    async exec(file, args) {
+      if (args[0] === "getdisplaygeometry") return geometry;
+      if (file === "ffmpeg") return Buffer.from("frame");
+      throw Error("Unexpected command");
+    },
+  });
+  const clicks = [];
+  const runner = createRunner({
+    screen: { ...screen, cursor: async () => cursor },
+    platform: "linux",
+    driver: {
+      typing: () => false,
+      move: (point) => (cursor = point),
+      click: () => clicks.push(cursor),
+    },
+    delay: async () => {},
+  });
+  const connect = async (model) => {
+    const { bot } = client(catalog([{ model, inputModalities: ["image"] }]), {
+      async lockFrameSize() {
+        const { width, height } = await screen.bounds();
+        return screen.frameSize(width, height);
+      },
+      frame: () => screen.frame(),
+      act: (steps) =>
+        runner.act(steps, { signal: new AbortController().signal }),
+    });
+    t.after(() => bot.close());
+    await bot.ask("Click the checkbox");
+    return bot;
+  };
+  const click = (x, y) => ({ action: "click", effect: "none", x, y });
+  const terra = await connect("gpt-6.1-terra");
+  await terra.receive(desktopCall(1, click(203, 461)));
+  assert.deepEqual(clicks, [{ x: 203, y: 461 }]);
+  const thread = (bot) =>
+    bot.server.messages.find((m) => m.method === "thread/start").p;
+  const schema = (bot) =>
+    thread(bot).dynamicTools[0].inputSchema.properties.steps.items.properties;
+  const dimensions = () =>
+    terra.server.messages.findLast((m) => m.method === "turn/start").p.input[1]
+      .text;
+  assert.match(dimensions(), /1280.*900.*pixel/i);
+  assert.match(thread(terra).baseInstructions, /pixel/i);
+  assert.match(thread(terra).dynamicTools[0].description, /pixel/i);
+  assert.doesNotMatch(JSON.stringify(thread(terra)), /1000 by 1000|0 to 1000/);
+  assert.equal(schema(terra).x.maximum, undefined);
+  assert.equal(schema(terra).y.maximum, undefined);
+
+  // Even a bad final step must stop the first click.
+  await terra.receive(desktopCall(2, click(1, 1), click(100, 900)));
+  assert.equal(clicks.length, 1);
+  assert.match(
+    terra.server.messages.at(-1).result.contentItems[0].text,
+    /pixel/i,
+  );
+  await terra.receive(desktopCall(3, click(1279, 899)));
+  assert.deepEqual(clicks.at(-1), { x: 1279, y: 899 });
+
+  // A new request may have a different image size in the same conversation.
+  await terra.receive({
+    method: "turn/completed",
+    params: { threadId: "test", turn: { id: "turn", status: "completed" } },
+  });
+  geometry = "2560 1600";
+  await terra.ask("Click the next checkbox");
+  assert.match(dimensions(), /1440.*900.*pixel/i);
+  await terra.receive(desktopCall(4, click(1350, 450)));
+  assert.deepEqual(clicks.at(-1), { x: 2400, y: 800 });
+  assert.equal(
+    terra.server.messages.filter((m) => m.method === "thread/start").length,
+    1,
+  );
+
+  const other = await connect("mock");
+  assert.equal(schema(other).x.maximum, 1000);
+  await other.receive(desktopCall(1, click(500, 500)));
+  assert.deepEqual(clicks.at(-1), { x: 1280, y: 800 });
+});
+
 test("an out-of-range ChatGPT click can be corrected before dispatch only", async () => {
   const { bot, events } = client();
   const bad = { action: "click", effect: "none", x: 1250, y: 615 };

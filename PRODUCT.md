@@ -982,6 +982,7 @@ npm run cli -- "open the downloads folder"
 | **CLI-6** | With `--json`, a provider selection error produces one error event on stdout before any action. In plain text mode the same error goes to stderr. |
 | **CLI-7** | If PowerShell explicitly reports a security block while capturing the screen, the CLI explains the block without printing helper output or retrying capture. |
 | **CLI-8** | When asked to scroll at a specific point, the CLI can correct a small positioning error. It checks the exact point again before scrolling once. Stop or a changed target prevents the scroll. |
+| **CLI-9** | With ChatGPT’s GPT-6.1 Terra on X11, positions refer to the pixels of the screenshot the model sees. The CLI converts them to its desktop grid before checking and approving the batch. A resize between completed requests keeps the conversation open and the next request uses the new size. If a capture or input check detects a resize during a request, the CLI stops that request. |
 
 On X11 it sends a picture of all your displays, not only the main one. There’s no voice, recording, numbers or workflows yet. Typing by an AI doesn’t work on a Mac or on Windows, and nothing that needs your approval works on Windows. [The full guide](docs/cli.md)
 
