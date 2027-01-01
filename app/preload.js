@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld("sky", {
     if (
       [
         "voice",
+        "voiceReply",
         "settings",
         "set",
         "connect",
