@@ -604,7 +604,9 @@ function linux(env = process.env, exec = run, keys = spareKeys({ env })) {
         if (window.xwayland)
           throw Error("Paused · Open the app in Wayland mode to type.");
         signal?.throwIfAborted();
-        await exec("wtype", ["-"], text, signal);
+        // Ending wtype or xdotool between key down and key up leaves the key
+        // down. Let this character finish. Stop is checked before the next.
+        await exec("wtype", ["-"], text);
       } else {
         await keys(text, async (waited) => {
           if (waited) await check?.();
@@ -613,7 +615,6 @@ function linux(env = process.env, exec = run, keys = spareKeys({ env })) {
             "xdotool",
             ["type", "--clearmodifiers", "--delay", "12", "--file", "-"],
             text,
-            signal,
           );
         });
       }

@@ -1726,15 +1726,17 @@ test("Linux typing stops after the character that lost focus or was cancelled", 
     );
     assert.match(lost.stderr(), /The target changed/, backend);
 
-    let run, received;
+    let run,
+      received,
+      released = false;
     const cancelled = linuxDesk(backend, {
       async onType(state, signal) {
         received = signal;
         run.signals.emit("SIGINT");
-        // The cancel reaches the helper that is still typing.
-        await new Promise((resolve) =>
-          signal.addEventListener("abort", resolve),
-        );
+        // The current character finishes its key release after Stop.
+        await new Promise(setImmediate);
+        signal?.throwIfAborted();
+        released = true;
       },
     });
     run = harness({
@@ -1743,7 +1745,9 @@ test("Linux typing stops after the character that lost focus or was cancelled", 
       ask: model([{ action: "type", text: "abc" }]),
     });
     assert.equal(await run.code, 130, backend);
-    assert.equal(received.aborted, true, backend);
+    assert.equal(received, undefined, backend);
+    await new Promise(setImmediate);
+    assert.equal(released, true, backend);
     assert.deepEqual(
       cancelled.state.typed,
       [["a", cancelled.state.ids.window]],

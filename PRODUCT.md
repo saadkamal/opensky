@@ -829,7 +829,7 @@ You never have to fight Opensky for your computer.
 
 | Rule | What must stay true |
 | --- | --- |
-| **STOP-1** | After Stop, nothing more is clicked or typed. Work that was still waiting is thrown away. |
+| **STOP-1** | After Stop, nothing more is clicked or typed. Work that was still waiting is thrown away. On X11 and Hyprland, a character that has already started is finished, so its key doesn’t stay down. |
 | **STOP-2** | Pressing Stop also ends the microphone, screen sharing and the connection to the AI. Saying it during work ends the work first (VOICE-12). |
 | **STOP-3** | A late answer from an AI can’t start anything again. A request that reaches a closed connection can’t take a new picture or replace the last reply. |
 | **STOP-4** | Stop can’t undo a click that already reached an app, and Opensky doesn’t pretend that it can. |

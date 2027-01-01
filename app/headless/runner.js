@@ -201,7 +201,8 @@ function createRunner({
         );
       else if (a === "type") {
         // One code point per helper on Linux, so focus, takeover and cancel
-        // are checked before each one, and a cancel stops the running helper.
+        // are checked before each one. A cancel lets the running helper finish,
+        // so that its key doesn't stay down.
         // A Mac gets the same key events as in the app, in parts of at most 60
         // characters. A line break never goes out alone.
         const chunks = linux

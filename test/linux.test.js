@@ -213,7 +213,7 @@ test("Hyprland types only into the approved native client and respects Stop duri
   let focus = native;
   const calls = [];
   const driver = linux(hypr, async (file, args, input, token) => {
-    assert.equal(token, signal);
+    assert.equal(token, file === "hyprctl" ? signal : undefined);
     if (file === "hyprctl") {
       assert.deepEqual(args, ["-j", "activewindow"]);
       if (focus === "stop") controller.abort();
@@ -295,7 +295,7 @@ test("Hyprland dispatch accepts integer coordinates only and keeps text on stdin
   await assert.rejects(driver.move({ x: "0);", y: 20 }));
   assert.deepEqual(calls, [
     ["hyprctl", ["dispatch", "hl.dsp.cursor.move({ x = -42, y = 55 })"]],
-    ["wtype", ["-"], "--help $(id)", signal],
+    ["wtype", ["-"], "--help $(id)"],
     [
       "wtype",
       ["-M", "ctrl", "-M", "shift", "-k", "v", "-m", "shift", "-m", "ctrl"],
@@ -322,7 +322,6 @@ test("X11 uses xdotool, other Wayland compositors never fall through to X11 inpu
       "xdotool",
       ["type", "--clearmodifiers", "--delay", "12", "--file", "-"],
       "hello",
-      signal,
     ],
   ]);
   for (const name of ["ctrl+--help", "__proto__", "a+b", "alt+"])
@@ -624,3 +623,31 @@ test(
     }
   },
 );
+
+test("Stop lets the current typing helper release its key on X11 and Hyprland", async () => {
+  for (const env of [{}, hypr]) {
+    const controller = new AbortController();
+    let held = false;
+    let calls = 0;
+    const driver = linux(env, async (file, args, input, signal) => {
+      if (file === "hyprctl")
+        return JSON.stringify({
+          pid: process.pid + 42,
+          address: "0x123",
+          xwayland: false,
+        });
+      calls++;
+      held = true;
+      controller.abort();
+      // Killing the helper here prevents the matching key release.
+      signal?.throwIfAborted();
+      held = false;
+    });
+    await driver.type("a", controller.signal).catch(() => {});
+    assert.equal(held, false);
+    await assert.rejects(driver.type("b", controller.signal), {
+      name: "AbortError",
+    });
+    assert.equal(calls, 1);
+  }
+});

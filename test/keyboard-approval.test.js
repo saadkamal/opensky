@@ -1085,7 +1085,7 @@ test("X11 keeps repeated and non-layout characters intact, one code point at a t
       "--file",
       "-",
     ]);
-    assert.equal(signal, desk.guard.signal);
+    assert.equal(signal, undefined);
     sent.push(value);
   }).type;
   await desk.act([{ action: "type", text }]);
@@ -1237,7 +1237,7 @@ test("X11 credits Live only for completed characters, including the focus check"
   assert.deepEqual(credits, [5 + 17 + 12]);
 });
 
-test("Stop aborts a running X11 typing helper before any later step", async () => {
+test("Stop cancels typing before any later step", async () => {
   const desk = desktop("linux");
   const started = Promise.withResolvers();
   const helper = Promise.withResolvers();
