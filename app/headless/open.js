@@ -84,7 +84,12 @@ function detach(file, args, run = spawn, options = {}) {
       ...options,
     });
     child.once("error", () =>
-      reject(Error("Could not open " + path.basename(file) + ".")),
+      reject(
+        Object.assign(Error("Could not open " + path.basename(file) + "."), {
+          template: "Could not open {file}.",
+          values: { file: path.basename(file) },
+        }),
+      ),
     );
     child.once("spawn", () => {
       child.unref();
@@ -115,7 +120,11 @@ function createOpen({
         // Don't expose private paths or open a different folder on failure.
         dir = null;
       }
-      if (!dir) throw Error("Could not open the " + name + " folder.");
+      if (!dir)
+        throw Object.assign(Error("Could not open the " + name + " folder."), {
+          template: "Could not open the {name} folder.",
+          values: { name },
+        });
       if (mac) await exec(launcher, [dir]);
       // explorer.exe exits with 1 even on success, so don't wait on it. A comma
       // ends a path without quotes there, and then it opens another folder. Node

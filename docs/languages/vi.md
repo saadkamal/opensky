@@ -65,7 +65,7 @@ Giọng nói có sẵn trên Mac, Windows và Linux. Ở đó, theo mặc địn
 
 ### Dùng tiếng Việt
 
-Mở **Settings → Voice → Language**. Giữ **Automatic** để đổi qua lại giữa các tiếng, hoặc chọn tiếng Việt cho lệnh nói ngắn và câu trả lời. Gõ `Cuộn xuống` · `Cuộn lên` · `Mở máy tính` · `Mở trình duyệt` để chạy lệnh cục bộ. Khả năng hiểu yêu cầu dài và nhận dạng giọng nói tùy mô hình.
+Giao diện Opensky theo ngôn ngữ hệ điều hành: máy đặt tiếng Việt thì menu, phần thiết lập và các nút chính hiện tiếng Việt. Mở **Cài đặt → Giọng nói → Ngôn ngữ** (máy để tiếng Anh thì là **Settings → Voice → Language**). Giữ **Tự động** để đổi qua lại giữa các tiếng, hoặc chọn tiếng Việt cho lệnh nói ngắn và câu trả lời. Gõ `Cuộn xuống` · `Cuộn lên` · `Mở máy tính` · `Mở trình duyệt` để chạy lệnh cục bộ. Khả năng hiểu yêu cầu dài và nhận dạng giọng nói tùy mô hình.
 
 [**Language**](../screenshots/settings-voice.png) · [Whisper](../local.md#add-voice-with-whisper) · [`phrases.json`](../../app/phrases.json)
 

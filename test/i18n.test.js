@@ -49,6 +49,18 @@ test("setup translates server and key errors without changing the examples", () 
   }
 });
 
+test("Vietnamese regional variants select Vietnamese", () => {
+  for (const locale of ["vi", "vi-VN", "vi_VN", "VI-vn"])
+    assert.equal(language(locale), "vi");
+  assert.equal(language(language("vi-VN")), "vi");
+  assert.equal(translate("vi", "Start listening"), "Bắt đầu nghe");
+  assert.equal(translate("vi", "Settings"), "Cài đặt");
+  assert.equal(
+    translate("vi", "Private on {computer}", { computer: "Mac" }),
+    "Giữ riêng tư trên Mac",
+  );
+});
+
 test("Chinese UI honors the script before the region and survives a second lookup", () => {
   for (const locale of [
     "zh",

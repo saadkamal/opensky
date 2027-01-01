@@ -1122,6 +1122,86 @@ const korean = {
   "Missing local transcript.": "음성 인식 결과를 받지 못했습니다.",
   "Codex request failed.":
     "ChatGPT 연결 프로그램이 요청을 처리하지 못했습니다.",
+  "Usage: opensky-cli [--provider <id>] [--model <id>] [--json] [--slow] [request…]":
+    "사용법: opensky-cli [--provider <id>] [--model <id>] [--json] [--slow] [요청…]",
+  "Runs one request, or reads one request per line from stdin.":
+    "요청 하나를 실행하거나 stdin에서 한 줄에 하나씩 읽습니다.",
+  "Progress goes to stderr and answers to stdout.":
+    "진행 상황은 stderr로, 답변은 stdout으로 출력됩니다.",
+  "Model ID. Defaults depend on the provider.":
+    "모델 ID입니다. 기본값은 제공자에 따라 다릅니다.",
+  "Print NDJSON events on stdout.": "NDJSON 이벤트를 stdout에 출력합니다.",
+  "Move the pointer slowly.": "포인터를 천천히 움직입니다.",
+  "Show this help.": "이 도움말을 표시합니다.",
+  "Ctrl+C cancels the current request. Press it again to exit.":
+    "Ctrl+C를 누르면 현재 요청이 취소됩니다. 다시 누르면 종료합니다.",
+  "Run opensky-cli --help for usage.":
+    "사용법은 opensky-cli --help를 실행하세요.",
+  "No provider configured. Set {variables}, or pass --provider {local}.":
+    "설정된 제공자가 없습니다. {variables}를 설정하거나 --provider {local}을(를) 전달하세요.",
+  "Unknown provider {id}. Choose {providers}.":
+    "알 수 없는 제공자 {id}. {providers} 중에서 선택하세요.",
+  "Set {variable} to use {id}.":
+    "{id}을(를) 사용하려면 {variable}를 설정하세요.",
+  "Pass --model with the model ID your gateway uses.":
+    "게이트웨이가 사용하는 모델 ID와 함께 --model을 전달하세요.",
+  "Acting: {actions}": "실행 중: {actions}",
+  "Mark: {action}": "표시: {action}",
+  "at {x}% across, {y}% down": "가로 {x}%, 세로 {y}% 위치",
+  "by {dy}": "{dy}만큼",
+  "Model: {model}": "모델: {model}",
+  "Allowed. Waiting until the target is visible and focused again…":
+    "허용했습니다. 대상이 다시 보이고 포커스를 받을 때까지 기다리는 중…",
+  "The target changed after a click. Asking about the rest…":
+    "클릭 후 대상이 바뀌었습니다. 나머지에 대해 다시 묻는 중…",
+  "Workflows and numbered controls need the desktop app.":
+    "워크플로와 번호가 매겨진 컨트롤은 데스크톱 앱이 필요합니다.",
+  "Run codex login first.": "먼저 codex login을 실행하세요.",
+  "Opensky wants to:": "Opensky가 다음을 하려고 합니다:",
+  "Type {code} and press Enter to allow, anything else to refuse: ":
+    "허용하려면 {code}를 입력하고 Enter를 누르세요. 거부하려면 다른 것을 입력하세요: ",
+  "Paused · Clicks and typing need approval in a terminal. Nothing was sent.":
+    "일시 정지 · 클릭과 입력은 터미널에서 승인이 필요합니다. 아무것도 전송되지 않았습니다.",
+  "Action cancelled. Nobody answered within 24 seconds.":
+    "작업이 취소되었습니다. 24초 안에 아무도 응답하지 않았습니다.",
+  "Action cancelled": "작업이 취소되었습니다",
+  "Paused · Can’t check which window has focus here, so this typing can’t be checked.":
+    "일시 정지 · 여기서는 어떤 창에 포커스가 있는지 확인할 수 없어 이 입력을 검사할 수 없습니다.",
+  "Paused · The target changed after a click. Ask again.":
+    "일시 정지 · 클릭 후 대상이 바뀌었습니다. 다시 요청하세요.",
+  "Paused · Can’t check which window answered the prompt. Nothing was sent.":
+    "일시 정지 · 어떤 창이 프롬프트에 응답했는지 확인할 수 없습니다. 아무것도 전송되지 않았습니다.",
+  "Paused · This could type into the terminal running Opensky. Nothing was sent.":
+    "일시 정지 · Opensky를 실행 중인 터미널에 입력될 수 있습니다. 아무것도 전송되지 않았습니다.",
+  "Windows security software blocked screen capture.":
+    "Windows 보안 소프트웨어가 화면 캡처를 차단했습니다.",
+  "Screen capture requires Hyprland or an X11 session.":
+    "화면 캡처에는 Hyprland 또는 X11 세션이 필요합니다.",
+  "No X11 display. Set DISPLAY to capture.":
+    "X11 디스플레이가 없습니다. 캡처하려면 DISPLAY를 설정하세요.",
+  "Cannot read the X11 screen.": "X11 화면을 읽을 수 없습니다.",
+  "Cannot read the X11 pointer.": "X11 포인터를 읽을 수 없습니다.",
+  "Cannot read the pointer.": "포인터를 읽을 수 없습니다.",
+  "Windows could not read the pointer.":
+    "Windows에서 포인터를 읽을 수 없습니다.",
+  "No screen image from PowerShell.":
+    "PowerShell에서 화면 이미지를 받지 못했습니다.",
+  "Invalid crop region.": "잘못된 자르기 영역입니다.",
+  "Unsupported app": "지원되지 않는 앱",
+  "Install {file} to use screen capture.":
+    "화면 캡처를 사용하려면 {file}을(를) 설치하세요.",
+  "Screen capture is not supported on {platform}.":
+    "{platform}에서는 화면 캡처가 지원되지 않습니다.",
+  "Could not open {file}.": "{file}을(를) 열 수 없습니다.",
+  "Could not open the {name} folder.": "{name} 폴더를 열 수 없습니다.",
+  "{file} failed. Check your desktop session and permissions.":
+    "{file} 실행에 실패했습니다. 데스크톱 세션과 권한을 확인하세요.",
+  "Pointer outside the primary display.":
+    "포인터가 기본 디스플레이 밖에 있습니다.",
+  "at {x}, {y}": "{x}, {y} 위치",
+  "Pass --provider with a provider ID.":
+    "제공자 ID와 함께 --provider를 전달하세요.",
+  "Pass --model with a model ID.": "모델 ID와 함께 --model을 전달하세요.",
 };
 
 const simplifiedChinese = {
@@ -2198,6 +2278,78 @@ const simplifiedChinese = {
   "Use an address that starts with https://. Without it, only servers on your own network are allowed.":
     "请使用以 https:// 开头的地址。否则只能连接你自己网络中的服务器。",
   "Codex request failed.": "ChatGPT 连接器未能处理请求。",
+  "Usage: opensky-cli [--provider <id>] [--model <id>] [--json] [--slow] [request…]":
+    "用法：opensky-cli [--provider <id>] [--model <id>] [--json] [--slow] [请求…]",
+  "Runs one request, or reads one request per line from stdin.":
+    "运行一个请求，或从 stdin 每行读取一个请求。",
+  "Progress goes to stderr and answers to stdout.":
+    "进度输出到 stderr，回答输出到 stdout。",
+  "Model ID. Defaults depend on the provider.": "模型 ID。默认值取决于提供方。",
+  "Print NDJSON events on stdout.": "将 NDJSON 事件输出到 stdout。",
+  "Move the pointer slowly.": "缓慢移动指针。",
+  "Show this help.": "显示此帮助。",
+  "Ctrl+C cancels the current request. Press it again to exit.":
+    "Ctrl+C 取消当前请求。再按一次退出。",
+  "Run opensky-cli --help for usage.": "运行 opensky-cli --help 查看用法。",
+  "No provider configured. Set {variables}, or pass --provider {local}.":
+    "尚未配置提供方。设置 {variables}，或传入 --provider {local}。",
+  "Unknown provider {id}. Choose {providers}.":
+    "未知提供方 {id}。请选择 {providers}。",
+  "Set {variable} to use {id}.": "设置 {variable} 以使用 {id}。",
+  "Pass --model with the model ID your gateway uses.":
+    "传入 --model 和网关使用的模型 ID。",
+  "Acting: {actions}": "执行中：{actions}",
+  "Mark: {action}": "标记：{action}",
+  "at {x}% across, {y}% down": "横向 {x}%、纵向 {y}% 处",
+  "by {dy}": "{dy}",
+  "Model: {model}": "模型：{model}",
+  "Allowed. Waiting until the target is visible and focused again…":
+    "已允许。正在等待目标重新可见并获得焦点…",
+  "The target changed after a click. Asking about the rest…":
+    "点击后目标发生了变化。正在询问其余部分…",
+  "Workflows and numbered controls need the desktop app.":
+    "工作流和编号控件需要桌面应用。",
+  "Run codex login first.": "请先运行 codex login。",
+  "Opensky wants to:": "Opensky 想要：",
+  "Type {code} and press Enter to allow, anything else to refuse: ":
+    "输入 {code} 并按 Enter 允许，输入其他内容拒绝：",
+  "Paused · Clicks and typing need approval in a terminal. Nothing was sent.":
+    "已暂停 · 点击和输入需要在终端中批准。未发送任何内容。",
+  "Action cancelled. Nobody answered within 24 seconds.":
+    "操作已取消。24 秒内无人回应。",
+  "Action cancelled": "操作已取消",
+  "Paused · Can’t check which window has focus here, so this typing can’t be checked.":
+    "已暂停 · 在这里无法确认哪个窗口有焦点，因此无法检查这次输入。",
+  "Paused · The target changed after a click. Ask again.":
+    "已暂停 · 点击后目标发生了变化。请重新提出。",
+  "Paused · Can’t check which window answered the prompt. Nothing was sent.":
+    "已暂停 · 无法确认哪个窗口回应了提示。未发送任何内容。",
+  "Paused · This could type into the terminal running Opensky. Nothing was sent.":
+    "已暂停 · 这可能会输入到运行 Opensky 的终端中。未发送任何内容。",
+  "Windows security software blocked screen capture.":
+    "Windows 安全软件阻止了屏幕捕获。",
+  "Screen capture requires Hyprland or an X11 session.":
+    "屏幕捕获需要 Hyprland 或 X11 会话。",
+  "No X11 display. Set DISPLAY to capture.":
+    "没有 X11 显示器。设置 DISPLAY 以捕获。",
+  "Cannot read the X11 screen.": "无法读取 X11 屏幕。",
+  "Cannot read the X11 pointer.": "无法读取 X11 指针。",
+  "Cannot read the pointer.": "无法读取指针。",
+  "Windows could not read the pointer.": "Windows 无法读取指针。",
+  "No screen image from PowerShell.": "未从 PowerShell 收到屏幕图像。",
+  "Invalid crop region.": "裁剪区域无效。",
+  "Unsupported app": "不支持的应用",
+  "Install {file} to use screen capture.": "安装 {file} 以使用屏幕捕获。",
+  "Screen capture is not supported on {platform}.":
+    "{platform} 不支持屏幕捕获。",
+  "Could not open {file}.": "无法打开 {file}。",
+  "Could not open the {name} folder.": "无法打开 {name} 文件夹。",
+  "{file} failed. Check your desktop session and permissions.":
+    "{file} 运行失败。检查桌面会话和权限。",
+  "Pointer outside the primary display.": "指针在主显示器之外。",
+  "at {x}, {y}": "在 {x}, {y}",
+  "Pass --provider with a provider ID.": "传入 --provider 和提供方 ID。",
+  "Pass --model with a model ID.": "传入 --model 和模型 ID。",
 };
 
 const traditionalChinese = {
@@ -3275,17 +3427,1267 @@ const traditionalChinese = {
   "Use an address that starts with https://. Without it, only servers on your own network are allowed.":
     "請使用以 https:// 開頭的位址。否則只能連接你自己網路中的伺服器。",
   "Codex request failed.": "ChatGPT 連接器無法處理請求。",
+  "Usage: opensky-cli [--provider <id>] [--model <id>] [--json] [--slow] [request…]":
+    "用法：opensky-cli [--provider <id>] [--model <id>] [--json] [--slow] [請求…]",
+  "Runs one request, or reads one request per line from stdin.":
+    "執行一個請求，或從 stdin 每行讀取一個請求。",
+  "Progress goes to stderr and answers to stdout.":
+    "進度輸出到 stderr，回答輸出到 stdout。",
+  "Model ID. Defaults depend on the provider.": "模型 ID。預設值取決於提供者。",
+  "Print NDJSON events on stdout.": "將 NDJSON 事件輸出到 stdout。",
+  "Move the pointer slowly.": "緩慢移動指標。",
+  "Show this help.": "顯示此說明。",
+  "Ctrl+C cancels the current request. Press it again to exit.":
+    "Ctrl+C 取消目前請求。再按一次結束。",
+  "Run opensky-cli --help for usage.": "執行 opensky-cli --help 查看用法。",
+  "No provider configured. Set {variables}, or pass --provider {local}.":
+    "尚未設定提供者。設定 {variables}，或傳入 --provider {local}。",
+  "Unknown provider {id}. Choose {providers}.":
+    "未知提供者 {id}。請選擇 {providers}。",
+  "Set {variable} to use {id}.": "設定 {variable} 以使用 {id}。",
+  "Pass --model with the model ID your gateway uses.":
+    "傳入 --model 和閘道使用的模型 ID。",
+  "Acting: {actions}": "執行中：{actions}",
+  "Mark: {action}": "標記：{action}",
+  "at {x}% across, {y}% down": "橫向 {x}%、縱向 {y}% 處",
+  "by {dy}": "{dy}",
+  "Model: {model}": "模型：{model}",
+  "Allowed. Waiting until the target is visible and focused again…":
+    "已允許。正在等待目標重新可見並取得焦點…",
+  "The target changed after a click. Asking about the rest…":
+    "點擊後目標發生了變化。正在詢問其餘部分…",
+  "Workflows and numbered controls need the desktop app.":
+    "工作流程和編號控制項需要桌面應用程式。",
+  "Run codex login first.": "請先執行 codex login。",
+  "Opensky wants to:": "Opensky 想要：",
+  "Type {code} and press Enter to allow, anything else to refuse: ":
+    "輸入 {code} 並按 Enter 允許，輸入其他內容拒絕：",
+  "Paused · Clicks and typing need approval in a terminal. Nothing was sent.":
+    "已暫停 · 點擊和輸入需要在終端機中核准。未傳送任何內容。",
+  "Action cancelled. Nobody answered within 24 seconds.":
+    "操作已取消。24 秒內無人回應。",
+  "Action cancelled": "操作已取消",
+  "Paused · Can’t check which window has focus here, so this typing can’t be checked.":
+    "已暫停 · 在這裡無法確認哪個視窗有焦點，因此無法檢查這次輸入。",
+  "Paused · The target changed after a click. Ask again.":
+    "已暫停 · 點擊後目標發生了變化。請重新提出。",
+  "Paused · Can’t check which window answered the prompt. Nothing was sent.":
+    "已暫停 · 無法確認哪個視窗回應了提示。未傳送任何內容。",
+  "Paused · This could type into the terminal running Opensky. Nothing was sent.":
+    "已暫停 · 這可能會輸入到執行 Opensky 的終端機中。未傳送任何內容。",
+  "Windows security software blocked screen capture.":
+    "Windows 安全軟體阻止了螢幕擷取。",
+  "Screen capture requires Hyprland or an X11 session.":
+    "螢幕擷取需要 Hyprland 或 X11 工作階段。",
+  "No X11 display. Set DISPLAY to capture.":
+    "沒有 X11 顯示器。設定 DISPLAY 以擷取。",
+  "Cannot read the X11 screen.": "無法讀取 X11 螢幕。",
+  "Cannot read the X11 pointer.": "無法讀取 X11 指標。",
+  "Cannot read the pointer.": "無法讀取指標。",
+  "Windows could not read the pointer.": "Windows 無法讀取指標。",
+  "No screen image from PowerShell.": "未從 PowerShell 收到螢幕影像。",
+  "Invalid crop region.": "裁切區域無效。",
+  "Unsupported app": "不支援的應用程式",
+  "Install {file} to use screen capture.": "安裝 {file} 以使用螢幕擷取。",
+  "Screen capture is not supported on {platform}.":
+    "{platform} 不支援螢幕擷取。",
+  "Could not open {file}.": "無法開啟 {file}。",
+  "Could not open the {name} folder.": "無法開啟 {name} 資料夾。",
+  "{file} failed. Check your desktop session and permissions.":
+    "{file} 執行失敗。檢查桌面工作階段和權限。",
+  "Pointer outside the primary display.": "指標在主顯示器之外。",
+  "at {x}, {y}": "在 {x}, {y}",
+  "Pass --provider with a provider ID.": "傳入 --provider 和提供者 ID。",
+  "Pass --model with a model ID.": "傳入 --model 和模型 ID。",
+};
+
+const vietnamese = {
+  "Paused · Open the app in Wayland mode to type.":
+    "Tạm dừng · Mở ứng dụng ở chế độ Wayland để gõ.",
+  "Opensky checks one picture of your screen on this computer, then discards it.":
+    "Opensky kiểm tra một ảnh màn hình của bạn ngay trên máy này, rồi xóa đi.",
+  "Check screen": "Kiểm tra màn hình",
+  "Replace text in “{name}”?": "Thay văn bản trong “{name}”?",
+  "Choose an option for “{name}”?": "Chọn một tùy chọn cho “{name}”?",
+  "Inside “{scope}”.": "Bên trong “{scope}”.",
+  "Opensky couldn’t confirm the change. Check the page before continuing.":
+    "Opensky không xác nhận được thay đổi. Hãy kiểm tra trang trước khi tiếp tục.",
+  "Open a site first. Type “open browser” followed by its https:// address.":
+    "Mở một trang web trước. Gõ “open browser” rồi đến địa chỉ https:// của trang.",
+  "Keep one matching control in view and check its name.":
+    "Giữ một nút điều khiển khớp trong tầm nhìn và kiểm tra tên của nó.",
+  "The page changed. Check the control and try again.":
+    "Trang đã thay đổi. Hãy kiểm tra nút điều khiển rồi thử lại.",
+  "Check the browser command. Use one site and one visible control.":
+    "Kiểm tra lệnh trình duyệt. Chỉ dùng một trang web và một nút điều khiển đang hiện.",
+  "Couldn’t open this page. Check the site’s final https:// address.":
+    "Không mở được trang này. Hãy kiểm tra địa chỉ https:// cuối cùng của trang.",
+  "Learning · {count}/8": "Đang học · {count}/8",
+  "Saved {workflow}": "Đã lưu {workflow}",
+  "Edit workflow…": "Chỉnh sửa quy trình…",
+  "Draft discarded. Use up to eight supported steps.":
+    "Đã bỏ bản nháp. Chỉ dùng tối đa tám bước được hỗ trợ.",
+  "Type workflow learning commands in the bar.":
+    "Gõ lệnh học quy trình vào thanh lệnh.",
+  "Workflow draft discarded.": "Đã bỏ bản nháp quy trình.",
+  "That name is taken. Change it or press Escape to discard the draft.":
+    "Tên đó đã có người dùng. Hãy đổi tên hoặc nhấn Escape để bỏ bản nháp.",
+  "Couldn’t save the workflow. Check that Opensky can write to its data folder.":
+    "Không lưu được quy trình. Hãy kiểm tra xem Opensky có ghi được vào thư mục dữ liệu của nó không.",
+  "Check the name and steps. Use {{text}} for typing. Escape discards the draft.":
+    "Kiểm tra tên và các bước. Dùng {{text}} cho phần gõ chữ. Nhấn Escape để bỏ bản nháp.",
+  "Type commands, then “review workflow”. Text and clicks become placeholders. Escape discards the draft.":
+    "Gõ các lệnh, rồi gõ “review workflow”. Văn bản và chỗ bấm sẽ thành phần giữ chỗ. Nhấn Escape để bỏ bản nháp.",
+  "Other requests can share your screen with {service}.":
+    "Các yêu cầu khác có thể chia sẻ màn hình của bạn với {service}.",
+  "Try a command like “scroll down” first.":
+    "Thử một lệnh như “scroll down” trước.",
+  "Edit the command above. Enter saves it. Escape discards it.":
+    "Chỉnh sửa lệnh ở trên. Nhấn Enter để lưu. Nhấn Escape để bỏ.",
+  "Type “review workflow” or “cancel workflow” first.":
+    "Gõ “review workflow” hoặc “cancel workflow” trước.",
+  "Type “learn workflow” followed by a short name.":
+    "Gõ “learn workflow” rồi đến một tên ngắn.",
+  "Type browser commands in the bar.": "Gõ lệnh trình duyệt vào thanh lệnh.",
+  Cancelled: "Đã hủy",
+  "Paused · Waiting for a new screen.": "Tạm dừng · Đang chờ màn hình mới.",
+  "Opensky did the first part, but can’t tell if it’s finished. Check the screen, then ask for the next step.":
+    "Opensky đã làm phần đầu, nhưng không biết đã xong chưa. Hãy kiểm tra màn hình, rồi yêu cầu bước tiếp theo.",
+  "Your voice and the screen with the active window go to {service} until you stop.":
+    "Giọng nói của bạn và màn hình chứa cửa sổ đang hoạt động sẽ được gửi tới {service} cho đến khi bạn dừng.",
+  "Your voice and the screen with the active window go to {service} until you stop. This can cost money.":
+    "Giọng nói của bạn và màn hình chứa cửa sổ đang hoạt động sẽ được gửi tới {service} cho đến khi bạn dừng. Điều này có thể tốn tiền.",
+  "Your voice and screen go to {service} until you stop. This can cost money.":
+    "Giọng nói và màn hình của bạn sẽ được gửi tới {service} cho đến khi bạn dừng. Điều này có thể tốn tiền.",
+  "Encrypted on {computer}. Only ever sent to Google. On its free plan, Google may use what you send to improve its products.":
+    "Được mã hoá trên {computer}. Chỉ gửi tới Google. Với gói miễn phí, Google có thể dùng nội dung bạn gửi để cải thiện sản phẩm của họ.",
+  "Checking for updates…": "Đang kiểm tra cập nhật…",
+  "Opensky is up to date": "Opensky đã ở phiên bản mới nhất",
+  "You’re running {version}. No newer compatible download is available.":
+    "Bạn đang dùng {version}. Không có bản tải xuống tương thích mới hơn.",
+  "Opensky {version} is available": "Đã có Opensky {version}",
+  "Current version {version}. Download the update now? You’ll choose when to restart.":
+    "Phiên bản hiện tại {version}. Tải bản cập nhật xuống ngay? Bạn sẽ chọn lúc khởi động lại.",
+  "Current version {version}. Open the release page to update this installation manually.":
+    "Phiên bản hiện tại {version}. Mở trang phát hành để tự cập nhật bản cài này.",
+  "Update downloaded": "Đã tải bản cập nhật xuống",
+  "Stop what Opensky is doing, then check for updates again to restart.":
+    "Dừng việc Opensky đang làm, rồi kiểm tra cập nhật lại để khởi động lại.",
+  "Opensky {version} is ready": "Opensky {version} đã sẵn sàng",
+  "A session is active": "Một phiên đang hoạt động",
+  "Stop the session before restarting.": "Dừng phiên trước khi khởi động lại.",
+  "Couldn’t complete the update": "Không hoàn tất được bản cập nhật",
+  "Check your connection or download a release from GitHub.":
+    "Kiểm tra kết nối của bạn hoặc tải một bản phát hành từ GitHub.",
+  "Download update": "Tải bản cập nhật xuống",
+  "View release": "Xem bản phát hành",
+  "View releases": "Xem các bản phát hành",
+  "ChatGPT isn’t connected yet": "ChatGPT chưa được kết nối",
+  "Nothing has changed. You can try again or choose another way.":
+    "Không có gì thay đổi. Bạn có thể thử lại hoặc chọn cách khác.",
+  "Sign in": "Đăng nhập",
+  "Choose another way": "Chọn cách khác",
+  "Add the ChatGPT connector": "Thêm trình kết nối ChatGPT",
+  "A small helper from OpenAI": "Một chương trình hỗ trợ nhỏ từ OpenAI",
+  "Opens in your browser": "Mở trong trình duyệt của bạn",
+  "Pick the best model on your plan": "Chọn mô hình tốt nhất trong gói của bạn",
+  "Needs to see the screen and answer quickly":
+    "Cần nhìn được màn hình và trả lời nhanh",
+  "Connecting ChatGPT": "Đang kết nối ChatGPT",
+  "Opensky handles each of these for you.": "Opensky lo từng bước này cho bạn.",
+  "{done} of {total} MB": "{done} / {total} MB",
+  "{done} of {total} GB": "{done} / {total} GB",
+  Added: "Đã thêm",
+  "ChatGPT is ready": "ChatGPT đã sẵn sàng",
+  "Opensky keeps {model}. You can change it in Settings.":
+    "Opensky giữ nguyên {model}. Bạn có thể đổi trong Cài đặt.",
+  "Opensky picked {model}. You can change it in Settings.":
+    "Opensky đã chọn {model}. Bạn có thể đổi trong Cài đặt.",
+  "Enough memory": "Đủ bộ nhớ",
+  "Enough storage": "Đủ dung lượng lưu trữ",
+  "Good at questions and simple steps. ChatGPT does better at longer tasks.":
+    "Giỏi trả lời câu hỏi và các bước đơn giản. ChatGPT làm tốt hơn với việc dài hơn.",
+  Download: "Tải xuống",
+  "Private on {computer}": "Giữ riêng tư trên {computer}",
+  "Your screen and voice stay here. Works offline once downloaded.":
+    "Màn hình và giọng nói của bạn ở lại đây. Tải xuống xong thì dùng được ngoại tuyến.",
+  "Needs {size} GB": "Cần {size} GB",
+  "Needs {size} GB free": "Cần {size} GB trống",
+  "Free {size} GB, then check again": "Giải phóng {size} GB, rồi kiểm tra lại",
+  "{size} GB free": "Còn trống {size} GB",
+  "Continue while it downloads": "Tiếp tục trong lúc tải xuống",
+  Checking: "Đang kiểm tra",
+  "The download stopped. What’s here is kept. Check your internet connection, then carry on.":
+    "Việc tải xuống đã dừng. Phần đã có được giữ lại. Hãy kiểm tra kết nối internet, rồi tiếp tục.",
+  "Opensky couldn’t verify the server’s certificate. Check this computer’s clock, or ask whoever runs your network.":
+    "Opensky không xác minh được chứng chỉ của máy chủ. Hãy kiểm tra đồng hồ của máy này, hoặc hỏi người quản lý mạng của bạn.",
+  "Check again": "Kiểm tra lại",
+  Resume: "Tải tiếp",
+  "This needs the Opensky app for macOS or Windows. Connect Ollama or another server instead.":
+    "Việc này cần ứng dụng Opensky cho macOS hoặc Windows. Thay vào đó, hãy kết nối Ollama hoặc một máy chủ khác.",
+  "This model needs more memory than {computer} has. ChatGPT or an API key works well here.":
+    "Mô hình này cần nhiều bộ nhớ hơn {computer} có. ChatGPT hoặc khóa API sẽ hợp ở đây.",
+  "Paste a key": "Dán một khóa",
+  "Checking…": "Đang kiểm tra…",
+  "Not accepted": "Không được chấp nhận",
+  "Encrypted on {computer}. Only ever sent to {service}, never to Opensky.":
+    "Được mã hoá trên {computer}. Chỉ gửi tới {service}, không bao giờ gửi tới Opensky.",
+  "Encrypted on {computer}. Only ever sent to the service it belongs to.":
+    "Được mã hoá trên {computer}. Chỉ gửi tới dịch vụ mà khóa thuộc về.",
+  "A few services use keys like this. Which one is yours from?":
+    "Một số dịch vụ dùng khóa như thế này. Khóa của bạn là của dịch vụ nào?",
+  "Opensky doesn’t recognize this key. It works with keys from":
+    "Opensky không nhận ra khóa này. Opensky dùng được khóa của",
+  "Works with keys from these. Choose one to get a key.":
+    "Dùng được khóa của các dịch vụ này. Chọn một dịch vụ để lấy khóa.",
+  "Paste your API key": "Dán khóa API của bạn",
+  "Opensky works out who it’s from and suggests a model. You’ll find more in Settings.":
+    "Opensky nhận ra khóa của ai và gợi ý một mô hình. Bạn sẽ thấy thêm lựa chọn trong Cài đặt.",
+  "Server address": "Địa chỉ máy chủ",
+  "Enter a base URL like https://gateway.example.com/v1 without credentials, a query or a fragment.":
+    "Nhập URL cơ sở như https://gateway.example.com/v1, không kèm thông tin đăng nhập, chuỗi truy vấn hay fragment.",
+  "Use an address that starts with https://. Without it, only servers on your own network are allowed.":
+    "Dùng địa chỉ bắt đầu bằng https://. Không có https:// thì chỉ máy chủ trong mạng của bạn mới được phép.",
+  "Enter the base URL without repeated /chat/completions paths.":
+    "Nhập URL cơ sở, không lặp lại đường dẫn /chat/completions.",
+  "Key, only if your server needs one": "Khóa, chỉ khi máy chủ của bạn cần",
+  Connect: "Kết nối",
+  "This address isn’t encrypted. Fine at home, but others on a shared network could see what’s sent.":
+    "Địa chỉ này không được mã hoá. Dùng ở nhà thì ổn, nhưng người khác trên mạng dùng chung có thể thấy nội dung được gửi.",
+  "Your screen and requests go only to this address. Voice stays on {computer}.":
+    "Màn hình và yêu cầu của bạn chỉ gửi tới địa chỉ này. Giọng nói ở lại trên {computer}.",
+  Connecting: "Đang kết nối",
+  Testing: "Đang kiểm thử",
+  Connected: "Đã kết nối",
+  "Can see your screen. Passed a quick test.":
+    "Nhìn được màn hình của bạn. Đã qua một bài kiểm tra nhanh.",
+  "Can’t see pictures, so it can’t help on screen.":
+    "Không nhìn được hình ảnh, nên không hỗ trợ được trên màn hình.",
+  "Not tested yet.": "Chưa được kiểm thử.",
+  "No answer from this address.": "Không có phản hồi từ địa chỉ này.",
+  "No answer": "Không có phản hồi",
+  "Not connected": "Chưa kết nối",
+  "Nothing answered there. Check that the server is on, allows connections from other computers, and is on the same network.":
+    "Không có gì phản hồi ở đó. Hãy kiểm tra máy chủ đã bật, cho phép máy khác kết nối, và ở cùng mạng.",
+  "Anything that speaks the OpenAI API works, like Ollama, LM Studio or vLLM.":
+    "Mọi máy chủ dùng được OpenAI API đều được, như Ollama, LM Studio hay vLLM.",
+  "Off. Opensky can explain and point, but can’t click.":
+    "Đã tắt. Opensky có thể giải thích và chỉ, nhưng không bấm được.",
+  "Off. Opensky can’t find things on your screen.":
+    "Đã tắt. Opensky không tìm được thứ gì trên màn hình của bạn.",
+  "Continue for now": "Tạm thời tiếp tục",
+  "Open System Settings": "Mở Cài đặt hệ thống",
+  "Choose a screen": "Chọn một màn hình",
+  "Screen to share until you quit": "Màn hình sẽ chia sẻ cho đến khi bạn thoát",
+  "Main screen": "Màn hình chính",
+  "The screen I’m using": "Màn hình tôi đang dùng",
+  "Follows the window you work in": "Đi theo cửa sổ bạn đang làm việc",
+  "Screen {number}": "Màn hình {number}",
+  "Choose a screen in Settings → More.":
+    "Chọn một màn hình trong Cài đặt → Thêm.",
+  "Paused · Click the window on the shared screen, then carry on.":
+    "Tạm dừng · Bấm vào cửa sổ trên màn hình đang chia sẻ, rồi tiếp tục.",
+  "Click the window you want to use, then choose Carry on.":
+    "Bấm vào cửa sổ bạn muốn dùng, rồi chọn Tiếp tục.",
+  "Click the window you want to use on {screen}, then choose Carry on.":
+    "Bấm vào cửa sổ bạn muốn dùng trên {screen}, rồi chọn Tiếp tục.",
+  "Open it from the tray": "Mở từ khay hệ thống",
+  "Open it from the menu bar": "Mở từ thanh menu",
+  "Other apps already use the usual shortcuts. You can choose your own keys in Settings.":
+    "Các ứng dụng khác đã dùng các phím tắt thường dùng. Bạn có thể chọn phím riêng trong Cài đặt.",
+  "Call it from anywhere": "Gọi lên từ bất cứ đâu",
+  "Press {keys} together.": "Nhấn {keys} cùng lúc.",
+  "Try it for real": "Thử ngay thật",
+  "Press Shift+Tab for {button}.": "Nhấn Shift+Tab để tới {button}.",
+  "Follow the panel on your desktop.":
+    "Làm theo bảng trên màn hình nền của bạn.",
+  "Voice through {service}": "Giọng nói qua {service}",
+  "Voice on {computer}": "Giọng nói trên {computer}",
+  "Voice is off.": "Giọng nói đang tắt.",
+  "No AI yet.": "Chưa có AI.",
+  "Screen access": "Quyền truy cập màn hình",
+  "Screen access is off.": "Quyền truy cập màn hình đang tắt.",
+  "Opensky is ready": "Opensky đã sẵn sàng",
+  "Press {keys} whenever you need it. It’s also in your menu bar and Dock.":
+    "Nhấn {keys} bất cứ khi nào cần. Nó cũng nằm trên thanh menu và Dock của bạn.",
+  "Press {keys} whenever you need it. It’s also in your tray and taskbar.":
+    "Nhấn {keys} bất cứ khi nào cần. Nó cũng nằm trong khay hệ thống và thanh tác vụ của bạn.",
+  "Open it from the tray whenever you need it.":
+    "Mở từ khay hệ thống bất cứ khi nào bạn cần.",
+  "Open it from the menu bar whenever you need it.":
+    "Mở từ thanh menu bất cứ khi nào bạn cần.",
+  "Start using Opensky": "Bắt đầu dùng Opensky",
+  "Voice couldn’t start. You can skip this and type, then try again later.":
+    "Không khởi động được giọng nói. Bạn có thể bỏ qua và gõ chữ, rồi thử lại sau.",
+  "Heard {words}. Now try {phrase}.": "Đã nghe {words}. Giờ hãy thử {phrase}.",
+  "It heard you": "Nó đã nghe thấy bạn",
+  "That happened on {computer}. The sound was never saved or sent.":
+    "Việc đó diễn ra trên {computer}. Âm thanh không bao giờ được lưu hay gửi đi.",
+  "There it is": "Đây rồi",
+  "Same keys to hide it. You can pick a different shortcut in Settings.":
+    "Nhấn cùng các phím đó để ẩn nó. Bạn có thể chọn phím tắt khác trong Cài đặt.",
+  "No answer, so Opensky stopped": "Không có phản hồi, nên Opensky đã dừng",
+  Stopped: "Đã dừng",
+  "Opensky waits 24 seconds, then cancels to be safe.":
+    "Opensky chờ 24 giây, rồi hủy để an toàn.",
+  "Everything is still as it was, in case you cancelled by accident.":
+    "Mọi thứ vẫn như cũ, phòng khi bạn hủy nhầm.",
+  Discard: "Bỏ",
+  "Ask me again": "Hỏi lại tôi",
+  "Did that work?": "Đã được chưa?",
+  "Opensky couldn’t confirm the result. It stopped to avoid a second click.":
+    "Opensky không xác nhận được kết quả. Nó đã dừng để tránh bấm lần thứ hai.",
+  "Look again": "Nhìn lại",
+  "Getting Opensky {version}": "Đang tải Opensky {version}",
+  "It restarts in a few seconds and keeps your settings.":
+    "Nó sẽ khởi động lại sau vài giây và giữ nguyên cài đặt của bạn.",
+  Restart: "Khởi động lại",
+  "Setup isn’t finished": "Việc cài đặt chưa xong",
+  "Some access is off": "Một số quyền truy cập đang tắt",
+  "Moving the mouse": "Đang di chuyển chuột",
+  Clicking: "Đang bấm",
+  Typing: "Đang gõ",
+  "Pressing keys": "Đang nhấn phím",
+  Scrolling: "Đang cuộn",
+  "Taking a screenshot": "Đang chụp màn hình",
+  Recording: "Đang ghi hình",
+  Thinking: "Đang suy nghĩ",
+  "Checking the result": "Đang kiểm tra kết quả",
+  "Connecting to ChatGPT": "Đang kết nối tới ChatGPT",
+  "There isn’t enough free space for the ChatGPT connector.":
+    "Không đủ dung lượng trống cho trình kết nối ChatGPT.",
+  "The ChatGPT connector didn’t arrive intact, so Opensky threw it away. Try again.":
+    "Trình kết nối ChatGPT tải về không nguyên vẹn, nên Opensky đã bỏ nó. Hãy thử lại.",
+  "The ChatGPT connector couldn’t be downloaded. Check your internet connection.":
+    "Không tải được trình kết nối ChatGPT xuống. Hãy kiểm tra kết nối internet của bạn.",
+  "Unexpected sign-in location.": "Địa chỉ đăng nhập bất thường.",
+  "Sign-in timed out. Try again.": "Đăng nhập quá thời gian chờ. Hãy thử lại.",
+  "Sign-in was cancelled.": "Việc đăng nhập đã bị hủy.",
+  "Sign-in cancelled.": "Đăng nhập đã hủy.",
+  "Turn on Voice first.": "Bật Giọng nói trước.",
+  "That setting couldn’t be changed.": "Không đổi được cài đặt đó.",
+  "Opensky couldn’t see the screen.": "Opensky không nhìn thấy màn hình.",
+  "Opensky couldn’t see the screen. Check screen capture in Windows Settings.":
+    "Opensky không xem được màn hình. Hãy kiểm tra mục chụp màn hình trong Cài đặt Windows.",
+  "Opensky can’t turn this language into text on this computer yet. Type instead, or choose another language.":
+    "Opensky chưa chuyển được ngôn ngữ này thành văn bản trên máy tính này. Hãy gõ thay thế, hoặc chọn ngôn ngữ khác.",
+  "Your plan has no model that can see the screen yet.":
+    "Gói của bạn chưa có mô hình nào xem được màn hình.",
+  "None of its models can see pictures. Load one that can, or type its name.":
+    "Không mô hình nào của nó xem được hình ảnh. Hãy nạp một mô hình xem được, hoặc gõ tên mô hình.",
+  "Couldn’t reach {service}. Check your internet connection, then try again.":
+    "Không kết nối được tới {service}. Kiểm tra kết nối internet rồi thử lại.",
+  "{service} didn’t accept this key. Copy the whole key and try again.":
+    "{service} không chấp nhận khóa này. Sao chép toàn bộ khóa rồi thử lại.",
+  "{service} accepted the key, but the account is out of credit or over its limit.":
+    "{service} đã chấp nhận khóa, nhưng tài khoản đã hết credit hoặc vượt hạn mức.",
+  "{service} isn’t answering. Try again soon.":
+    "{service} không phản hồi. Hãy thử lại sau ít phút.",
+  "{service} didn’t accept the request. Check your access or try again.":
+    "{service} không chấp nhận yêu cầu. Kiểm tra quyền truy cập hoặc thử lại.",
+  "This key can’t use that model. Choose another one.":
+    "Khóa này không dùng được mô hình đó. Hãy chọn mô hình khác.",
+  "This server needs a key, or didn’t accept the one you entered.":
+    "Máy chủ này cần khóa, hoặc không chấp nhận khóa bạn đã nhập.",
+  "This server didn’t list any models. Load one, or type its name.":
+    "Máy chủ này không liệt kê mô hình nào. Hãy nạp một mô hình, hoặc gõ tên của nó.",
+  "Model name, if it isn’t listed": "Tên mô hình, nếu chưa có trong danh sách",
+  "The server didn’t accept “{name}”. Check the name.":
+    "Máy chủ không chấp nhận “{name}”. Kiểm tra lại tên.",
+  "“{name}” didn’t give a usable answer. Check the name, or try another model.":
+    "“{name}” không đưa ra câu trả lời dùng được. Kiểm tra lại tên, hoặc thử mô hình khác.",
+  "That model name can’t be used.": "Không dùng được tên mô hình đó.",
+  "It answers, but may not see pictures.":
+    "Nó trả lời được, nhưng có thể không xem được hình ảnh.",
+  "Sees your screen well, and answers quickly.":
+    "Xem màn hình của bạn tốt và trả lời nhanh.",
+  "Sees your screen well. Billed separately from ChatGPT.":
+    "Xem màn hình của bạn tốt. Tính phí riêng, không gộp với ChatGPT.",
+  "Better at long tasks. Costs more.":
+    "Giỏi hơn ở các tác vụ dài. Chi phí cao hơn.",
+  "Hears you directly, so your voice goes to OpenAI.":
+    "Nghe bạn trực tiếp, nên giọng nói của bạn được gửi tới OpenAI.",
+  "Follows along live. Your voice and screen go to Google.":
+    "Theo dõi trực tiếp. Giọng nói và màn hình của bạn được gửi tới Google.",
+  "The earlier version. Also hears you directly.":
+    "Phiên bản trước. Cũng nghe bạn trực tiếp.",
+  "Your voice stays on this computer.":
+    "Giọng nói của bạn chỉ ở trên máy tính này.",
+  "Anthropic’s small, quick model.": "Mô hình nhỏ, nhanh của Anthropic.",
+  "Google’s quick model.": "Mô hình nhanh của Google.",
+  "Your voice and screen go to OpenRouter and Google.":
+    "Giọng nói và màn hình của bạn được gửi tới OpenRouter và Google.",
+  "Quick, and sees your screen well.": "Nhanh và xem màn hình của bạn tốt.",
+  "Better at long tasks. Uses more of your plan.":
+    "Giỏi hơn ở các tác vụ dài. Dùng nhiều hạn mức gói của bạn hơn.",
+  "The most capable. Uses the most of your plan.":
+    "Năng lực mạnh nhất. Dùng nhiều hạn mức gói của bạn nhất.",
+  "Your server": "Máy chủ của bạn",
+  "On-device AI": "AI trên thiết bị",
+  "Use another AI": "Dùng AI khác",
+  "Opensky can’t hear you": "Opensky không nghe thấy bạn",
+  "Check that the microphone is on and that Opensky may use it. You can still type.":
+    "Kiểm tra micro đã bật và Opensky được phép dùng micro. Bạn vẫn có thể gõ.",
+  "Opensky isn’t allowed to click": "Opensky chưa được phép nhấp",
+  "Turn on “Click and type” and Opensky will finish this for you.":
+    "Bật “Nhấp và gõ” rồi Opensky sẽ hoàn thành việc này giúp bạn.",
+  "Windows blocked this step": "Windows đã chặn bước này",
+  "An app running as administrator or a security program can cause this. Check the result and finish this step before you carry on.":
+    "Ứng dụng chạy với quyền quản trị viên hoặc chương trình bảo mật có thể gây ra điều này. Kiểm tra kết quả và hoàn thành bước này trước khi tiếp tục.",
+  "ChatGPT needs a newer connector": "ChatGPT cần trình kết nối mới hơn",
+  "The one on {computer} is too old for this model. Opensky adds its own and leaves yours as it is.":
+    "Trình kết nối trên {computer} quá cũ cho mô hình này. Opensky sẽ thêm trình kết nối của riêng mình và giữ nguyên trình kết nối của bạn.",
+  "Add it": "Thêm",
+  "This model needs a newer ChatGPT connector. Press Switch, then ChatGPT, and Opensky adds it.":
+    "Mô hình này cần trình kết nối ChatGPT mới hơn. Nhấn “Đổi”, rồi chọn ChatGPT, Opensky sẽ thêm vào.",
+  "ChatGPT needs you to sign in": "ChatGPT cần bạn đăng nhập",
+  "Sign in to carry on. Your settings are still here.":
+    "Đăng nhập để tiếp tục. Cài đặt của bạn vẫn còn nguyên.",
+  "You’ve reached your {service} limit": "Bạn đã chạm hạn mức {service}",
+  "It comes back when your plan resets. Quick commands still work.":
+    "Hạn mức sẽ có lại khi gói của bạn đặt lại. Lệnh nhanh vẫn hoạt động.",
+  "Upgrade your plan or add credits with ChatGPT, or use another AI. Quick commands still work.":
+    "Nâng cấp gói hoặc nạp thêm credit với ChatGPT, hoặc dùng AI khác. Lệnh nhanh vẫn hoạt động.",
+  "ChatGPT refused the request. It may not be available in your location or on your account.":
+    "ChatGPT đã từ chối yêu cầu. Có thể dịch vụ không khả dụng ở vị trí của bạn hoặc trên tài khoản của bạn.",
+  "Your server reached its limit": "Máy chủ của bạn đã chạm hạn mức",
+  "Check your credit there, or try again soon. Quick commands still work.":
+    "Kiểm tra credit của bạn ở đó, hoặc thử lại sau ít phút. Lệnh nhanh vẫn hoạt động.",
+  "Check your credit with {service}, or try again soon. Quick commands still work.":
+    "Kiểm tra credit của bạn với {service}, hoặc thử lại sau ít phút. Lệnh nhanh vẫn hoạt động.",
+  "{service} didn’t accept your key": "{service} không chấp nhận khóa của bạn",
+  "It may have been deleted or replaced. Paste a new one to carry on.":
+    "Khóa có thể đã bị xóa hoặc thay thế. Dán khóa mới để tiếp tục.",
+  "Paste a new key": "Dán khóa mới",
+  "Can’t reach {service}": "Không kết nối được tới {service}",
+  "Check your internet connection. Quick commands like “Scroll down” still work.":
+    "Kiểm tra kết nối internet của bạn. Lệnh nhanh như “Cuộn xuống” vẫn hoạt động.",
+  "The AI sent something Opensky can’t use. Try again, or use another AI.":
+    "AI đã gửi nội dung Opensky không dùng được. Thử lại, hoặc dùng AI khác.",
+  "The AI used the same ID for two tool calls. Opensky stopped so nothing happens twice. Check your server, or use another AI.":
+    "AI đã dùng cùng một ID cho hai lần gọi công cụ. Opensky đã dừng để không việc gì xảy ra hai lần. Kiểm tra máy chủ của bạn, hoặc dùng AI khác.",
+  "Opensky can’t do one of these steps. Say it another way, or use another AI.":
+    "Opensky không làm được một trong các bước này. Hãy nói theo cách khác, hoặc dùng AI khác.",
+  "Your server isn’t answering": "Máy chủ của bạn không phản hồi",
+  "Check that {service} is open on {computer}.":
+    "Kiểm tra {service} đã mở trên {computer} chưa.",
+  "Check that it’s on and on the same network as {computer}.":
+    "Kiểm tra máy chủ đã bật và cùng mạng với {computer}.",
+  "The model isn’t here yet": "Mô hình chưa sẵn sàng",
+  "The download needs to finish first. Quick commands already work.":
+    "Cần tải xuống xong trước. Lệnh nhanh đã hoạt động rồi.",
+  "Open the download": "Mở mục tải xuống",
+  "The model on {computer} stopped": "Mô hình trên {computer} đã dừng",
+  "Closing other large apps can help. Quick commands still work.":
+    "Đóng các ứng dụng lớn khác có thể giúp ích. Lệnh nhanh vẫn hoạt động.",
+  "Not sent": "Chưa gửi",
+  "Not paid": "Chưa thanh toán",
+  "Nothing deleted": "Chưa xóa gì",
+  "Nothing moved": "Chưa di chuyển gì",
+  "Not recorded": "Chưa ghi hình",
+  "Not run": "Chưa chạy",
+  "“Turn on dark mode”": "“Bật chế độ tối”",
+  "Turn on dark mode": "Bật chế độ tối",
+  "Dark mode is on": "Chế độ tối đã bật",
+  "Changes a setting without the hunt.":
+    "Thay đổi cài đặt mà không cần lục tìm.",
+  "“Where do I turn on captions?”": "“Bật phụ đề ở đâu?”",
+  "Points to it on your screen.": "Chỉ đúng vị trí trên màn hình của bạn.",
+  "“Where did I go over budget?”": "“Tôi vượt ngân sách ở đâu?”",
+  "Where did I go over budget?": "Tôi vượt ngân sách ở đâu?",
+  "Groceries and eating out": "Thực phẩm và ăn ngoài",
+  "Reads the sheet in front of you and explains it.":
+    "Đọc bảng tính trước mặt bạn và giải thích.",
+  "“Put my screenshots in a folder”":
+    "“Cho ảnh chụp màn hình của tôi vào một thư mục”",
+  "Put my screenshots in a folder":
+    "Cho ảnh chụp màn hình của tôi vào một thư mục",
+  "Moved 9 screenshots": "Đã di chuyển 9 ảnh chụp màn hình",
+  "Tidies up, and checks before it moves anything.":
+    "Dọn dẹp gọn gàng, và hỏi bạn trước khi di chuyển bất cứ thứ gì.",
+  "“Fill in this form from the PDF”": "“Điền biểu mẫu này từ PDF”",
+  "Copies details from one window to another.":
+    "Sao chép thông tin từ cửa sổ này sang cửa sổ khác.",
+  "“What does this error mean?”": "“Lỗi này nghĩa là gì?”",
+  "Tells you in plain words, and what to do next.":
+    "Giải thích bằng lời dễ hiểu và cho biết bước tiếp theo.",
+  "You’re in control": "Bạn nắm quyền kiểm soát",
+  "Say or press Stop at any time to end what Opensky is doing.":
+    "Nói hoặc nhấn Dừng bất cứ lúc nào để kết thúc việc Opensky đang làm.",
+  "Some access is still off": "Một số quyền truy cập vẫn đang tắt",
+  "You can turn it on now, or carry on and do it later.":
+    "Bạn có thể bật ngay bây giờ, hoặc tiếp tục và làm sau.",
+  "Let Opensky help on screen": "Để Opensky hỗ trợ trên màn hình",
+  "macOS asks you to allow two things. Drag Opensky into each list and you’re done.":
+    "macOS yêu cầu bạn cho phép hai thứ. Kéo Opensky vào từng danh sách là xong.",
+  "Your desktop asks once. Pick a screen, turn on remote interaction, then press Share.":
+    "Máy tính để bàn của bạn chỉ hỏi một lần. Chọn màn hình, bật tương tác từ xa, rồi nhấn Chia sẻ.",
+  "This one happens on your real computer, and it’s easy to undo.":
+    "Việc này diễn ra trên máy tính thật của bạn và dễ hoàn tác.",
+  "Ask to switch it back whenever you like.":
+    "Hãy yêu cầu chuyển lại bất cứ lúc nào bạn muốn.",
+  "How do I make text bigger?": "Làm sao để chữ to hơn?",
+  "Ask how, and it shows you where to click.":
+    "Hỏi cách làm, Opensky sẽ chỉ chỗ cần nhấp.",
+  "Click it yourself, or ask Opensky to do it.":
+    "Tự bạn nhấp, hoặc nhờ Opensky làm.",
+  "Before it moves, sends or buys anything, it checks with you.":
+    "Trước khi di chuyển, gửi hay mua bất cứ thứ gì, Opensky sẽ hỏi bạn.",
+  "That’s all it takes": "Chỉ vậy thôi",
+  "Opensky always asks before a step like that.":
+    "Opensky luôn hỏi trước bước như vậy.",
+  "Menu bar": "Thanh menu",
+  Dock: "Dock",
+  Tray: "Khay hệ thống",
+  Taskbar: "Thanh tác vụ",
+  "Any page": "Mọi trang",
+  "Any app": "Mọi ứng dụng",
+  "Any keys": "Mọi phím",
+  "Where you’re typing": "Nơi bạn đang gõ",
+  "Then “Click 6”": "Sau đó “Click 6”",
+  "To the clipboard": "Sao chép vào bộ nhớ tạm",
+  "Seconds of video": "Số giây ghi hình",
+  "The local model isn’t part of this version of Opensky.":
+    "Phiên bản Opensky này không có mô hình cục bộ.",
+  "I couldn’t locate that control.": "Tôi không tìm thấy nút điều khiển đó.",
+  "Ask a follow-up…": "Hỏi tiếp…",
+  Send: "Gửi",
+  "That didn’t work": "Không thực hiện được",
+  OK: "OK",
+  "Recording, {now} of {total}": "Đang ghi hình, {now} / {total}",
+  Answer: "Câu trả lời",
+  Answering: "Đang trả lời",
+  "Press + below the list, then choose Opensky. Finder shows where it is.":
+    "Nhấn + bên dưới danh sách, rồi chọn Opensky. Finder sẽ chỉ vị trí của nó.",
+  "Drag Opensky into the list": "Kéo Opensky vào danh sách",
+  "This turns on “Click and type”. Your Mac may ask for Touch ID.":
+    "Việc này bật “Nhấp và gõ”. Mac của bạn có thể yêu cầu Touch ID.",
+  "This turns on “See your screen”. If your Mac offers “Quit & Reopen”, choose it.":
+    "Việc này bật “Xem màn hình của bạn”. Nếu Mac hiện “Thoát & Mở lại”, hãy chọn mục đó.",
+  "Not now": "Để sau",
+  "Add Opensky to the list": "Thêm Opensky vào danh sách",
+  "A key is still held down. Press Ctrl, Shift and Alt once, then choose Carry on.":
+    "Một phím vẫn đang bị giữ. Nhấn Ctrl, Shift và Alt mỗi phím một lần, rồi chọn Tiếp tục.",
+  "Paused. You took over.": "Đã tạm dừng. Bạn đã giành quyền điều khiển.",
+  Paused: "Đã tạm dừng",
+  "Carry on": "Tiếp tục",
+  Later: "Để sau",
+  "You can keep working.": "Bạn có thể tiếp tục làm việc.",
+  "Opensky asks again": "Opensky sẽ hỏi lại",
+  "Opensky asks less now": "Opensky giờ hỏi ít hơn",
+  "It checks with you only when it matters, like before paying or deleting. You can go back to approving every step.":
+    "Opensky chỉ hỏi bạn khi việc quan trọng, như trước khi thanh toán hoặc xóa. Bạn có thể quay lại duyệt từng bước.",
+  "You switched AI, so it checks with you before anything that matters.":
+    "Bạn đã đổi AI, nên Opensky sẽ hỏi bạn trước mọi việc quan trọng.",
+  Change: "Thay đổi",
+  Ready: "Sẵn sàng",
+  "Finish setup": "Hoàn tất cài đặt",
+  "Turn on microphone": "Bật micro",
+  "Turn on access": "Bật quyền truy cập",
+  "Stopped. Press Esc again to hide.": "Đã dừng. Nhấn Esc lần nữa để ẩn.",
+  "Opening {name}": "Đang mở {name}",
+  "Saved to Movies": "Đã lưu vào thư mục Phim",
+  "Saved to Videos": "Đã lưu vào thư mục Video",
+  "Choose a connection in Settings and save before sharing your screen.":
+    "Chọn một kết nối trong Cài đặt và lưu trước khi chia sẻ màn hình.",
+  "Didn’t catch that. Try again?": "Chưa nghe rõ. Thử lại nhé?",
+  "Connecting to {service}": "Đang kết nối tới {service}",
+  "Voice couldn’t start": "Giọng nói không khởi động được",
+  "Type instead": "Gõ thay thế",
+  "Try again": "Thử lại",
+  "Looking at your screen": "Đang xem màn hình của bạn",
+  "Couldn’t find that on your screen.":
+    "Không tìm thấy nội dung đó trên màn hình của bạn.",
+  "Ask Opensky": "Hỏi Opensky",
+  "Stop listening": "Dừng nghe",
+  "Settings…": "Cài đặt…",
+  "Check for updates": "Kiểm tra bản cập nhật",
+  "this Mac": "máy Mac này",
+  "this PC": "PC này",
+  "this computer": "máy tính này",
+  Automatic: "Tự động",
+  "Turned off by whoever manages this computer":
+    "Đã bị người quản lý máy tính này tắt",
+  Help: "Trợ giúp",
+  "Turn on": "Bật",
+  On: "Đang bật",
+  Off: "Đang tắt",
+  "To hear you": "Để nghe bạn nói",
+  "Click and type": "Nhấp và gõ",
+  "Only when you ask for something": "Chỉ khi bạn yêu cầu việc gì đó",
+  "See your screen": "Xem màn hình của bạn",
+  "To find the right button": "Để tìm đúng nút",
+  "To find the right button, and to check its work":
+    "Để tìm đúng nút và kiểm tra công việc của mình",
+  "Not set up yet": "Chưa thiết lập",
+  "Signed in": "Đã đăng nhập",
+  "On {computer}": "Trên {computer}",
+  "Key from {variable}": "Khóa từ {variable}",
+  "Key saved on {computer}": "Khóa đã lưu trên {computer}",
+  "Your AI": "AI của bạn",
+  Voice: "Giọng nói",
+  "Heard by {service}": "Do {service} nghe",
+  "Turned into text on {computer}": "Chuyển thành văn bản trên {computer}",
+  "Ask before": "Hỏi trước",
+  Access: "Quyền truy cập",
+  "Something is off": "Có mục đang tắt",
+  "Everything is on": "Mọi thứ đều đang bật",
+  Shortcut: "Phím tắt",
+  "Not set": "Chưa đặt",
+  "Show Opensky in": "Hiển thị Opensky ở",
+  Both: "Cả hai",
+  "Open at login": "Mở khi đăng nhập",
+  More: "Thêm",
+  "Version {version}": "Phiên bản {version}",
+  "The one you chose": "Mô hình bạn đã chọn",
+  Switch: "Đổi",
+  "Switch AI": "Đổi AI",
+  Suggested: "Đề xuất",
+  "More models": "Mô hình khác",
+  Speed: "Tốc độ",
+  "Fast uses more of your plan": "Nhanh dùng nhiều hạn mức gói của bạn hơn",
+  Normal: "Thường",
+  Fast: "Nhanh",
+  "Live conversation": "Trò chuyện trực tiếp",
+  "Your voice and screen go to {service} while you talk":
+    "Giọng nói và màn hình của bạn được gửi tới {service} khi bạn nói",
+  "Follows along as you talk. Costs more.":
+    "Theo sát khi bạn nói. Tốn phí hơn.",
+  "Looking…": "Đang tìm…",
+  "Search models": "Tìm mô hình",
+  "Nothing found. Try another name.": "Không tìm thấy. Thử tên khác.",
+  "Nothing found. Only models that can see are listed.":
+    "Không tìm thấy. Chỉ liệt kê các mô hình nhìn được hình ảnh.",
+  "Uses the plan you already have": "Dùng gói bạn đang có",
+  "Private and free. One 1.9 GB download.":
+    "Riêng tư và miễn phí. Chỉ tải xuống một lần 1.9 GB.",
+  "API key": "Khóa API",
+  "OpenAI, Google, OpenRouter, Vercel and more":
+    "OpenAI, Google, OpenRouter, Vercel và nhiều hơn nữa",
+  "OpenAI, Google, OpenRouter, Vercel and more.":
+    "Hỗ trợ OpenAI, Google, OpenRouter, Vercel và nhiều hơn nữa.",
+  "Your own server": "Máy chủ của riêng bạn",
+  "On your network or online": "Trên mạng của bạn hoặc trực tuyến",
+  "Your current AI stays connected until the new one works.":
+    "AI hiện tại vẫn giữ kết nối cho đến khi AI mới hoạt động.",
+  "Say it instead of typing": "Nói thay vì gõ",
+  "You can still type": "Bạn vẫn có thể gõ",
+  "Start listening when Opensky opens": "Bắt đầu nghe khi mở Opensky",
+  "{service} hears you directly while you talk.":
+    "{service} nghe bạn trực tiếp khi bạn nói.",
+  "Turn speech into text on {computer}":
+    "Chuyển giọng nói thành văn bản trên {computer}",
+  "The sound is never saved or sent":
+    "Âm thanh không bao giờ được lưu hay gửi đi",
+  "Off. ChatGPT hears you directly.": "Đang tắt. ChatGPT nghe bạn trực tiếp.",
+  "Off. This ChatGPT model can’t hear you.":
+    "Đang tắt. Mô hình ChatGPT này không nghe được bạn.",
+  "This ChatGPT model can’t hear you":
+    "Mô hình ChatGPT này không nghe được bạn",
+  "Choose another model": "Chọn mô hình khác",
+  "{model} can hear you": "{model} nghe được bạn",
+  "This ChatGPT model can’t hear you. Choose another model, or turn speech into text on this computer.":
+    "Mô hình ChatGPT này không nghe được bạn. Chọn mô hình khác, hoặc chuyển giọng nói thành văn bản trên máy tính này.",
+  "Speech is turned into text on {computer}. The sound is never saved or sent.":
+    "Giọng nói được chuyển thành văn bản trên {computer}. Âm thanh không bao giờ được lưu hay gửi đi.",
+  "Search {count} languages": "Tìm trong {count} ngôn ngữ",
+  "Search languages": "Tìm ngôn ngữ",
+  "Switches as you do": "Tự đổi theo ngôn ngữ bạn nói",
+  "Typing only": "Chỉ gõ được",
+  "No language with that name.": "Không có ngôn ngữ nào tên đó.",
+  "Moving, sending, buying, deleting or recording.":
+    "Khi di chuyển, gửi, mua, xóa hoặc ghi lại.",
+  "Moving, sending, buying, deleting": "Di chuyển, gửi, mua, xóa",
+  "Every click and keystroke": "Mọi cú nhấp và phím bấm",
+  "Slower. You approve each step.": "Chậm hơn. Bạn duyệt từng bước.",
+  Never: "Không bao giờ",
+  "Never asks": "Không bao giờ hỏi",
+  "Opensky acts without checking with you.":
+    "Opensky hành động mà không hỏi lại bạn.",
+  "A wrong click could send, buy or delete something. Stop still works at any time.":
+    "Nhấp nhầm có thể gửi, mua hoặc xóa thứ gì đó. Bạn vẫn có thể Dừng bất cứ lúc nào.",
+  "You can always say or press Stop.":
+    "Bạn luôn có thể nói “Dừng” hoặc nhấn Dừng.",
+  "The test stays on {computer}.": "Bài kiểm tra chỉ diễn ra trên {computer}.",
+  "Check my computer": "Kiểm tra máy tính của tôi",
+  "Computer check": "Kiểm tra máy tính",
+  Check: "Cần kiểm tra",
+  Skipped: "Đã bỏ qua",
+  "Screen capture": "Chụp màn hình",
+  "The test picture was discarded.": "Ảnh kiểm tra đã bị loại bỏ.",
+  "One window only is on. Screen test skipped.":
+    "“Chỉ một cửa sổ” đang bật. Đã bỏ qua kiểm tra màn hình.",
+  "Turn on screen access and reopen Opensky.":
+    "Bật quyền truy cập màn hình rồi mở lại Opensky.",
+  Display: "Màn hình hiển thị",
+  "Check your display selection in More.":
+    "Kiểm tra lựa chọn màn hình hiển thị trong mục Thêm.",
+  "This desktop can’t report keyboard focus.":
+    "Môi trường desktop này không báo được tiêu điểm bàn phím.",
+  "Keyboard focus": "Tiêu điểm bàn phím",
+  "The active window was identified.": "Đã nhận diện cửa sổ đang hoạt động.",
+  "Check input access and focus a window.":
+    "Kiểm tra quyền nhập liệu và chọn một cửa sổ.",
+  Pointer: "Con trỏ",
+  "Position checked without clicking.": "Đã kiểm tra vị trí mà không nhấp.",
+  "Move the pointer onto the selected display.":
+    "Di chuyển con trỏ tới màn hình hiển thị đã chọn.",
+  "Check microphone access.": "Kiểm tra quyền truy cập micrô.",
+  "Online voice was not tested.": "Chưa kiểm tra giọng nói trực tuyến.",
+  "Local speech is ready.": "Nhận dạng giọng nói trên máy đã sẵn sàng.",
+  "Check local speech setup.":
+    "Kiểm tra thiết lập nhận dạng giọng nói trên máy.",
+  "No typing, clicks or recording. Results stay on {computer}.":
+    "Không gõ, nhấp hay ghi âm. Kết quả chỉ ở trên {computer}.",
+  "Stop the current task and check again.":
+    "Dừng tác vụ hiện tại rồi kiểm tra lại.",
+  "One window only": "Chỉ một cửa sổ",
+  "Focus the window, open the bar with your shortcut and type “use this window”.":
+    "Chọn cửa sổ, mở thanh lệnh bằng phím tắt của bạn và gõ “use this window”.",
+  "Keep other windows out of view.": "Giữ các cửa sổ khác ngoài tầm nhìn.",
+  "Using this window only.": "Chỉ dùng cửa sổ này.",
+  "Type your request while One window only is on.":
+    "Hãy gõ yêu cầu khi “Chỉ một cửa sổ” đang bật.",
+  "Turn on One window only in Settings → More.":
+    "Bật “Chỉ một cửa sổ” trong Cài đặt → Thêm.",
+  "One window only allows typing, navigation keys and verified buttons.":
+    "“Chỉ một cửa sổ” chỉ cho phép gõ, dùng phím điều hướng và các nút đã xác minh.",
+  "Type “use this window” or “check my computer”.":
+    "Gõ “use this window” hoặc “check my computer”.",
+  "Type computer commands in the bar.": "Gõ lệnh máy tính trong thanh lệnh.",
+  "Workflow learning is unavailable in One window only.":
+    "Không thể học quy trình khi bật “Chỉ một cửa sổ”.",
+  "I couldn’t confirm the scroll. Check whether you reached the edge or move the pointer over the list.":
+    "Tôi không xác nhận được thao tác cuộn. Kiểm tra xem bạn đã tới mép chưa hoặc di chuyển con trỏ lên danh sách.",
+  "Check the text in the field before typing again. I couldn’t confirm it appeared.":
+    "Kiểm tra văn bản trong ô trước khi gõ lại. Tôi không xác nhận được là nó đã hiện.",
+  "Check which field has the keyboard before pressing the key again.":
+    "Kiểm tra ô nào đang nhận bàn phím trước khi nhấn phím lại.",
+  "The control didn’t confirm its new state. Check it before clicking again.":
+    "Nút điều khiển chưa xác nhận trạng thái mới. Kiểm tra lại trước khi nhấp tiếp.",
+  "Check whether the app opened behind another window.":
+    "Kiểm tra xem ứng dụng có mở phía sau cửa sổ khác không.",
+  "Look again only checks the result.": "“Xem lại” chỉ kiểm tra kết quả.",
+  "Scroll sent": "Đã gửi lệnh cuộn",
+  "Testing…": "Đang kiểm tra…",
+  "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Opensky.":
+    "Môi trường desktop của bạn không cho ứng dụng đặt phím tắt này. Hãy thêm phím tắt mở Opensky trong cài đặt bàn phím của nó.",
+  "Opens and hides Opensky from any app.":
+    "Mở và ẩn Opensky từ bất kỳ ứng dụng nào.",
+  "What you can say": "Những gì bạn có thể nói",
+  "Quick commands that skip your AI": "Lệnh nhanh không qua AI của bạn",
+  Instructions: "Chỉ dẫn",
+  "How Opensky should work with you": "Cách Opensky nên làm việc với bạn",
+  "Pause when I move the mouse": "Tạm dừng khi tôi di chuột",
+  Easily: "Nhạy",
+  Less: "Kém nhạy",
+  "Slower mouse": "Chuột chậm hơn",
+  "So you can follow along": "Để bạn theo dõi kịp",
+  "Share button names": "Chia sẻ tên nút",
+  "Helps your AI find things. Names can include private text.":
+    "Giúp AI của bạn tìm mọi thứ. Tên có thể chứa văn bản riêng tư.",
+  Updates: "Cập nhật",
+  "Set up again": "Thiết lập lại",
+  "These happen right away, without your AI.":
+    "Các lệnh này chạy ngay, không qua AI của bạn.",
+  "For example: use metric units, and keep emails short.":
+    "Ví dụ: dùng đơn vị hệ mét và viết email ngắn gọn.",
+  "Sent to {service} with your requests. Don’t put passwords here.":
+    "Được gửi tới {service} cùng yêu cầu của bạn. Đừng đặt mật khẩu ở đây.",
+  Save: "Lưu",
+  "Check every day": "Kiểm tra mỗi ngày",
+  "Opensky keeps itself up to date": "Opensky tự duy trì bản mới nhất",
+  "Once a day, it gets new versions from GitHub and installs them when you quit. GitHub sees your internet address, but nothing you say or do.":
+    "Mỗi ngày một lần, nó lấy phiên bản mới từ GitHub và cài khi bạn thoát. GitHub thấy địa chỉ internet của bạn, nhưng không thấy những gì bạn nói hay làm.",
+  "This copy can’t update itself. Download the new one.":
+    "Bản này không tự cập nhật được. Hãy tải xuống bản mới.",
+  "Update automatically": "Tự động cập nhật",
+  "Restart to update": "Khởi động lại để cập nhật",
+  "Opensky checks for updates": "Opensky kiểm tra bản cập nhật",
+  "Once a day, it asks GitHub if there’s a new version. GitHub sees your internet address, but nothing you say or do.":
+    "Mỗi ngày một lần, nó hỏi GitHub xem có phiên bản mới không. GitHub thấy địa chỉ internet của bạn, nhưng không thấy những gì bạn nói hay làm.",
+  "Keep on": "Giữ bật",
+  "Turn off": "Tắt",
+  "Check now": "Kiểm tra ngay",
+  "switching keyboards": "chuyển bộ gõ",
+  "Hold Control, Option or Command and press another key with it.":
+    "Giữ Control, Option hoặc Command rồi nhấn thêm một phím khác.",
+  "{app} already uses this one. Pick another.":
+    "{app} đã dùng phím này. Chọn phím khác.",
+  "Another app already uses this one. Pick another.":
+    "Một ứng dụng khác đã dùng phím này. Chọn phím khác.",
+  "Keep {keys}": "Giữ {keys}",
+  "Press the keys you want": "Nhấn tổ hợp phím bạn muốn",
+  "Use Control, Option or Command with another key.":
+    "Dùng Control, Option hoặc Command cùng một phím khác.",
+  "Use Ctrl or Alt with another key.": "Dùng Ctrl hoặc Alt cùng một phím khác.",
+  Back: "Quay lại",
+  "Step {now} of {total}": "Bước {now} / {total}",
+  "Your computer, by voice": "Máy tính của bạn, bằng giọng nói",
+  "Say what you want, or type it. Opensky sees your screen and does the clicking.":
+    "Nói điều bạn muốn, hoặc gõ ra. Opensky nhìn màn hình của bạn và nhấp thay bạn.",
+  "Set up Opensky": "Thiết lập Opensky",
+  "Voice needs one more step": "Giọng nói cần thêm một bước nữa",
+  "Open the guide": "Mở hướng dẫn",
+  "Type for now": "Tạm thời gõ",
+  "The microphone is off": "Micrô đang tắt",
+  "Microphone is off": "Micrô đang tắt",
+  "Wrong button? Easy to fix. macOS only asks once, so the switch is now in System Settings. Opensky takes you straight to it.":
+    "Nhấn nhầm nút? Dễ sửa thôi. macOS chỉ hỏi một lần, nên công tắc giờ nằm trong Cài đặt hệ thống. Opensky sẽ đưa bạn tới thẳng đó.",
+  "Windows keeps the switch in Settings. Opensky takes you straight to it.":
+    "Windows để công tắc trong Cài đặt. Opensky sẽ đưa bạn tới thẳng đó.",
+  "Let Opensky hear you": "Để Opensky nghe được bạn",
+  "Press the button, then choose Allow when your Mac asks. Your speech turns into text right on this Mac.":
+    "Nhấn nút, rồi chọn Cho phép khi Mac hỏi. Giọng nói của bạn được chuyển thành văn bản ngay trên Mac này.",
+  "Press the button and start talking. Your speech turns into text right on this computer.":
+    "Nhấn nút và bắt đầu nói. Giọng nói của bạn được chuyển thành văn bản ngay trên máy tính này.",
+  "Continue without voice": "Tiếp tục không dùng giọng nói",
+  "Open Microphone Settings": "Mở Cài đặt micrô",
+  "Things you can say": "Những điều bạn có thể nói",
+  "Say {phrase}": "Nói {phrase}",
+  "Type {phrase}": "Gõ {phrase}",
+  "Go ahead. It’s listening.": "Cứ nói đi. Nó đang nghe.",
+  Skip: "Bỏ qua",
+  "Nothing yet. Check that the right microphone is selected, or skip this.":
+    "Chưa nghe thấy gì. Kiểm tra xem đã chọn đúng micrô chưa, hoặc bỏ qua bước này.",
+  "Choose your AI": "Chọn AI của bạn",
+  "It reads your screen and works out the steps. You can switch any time.":
+    "Nó đọc màn hình của bạn và tính các bước cần làm. Bạn có thể đổi bất cứ lúc nào.",
+  "Use ChatGPT": "Dùng ChatGPT",
+  "Sign in with the account you have. Requests count toward your plan.":
+    "Đăng nhập bằng tài khoản bạn đang có. Các yêu cầu sẽ tính vào gói của bạn.",
+  "Best for most people": "Tốt nhất cho hầu hết mọi người",
+  "Keep it on {computer}": "Chỉ dùng trên {computer}",
+  "Use an API key": "Dùng khóa API",
+  "Connect your own server": "Kết nối máy chủ của riêng bạn",
+  "On your network or online, if it’s OpenAI compatible.":
+    "Trên mạng của bạn hoặc trực tuyến, miễn là tương thích OpenAI.",
+  "Keep {service}": "Tiếp tục dùng {service}",
+  "Decide later": "Quyết định sau",
+  "Only when it matters": "Chỉ khi quan trọng",
+  "Click “{name}”?": "Nhấp “{name}”?",
+  "Double-click “{name}”?": "Nhấp đúp “{name}”?",
+  "Right-click “{name}”?": "Nhấp chuột phải “{name}”?",
+  "Opensky will press {keys} in {app}.": "Opensky sẽ nhấn {keys} trong {app}.",
+  "Opensky will press {keys}.": "Opensky sẽ nhấn {keys}.",
+  "Opensky will click “{name}” in {app}.":
+    "Opensky sẽ nhấp “{name}” trong {app}.",
+  "Opensky will click “{name}”.": "Opensky sẽ nhấp “{name}”.",
+  "Opensky can’t read what this button does. Check the picture first.":
+    "Opensky không đọc được nút này làm gì. Hãy xem hình trước.",
+  "Pay for this?": "Thanh toán khoản này?",
+  "Don’t pay": "Không thanh toán",
+  "Delete this?": "Xóa mục này?",
+  "Keep it": "Giữ lại",
+  "Send this?": "Gửi nội dung này?",
+  "Don’t send": "Không gửi",
+  "Run this command?": "Chạy lệnh này?",
+  "Don’t run": "Không chạy",
+  "Move or rename this?": "Di chuyển hoặc đổi tên mục này?",
+  "Record your screen for {seconds} seconds?":
+    "Quay màn hình của bạn trong {seconds} giây?",
+  "Video only, no sound. It saves to your Movies folder.":
+    "Chỉ có hình, không có tiếng. Video sẽ lưu vào thư mục “Phim” của bạn.",
+  "Video only, no sound. It saves to your Videos folder.":
+    "Chỉ có hình, không có tiếng. Video sẽ lưu vào thư mục “Video” của bạn.",
+  "Copy a picture of your screen?": "Sao chép ảnh màn hình của bạn?",
+  "It replaces what’s on your clipboard.":
+    "Nội dung này sẽ thay thế nội dung đang có trong bộ nhớ tạm.",
+  "Type this?": "Nhập nội dung này?",
+  "Press {keys}?": "Nhấn {keys}?",
+  "In {app}.": "Trong {app}.",
+  "This can give access or accept terms.":
+    "Thao tác này có thể cấp quyền truy cập hoặc chấp nhận điều khoản.",
+  "Click here?": "Bấm vào đây?",
+  Allow: "Cho phép",
+  "{keys} allows. Esc cancels.": "{keys} để cho phép. Esc để hủy.",
+  "Waiting for you": "Đang chờ bạn phản hồi",
+  "Scroll to the end first": "Hãy cuộn xuống cuối trước",
+  "Scroll to the end first, or press {keys}":
+    "Hãy cuộn xuống cuối trước, hoặc nhấn {keys}",
+  "Starting voice…": "Đang khởi động giọng nói…",
+  "Part of Opensky’s voice is missing. Install Opensky again to use it. You can still type.":
+    "Thiếu một phần tính năng giọng nói của Opensky. Hãy cài lại Opensky để dùng tính năng này. Bạn vẫn có thể nhập chữ.",
+  "Voice couldn’t start. Try again, or reopen Opensky. You can still type.":
+    "Giọng nói không khởi động được. Hãy thử lại hoặc mở lại Opensky. Bạn vẫn có thể nhập chữ.",
+  "Voice stopped unexpectedly. Try again.":
+    "Giọng nói đã dừng bất ngờ. Hãy thử lại.",
+  "Your computer’s memory is full. Close some apps or browser tabs, then try again.":
+    "Bộ nhớ máy tính của bạn đã đầy. Hãy đóng bớt ứng dụng hoặc thẻ trình duyệt rồi thử lại.",
+  "Unknown connection.": "Kết nối không xác định.",
+  "Use a locally installed model.": "Hãy dùng mô hình đã cài trên máy này.",
+  "Select a supported Gemini Live model.":
+    "Hãy chọn một mô hình Gemini Live được hỗ trợ.",
+  "Select an available ChatGPT vision model in Settings.":
+    "Hãy chọn trong Cài đặt một mô hình ChatGPT có khả năng xem màn hình.",
+  "Choose Vercel AI Gateway for this key.":
+    "Hãy chọn Vercel AI Gateway cho khóa này.",
+  "Use a Vercel AI Gateway API key.":
+    "Hãy dùng khóa API của Vercel AI Gateway.",
+  "Choose OpenRouter for this key.": "Hãy chọn OpenRouter cho khóa này.",
+  "Choose OpenAI for this key.": "Hãy chọn OpenAI cho khóa này.",
+  "Choose Google for this key.": "Hãy chọn Google cho khóa này.",
+  "Use an OpenRouter key beginning with sk-or-.":
+    "Hãy dùng khóa OpenRouter bắt đầu bằng sk-or-.",
+  "Use a Gemini API key from Google AI Studio.":
+    "Hãy dùng khóa API Gemini lấy từ Google AI Studio.",
+  "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY.":
+    "Hãy mở khóa kho khóa của hệ thống hoặc đặt cả OPENSKY_CUSTOM_BASE_URL và OPENSKY_CUSTOM_API_KEY.",
+  "Choose TrustedRouter for this key.": "Hãy chọn TrustedRouter cho khóa này.",
+  "Try scroll, screenshot, open or label.":
+    "Hãy thử scroll, screenshot, open hoặc label.",
+  "Paused · You took control": "Đã tạm dừng · Bạn đã tự điều khiển",
+  "Paused · The pointer moved off target":
+    "Đã tạm dừng · Con trỏ đã rời khỏi mục tiêu",
+  "Paused · Click the window you want to use, then try again.":
+    "Đã tạm dừng · Hãy bấm vào cửa sổ bạn muốn dùng rồi thử lại.",
+  "Paused · Another action is pending.":
+    "Đã tạm dừng · Một thao tác khác đang chờ xử lý.",
+  "Paused · That action had no visible effect.":
+    "Đã tạm dừng · Thao tác đó không tạo thay đổi nào nhìn thấy được.",
+  "Paused · Couldn’t confirm this button. No second click was sent.":
+    "Đã tạm dừng · Không xác nhận được nút này nên không bấm lần thứ hai.",
+  "Paused · The target changed. Ask again.":
+    "Đã tạm dừng · Mục tiêu đã thay đổi. Hãy yêu cầu lại.",
+  "Paused. Ask to continue.": "Đã tạm dừng. Hãy yêu cầu để tiếp tục.",
+  "Paused a repeated action. Ask to continue.":
+    "Đã tạm dừng một thao tác lặp lại. Hãy yêu cầu để tiếp tục.",
+  "Paused · This is taking a while. Check the screen, then carry on if it’s going well.":
+    "Đã tạm dừng · Việc này đang mất khá nhiều thời gian. Hãy kiểm tra màn hình, rồi tiếp tục nếu mọi thứ đang ổn.",
+  "Paused · GNOME couldn’t confirm your keyboard layout.":
+    "Đã tạm dừng · GNOME không xác nhận được bố cục bàn phím của bạn.",
+  "Focus a window before opening Opensky.":
+    "Hãy chọn một cửa sổ trước khi mở Opensky.",
+  "Use one active display on niri or Sway.":
+    "Hãy chỉ bật một màn hình trên niri hoặc Sway.",
+  "Check your niri or Sway session.":
+    "Hãy kiểm tra phiên niri hoặc Sway của bạn.",
+  "Cannot read the Wayland session.": "Không đọc được phiên Wayland.",
+  "Display changed. Ask again.": "Màn hình đã thay đổi. Hãy yêu cầu lại.",
+  Marked: "Đã đánh dấu",
+  "Say or type “click 1” or “hide numbers”.":
+    "Nói hoặc nhập “click 1” hoặc “hide numbers”.",
+  "Numbers hidden.": "Đã ẩn các số.",
+  "No matching number. Try “show numbers”.":
+    "Không có số nào khớp. Hãy thử “show numbers”.",
+  "No supported controls found in the active window.":
+    "Không tìm thấy nút điều khiển được hỗ trợ nào trong cửa sổ đang hoạt động.",
+  "Stop live sharing before showing numbers.":
+    "Hãy dừng chia sẻ trực tiếp trước khi hiển thị các số.",
+  Language: "Ngôn ngữ",
+  "OpenAI-compatible API": "API tương thích với OpenAI",
+  "These steps came back as text and didn’t run. Choose a model that supports native tool calls.":
+    "Các bước này được trả về dạng văn bản nên chưa chạy. Hãy chọn mô hình hỗ trợ gọi công cụ gốc.",
+  "Allow Accessibility to click and type.":
+    "Hãy cho phép quyền Trợ năng để bấm và nhập chữ.",
+  "Standard apps only. Windows protects elevated windows.":
+    "Chỉ dùng được với ứng dụng thông thường. Windows bảo vệ các cửa sổ chạy với quyền quản trị.",
+  "Microphone access is restricted by this Mac’s policy.":
+    "Quyền truy cập micrô bị giới hạn bởi chính sách của máy Mac này.",
+  "Turn on Opensky in System Settings → Privacy & Security → Microphone. Then quit and reopen Opensky.":
+    "Hãy bật Opensky trong Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Micrô. Sau đó thoát và mở lại Opensky.",
+  "Install python3 and recheck.": "Hãy cài python3 rồi kiểm tra lại.",
+  "Use GNOME, Hyprland or an X11 session.":
+    "Hãy dùng phiên GNOME, Hyprland hoặc X11.",
+  "Choose a display and turn on “Allow Remote Interaction”.":
+    "Hãy chọn một màn hình và bật “Cho phép tương tác từ xa”.",
+  "Uses the same GNOME permission as desktop control.":
+    "Dùng cùng quyền GNOME như tính năng điều khiển màn hình nền.",
+  "Hyprland tools found. Use one display.":
+    "Đã tìm thấy công cụ Hyprland. Hãy chỉ dùng một màn hình.",
+  "X11 input via xdotool.": "Nhập liệu X11 qua xdotool.",
+  "Install grim to capture your display.":
+    "Hãy cài grim để chụp màn hình của bạn.",
+  "Drag to move Opensky": "Kéo để di chuyển Opensky",
+  "Ask Opensky…": "Hỏi Opensky…",
+  Command: "Lệnh",
+  Settings: "Cài đặt",
+  Close: "Đóng",
+  "Close setup": "Đóng phần thiết lập",
+  Stop: "Dừng",
+  Model: "Mô hình",
+  Microphone: "Micrô",
+  Continue: "Tiếp tục",
+  "Start listening": "Bắt đầu nghe",
+  Cancel: "Hủy",
+  "whisper-server at {url} timed out. Wait for the model to load, then refresh.":
+    "whisper-server tại {url} đã hết thời gian chờ. Hãy đợi mô hình tải xong rồi làm mới.",
+  "Cannot reach whisper-server at {url}. Start it on this computer. You can still type.":
+    "Không kết nối được tới whisper-server tại {url}. Hãy khởi động nó trên máy này. Bạn vẫn có thể nhập chữ.",
+  "The service at {url} did not report ready. Check the whisper-server port and model.":
+    "Dịch vụ tại {url} chưa báo sẵn sàng. Hãy kiểm tra cổng và mô hình của whisper-server.",
+  "Choose a model first.": "Hãy chọn một mô hình trước.",
+  Listening: "Đang nghe",
+  Working: "Đang xử lý",
+  "Quit Opensky": "Thoát Opensky",
+  "Opensky · Sharing screen and microphone":
+    "Opensky · Đang chia sẻ màn hình và micrô",
+  "Opensky · Listening": "Opensky · Đang nghe",
+  "Opensky · Working": "Opensky · Đang xử lý",
+  "Listening…": "Đang nghe…",
+  "Whisper didn’t recognize a command. Try again or type it.":
+    "Whisper không nhận ra lệnh. Hãy thử lại hoặc nhập lệnh.",
+  Done: "Xong",
+  "Screenshot copied": "Đã sao chép ảnh chụp màn hình",
+  "Connecting to ChatGPT…": "Đang kết nối tới ChatGPT…",
+  "Gemini isn’t available in your location. Choose another AI.":
+    "Gemini không khả dụng ở vị trí của bạn. Hãy chọn AI khác.",
+  "OpenAI isn’t available in your location. Choose another AI.":
+    "OpenAI không khả dụng ở vị trí của bạn. Hãy chọn AI khác.",
+  "Vercel needs a payment card on your account before it answers. Add one there, then try again.":
+    "Vercel cần thẻ thanh toán trong tài khoản của bạn thì mới trả lời. Hãy thêm thẻ ở đó rồi thử lại.",
+  "The Gemini Live connection was refused. Check your network or proxy settings.":
+    "Kết nối tới Gemini Live đã bị từ chối. Hãy kiểm tra cài đặt mạng hoặc proxy của bạn.",
+  "Could not reach Gemini Live. Check your network or proxy settings.":
+    "Không kết nối được tới Gemini Live. Hãy kiểm tra cài đặt mạng hoặc proxy của bạn.",
+  "Could not verify the Gemini Live server certificate. Check your device clock or contact your network administrator.":
+    "Không xác minh được chứng chỉ máy chủ Gemini Live. Hãy kiểm tra đồng hồ thiết bị hoặc liên hệ quản trị viên mạng của bạn.",
+  "Gemini Live connection failed. Try again.":
+    "Kết nối Gemini Live thất bại. Hãy thử lại.",
+  "{provider} timed out. Try again.":
+    "{provider} đã hết thời gian chờ. Hãy thử lại.",
+  "The response from {provider} ended early. Check your connection.":
+    "Phản hồi từ {provider} đã kết thúc sớm. Hãy kiểm tra kết nối của bạn.",
+  "Could not resolve {provider}. Check your network and DNS.":
+    "Không phân giải được {provider}. Hãy kiểm tra mạng và DNS của bạn.",
+  "The {provider} connection was refused. Check your network or proxy settings.":
+    "Kết nối tới {provider} đã bị từ chối. Hãy kiểm tra cài đặt mạng hoặc proxy của bạn.",
+  "Could not reach {provider}. Check your network or proxy settings.":
+    "Không kết nối được tới {provider}. Hãy kiểm tra cài đặt mạng hoặc proxy của bạn.",
+  "Could not verify the {provider} server certificate. Check your device clock or contact your network administrator.":
+    "Không xác minh được chứng chỉ máy chủ {provider}. Hãy kiểm tra đồng hồ thiết bị hoặc liên hệ quản trị viên mạng của bạn.",
+  "{provider} request failed. Check your network and API key.":
+    "Yêu cầu tới {provider} thất bại. Hãy kiểm tra mạng và khóa API của bạn.",
+  "OpenAI Realtime connection timed out. Try again.":
+    "Kết nối OpenAI Realtime đã hết thời gian chờ. Hãy thử lại.",
+  "Could not resolve OpenAI Realtime. Check your network and DNS.":
+    "Không phân giải được OpenAI Realtime. Hãy kiểm tra mạng và DNS của bạn.",
+  "Could not reach OpenAI Realtime. Check your network or proxy settings.":
+    "Không kết nối được tới OpenAI Realtime. Hãy kiểm tra cài đặt mạng hoặc proxy của bạn.",
+  "Could not reach ChatGPT. Check your network or proxy settings.":
+    "Không kết nối được tới ChatGPT. Hãy kiểm tra cài đặt mạng hoặc proxy của bạn.",
+  "Codex can’t read its own settings. Correct config.toml in your .codex folder, or use another AI.":
+    "Codex không đọc được cài đặt của chính nó. Hãy sửa config.toml trong thư mục .codex của bạn hoặc dùng AI khác.",
+  "Could not verify the OpenAI Realtime server certificate. Check your device clock or contact your network administrator.":
+    "Không xác minh được chứng chỉ máy chủ OpenAI Realtime. Hãy kiểm tra đồng hồ thiết bị hoặc liên hệ quản trị viên mạng của bạn.",
+  "OpenAI Realtime connection failed. Try again.":
+    "Kết nối OpenAI Realtime thất bại. Hãy thử lại.",
+  "OpenAI Realtime is temporarily unavailable. Try again shortly.":
+    "OpenAI Realtime tạm thời không khả dụng. Hãy thử lại sau ít phút.",
+  "Check your OpenAI API key.": "Hãy kiểm tra khóa API OpenAI của bạn.",
+  "Check your OpenAI API key and access to this Realtime model.":
+    "Hãy kiểm tra khóa API OpenAI của bạn và quyền truy cập mô hình Realtime này.",
+  "OpenAI rate limit or quota reached. Check your usage and try again.":
+    "Đã đạt giới hạn tốc độ hoặc hạn mức của OpenAI. Hãy kiểm tra mức sử dụng rồi thử lại.",
+  "OpenAI Realtime refused the connection.":
+    "OpenAI Realtime đã từ chối kết nối.",
+  "Local Whisper disconnected. Restart whisper-server and try again.":
+    "Whisper trên máy đã ngắt kết nối. Hãy khởi động lại whisper-server rồi thử lại.",
+  "Local speech recognition failed. Check whisper-server.":
+    "Nhận dạng giọng nói trên máy thất bại. Hãy kiểm tra whisper-server.",
+  "Local Whisper took more than {seconds} seconds. Try a shorter command or a smaller Whisper model.":
+    "Whisper trên máy mất hơn {seconds} giây. Hãy thử lệnh ngắn hơn hoặc mô hình Whisper nhỏ hơn.",
+  "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
+    "Mô hình trên máy mất hơn {seconds} giây mới trả lời. Hãy thử mô hình nhỏ hơn hoặc yêu cầu ngắn hơn.",
+  "Whisper has no speech model for this language. Type a command or choose another connection.":
+    "Whisper không có mô hình giọng nói cho ngôn ngữ này. Hãy nhập lệnh hoặc chọn kết nối khác.",
+  "Install a local vision model in Ollama.":
+    "Hãy cài một mô hình thị giác trên máy trong Ollama.",
+  "Start Ollama to list installed models.":
+    "Hãy khởi động Ollama để liệt kê các mô hình đã cài.",
+  "Choose a locally installed Ollama model.":
+    "Hãy chọn một mô hình Ollama đã cài trên máy này.",
+  "Ollama cloud models are disabled in local mode.":
+    "Mô hình đám mây của Ollama bị tắt ở chế độ trên máy.",
+  "This Studio model can’t see the screen. For Qwen4, choose 10 GB Memory Saver or turn it off.":
+    "Mô hình Studio này không xem được màn hình. Với Qwen4, hãy chọn Memory Saver 10 GB hoặc tắt nó đi.",
+  "Choose an installed Ollama model with vision support.":
+    "Hãy chọn một mô hình Ollama đã cài có hỗ trợ thị giác.",
+  "Waiting for a screen image. Retry your request.":
+    "Đang chờ hình ảnh màn hình. Hãy gửi lại yêu cầu của bạn.",
+  "Gemini Live upload stalled. Check your connection.":
+    "Việc tải lên Gemini Live đã bị kẹt. Hãy kiểm tra kết nối của bạn.",
+  "Choose a Gemini Live model in Settings.":
+    "Hãy chọn một mô hình Gemini Live trong Cài đặt.",
+  "Action did not match the spoken command.":
+    "Thao tác không khớp với lệnh đã nói.",
+  "ChatGPT ended the turn during an action.":
+    "ChatGPT đã kết thúc lượt trả lời giữa một thao tác.",
+  "The Studio model changed. Refresh your connection in Settings.":
+    "Mô hình Studio đã thay đổi. Hãy làm mới kết nối của bạn trong Cài đặt.",
+  "MiniCPM is falling behind. Close other models and try again.":
+    "MiniCPM đang xử lý không kịp. Hãy đóng các mô hình khác rồi thử lại.",
+  "Choose an OpenRouter model with audio input in Settings.":
+    "Hãy chọn trong Cài đặt một mô hình OpenRouter có đầu vào âm thanh.",
+  "Couldn’t save your clipboard, so nothing was pasted. Copy something else and try again.":
+    "Không lưu được bộ nhớ tạm của bạn nên chưa dán gì cả. Hãy sao chép nội dung khác rồi thử lại.",
+  "Clipboard changed. Nothing was pasted.":
+    "Bộ nhớ tạm đã thay đổi. Chưa dán gì cả.",
+  "Couldn’t put your clipboard back.":
+    "Không khôi phục lại được bộ nhớ tạm của bạn.",
+  "Opensky could not enable start at login.":
+    "Opensky không bật được tính năng mở khi đăng nhập.",
+  "Opensky could not disable start at login.":
+    "Opensky không tắt được tính năng mở khi đăng nhập.",
+  "Can't verify the display selected in GNOME.":
+    "Không xác minh được màn hình đã chọn trong GNOME.",
+  "Input requires GNOME, Hyprland or an X11 session.":
+    "Nhập liệu cần phiên GNOME, Hyprland hoặc X11.",
+  "Hyprland rejected the action. Check your Hyprland version.":
+    "Hyprland đã từ chối thao tác. Hãy kiểm tra phiên bản Hyprland của bạn.",
+  "Hyprland control currently requires a single active output.":
+    "Điều khiển qua Hyprland hiện cần chỉ một màn hình đang bật.",
+  "Cannot read the Hyprland pointer.": "Không đọc được con trỏ của Hyprland.",
+  "No saved workflows": "Chưa có quy trình đã lưu",
+  "Workflow complete": "Quy trình đã hoàn tất",
+  "Couldn’t confirm the result. Workflow paused.":
+    "Không xác nhận được kết quả. Quy trình đã tạm dừng.",
+  "No current screen. Paused.": "Không thấy màn hình hiện tại. Đã tạm dừng.",
+  "The active window changed.": "Cửa sổ đang hoạt động đã thay đổi.",
+  "The workflow target changed.": "Mục tiêu của quy trình đã thay đổi.",
+  "Expected one matching control in the active window.":
+    "Cần đúng một nút điều khiển khớp trong cửa sổ đang hoạt động.",
+  "Check the workflow name and arguments.":
+    "Hãy kiểm tra tên và các đối số của quy trình.",
+  "Check the workflow JSON.": "Hãy kiểm tra JSON của quy trình.",
+  "Check the saved workflows.": "Hãy kiểm tra các quy trình đã lưu.",
+  "Type changes to saved workflows in the bar.":
+    "Hãy nhập thay đổi đối với quy trình đã lưu vào thanh lệnh.",
+  "Use a short workflow name with letters, numbers or hyphens.":
+    "Hãy dùng tên quy trình ngắn gồm chữ cái, chữ số hoặc dấu gạch ngang.",
+  "This workflow already exists.": "Quy trình này đã tồn tại.",
+  "Workflow not found.": "Không tìm thấy quy trình.",
+  "Specify only a workflow name.": "Chỉ nhập tên quy trình.",
+  "This workflow takes no inputs.": "Quy trình này không nhận đầu vào.",
+  "Expected a local command.": "Bước này chỉ dùng được lệnh có sẵn.",
+  "Unknown workflow step.": "Bước quy trình không xác định.",
+  "Expected a control name up to 96 characters.":
+    "Cần tên nút điều khiển tối đa 96 ký tự.",
+  "Use a separate input such as type {{query}}.":
+    "Hãy đánh dấu vị trí điền nội dung riêng, ví dụ type {{query}}.",
+  "OpenRouter model list unavailable.":
+    "Không lấy được danh sách mô hình OpenRouter.",
+  "TrustedRouter model list unavailable.":
+    "Không lấy được danh sách mô hình TrustedRouter.",
+  "Vercel AI Gateway model list unavailable.":
+    "Không lấy được danh sách mô hình Vercel AI Gateway.",
+  "DeepSeek model list unavailable.":
+    "Không lấy được danh sách mô hình DeepSeek.",
+  "Response interrupted.": "Phản hồi đã bị ngắt.",
+  "Missing local transcript.":
+    "Chưa nhận được kết quả nhận dạng giọng nói trên máy.",
+  "Codex request failed.": "Codex không xử lý được yêu cầu.",
+  "Usage: opensky-cli [--provider <id>] [--model <id>] [--json] [--slow] [request…]":
+    "Cách dùng: opensky-cli [--provider <id>] [--model <id>] [--json] [--slow] [yêu cầu…]",
+  "Runs one request, or reads one request per line from stdin.":
+    "Chạy một yêu cầu, hoặc đọc mỗi dòng một yêu cầu từ stdin.",
+  "Progress goes to stderr and answers to stdout.":
+    "Tiến trình in ra stderr, câu trả lời in ra stdout.",
+  "Model ID. Defaults depend on the provider.":
+    "ID mô hình. Mặc định tùy nhà cung cấp.",
+  "Print NDJSON events on stdout.": "In sự kiện NDJSON ra stdout.",
+  "Move the pointer slowly.": "Di chuyển con trỏ chậm.",
+  "Show this help.": "Hiển thị trợ giúp này.",
+  "Ctrl+C cancels the current request. Press it again to exit.":
+    "Ctrl+C hủy yêu cầu hiện tại. Nhấn lại để thoát.",
+  "Run opensky-cli --help for usage.":
+    "Chạy opensky-cli --help để xem cách dùng.",
+  "No provider configured. Set {variables}, or pass --provider {local}.":
+    "Chưa cấu hình nhà cung cấp. Đặt {variables}, hoặc truyền --provider {local}.",
+  "Unknown provider {id}. Choose {providers}.":
+    "Không rõ nhà cung cấp {id}. Hãy chọn {providers}.",
+  "Set {variable} to use {id}.": "Đặt {variable} để dùng {id}.",
+  "Pass --model with the model ID your gateway uses.":
+    "Truyền --model kèm ID mô hình mà gateway của bạn dùng.",
+  "Acting: {actions}": "Đang thực hiện: {actions}",
+  "Mark: {action}": "Đánh dấu: {action}",
+  "at {x}% across, {y}% down": "ở {x}% chiều ngang, {y}% chiều dọc",
+  "by {dy}": "{dy}",
+  "Model: {model}": "Mô hình: {model}",
+  "Allowed. Waiting until the target is visible and focused again…":
+    "Đã cho phép. Đang chờ mục tiêu hiện lại và được tập trung…",
+  "The target changed after a click. Asking about the rest…":
+    "Mục tiêu đã thay đổi sau cú nhấp. Đang hỏi về phần còn lại…",
+  "Workflows and numbered controls need the desktop app.":
+    "Quy trình và nút điều khiển đánh số cần ứng dụng máy tính.",
+  "Run codex login first.": "Hãy chạy codex login trước.",
+  "Opensky wants to:": "Opensky muốn:",
+  "Type {code} and press Enter to allow, anything else to refuse: ":
+    "Gõ {code} rồi nhấn Enter để cho phép, gõ khác để từ chối: ",
+  "Paused · Clicks and typing need approval in a terminal. Nothing was sent.":
+    "Tạm dừng · Nhấp và gõ phím cần phê duyệt trong terminal. Chưa gửi gì.",
+  "Action cancelled. Nobody answered within 24 seconds.":
+    "Đã hủy thao tác. Không ai trả lời trong 24 giây.",
+  "Action cancelled": "Đã hủy thao tác",
+  "Paused · Can’t check which window has focus here, so this typing can’t be checked.":
+    "Tạm dừng · Không kiểm tra được cửa sổ nào đang tập trung ở đây, nên không kiểm tra được lần gõ này.",
+  "Paused · The target changed after a click. Ask again.":
+    "Tạm dừng · Mục tiêu đã thay đổi sau cú nhấp. Hãy yêu cầu lại.",
+  "Paused · Can’t check which window answered the prompt. Nothing was sent.":
+    "Tạm dừng · Không kiểm tra được cửa sổ nào đã trả lời hộp nhắc. Chưa gửi gì.",
+  "Paused · This could type into the terminal running Opensky. Nothing was sent.":
+    "Tạm dừng · Việc này có thể gõ vào terminal đang chạy Opensky. Chưa gửi gì.",
+  "Windows security software blocked screen capture.":
+    "Phần mềm bảo mật Windows đã chặn chụp màn hình.",
+  "Screen capture requires Hyprland or an X11 session.":
+    "Chụp màn hình cần phiên Hyprland hoặc X11.",
+  "No X11 display. Set DISPLAY to capture.":
+    "Không có màn hình X11. Đặt DISPLAY để chụp.",
+  "Cannot read the X11 screen.": "Không đọc được màn hình X11.",
+  "Cannot read the X11 pointer.": "Không đọc được con trỏ X11.",
+  "Cannot read the pointer.": "Không đọc được con trỏ.",
+  "Windows could not read the pointer.": "Windows không đọc được con trỏ.",
+  "No screen image from PowerShell.":
+    "Không nhận được ảnh màn hình từ PowerShell.",
+  "Invalid crop region.": "Vùng cắt không hợp lệ.",
+  "Unsupported app": "Ứng dụng không được hỗ trợ",
+  "Install {file} to use screen capture.": "Cài {file} để dùng chụp màn hình.",
+  "Screen capture is not supported on {platform}.":
+    "Chụp màn hình không được hỗ trợ trên {platform}.",
+  "Could not open {file}.": "Không mở được {file}.",
+  "Could not open the {name} folder.": "Không mở được thư mục {name}.",
+  "{file} failed. Check your desktop session and permissions.":
+    "{file} chạy thất bại. Kiểm tra phiên máy tính và quyền truy cập.",
+  "Pointer outside the primary display.": "Con trỏ nằm ngoài màn hình chính.",
+  "at {x}, {y}": "ở {x}, {y}",
+  "Then the name of a row": "Rồi nói tên một hàng",
+  "Say a name you see, or “Close”.": "Nói một tên bạn thấy, hoặc “Đóng”.",
+  "Say “Turn off” and the name.": "Nói “Tắt” rồi nói tên.",
+  "Start with “Hey Opensky”": "Bắt đầu bằng “Hey Opensky”",
+  "Say it to begin without touching anything":
+    "Nói câu đó để bắt đầu mà không cần chạm vào gì",
+  "The microphone stays on. Only {computer} listens for it.":
+    "Micrô vẫn bật. Chỉ {computer} lắng nghe câu đó.",
+  "Waiting for “Hey Opensky”": "Đang chờ “Hey Opensky”",
+  "This copy of Opensky came without speech. You can add it with a short guide, or type for now.":
+    "Bản Opensky này không có giọng nói tích hợp. Bạn có thể thêm theo hướng dẫn ngắn, hoặc tạm thời gõ.",
+  "Allow {number}": "Cho phép {number}",
+  "Say “{yes}” or “{no}”": "Nói “{yes}” hoặc “{no}”",
+  "Say “Scroll down” to read on": "Nói “Cuộn xuống” để đọc tiếp",
+  "Numbers need at-spi2-core, python3-dbus and python3-xlib. Install them, then try again.":
+    "Đánh số cần at-spi2-core, python3-dbus và python3-xlib. Hãy cài chúng rồi thử lại.",
+  "This desktop can’t show numbers yet. Say what to click instead.":
+    "Màn hình này chưa hiện được số. Hãy nói thứ cần bấm thay vào đó.",
+  "Button names": "Tên nút",
+  "Opensky can number buttons.": "Opensky có thể đánh số các nút.",
+  "Install at-spi2-core, python3-dbus and python3-xlib.":
+    "Hãy cài at-spi2-core, python3-dbus và python3-xlib.",
+  "Pass --provider with a provider ID.":
+    "Truyền --provider kèm ID nhà cung cấp.",
+  "Pass --model with a model ID.": "Truyền --model kèm ID mô hình.",
 };
 
 const translations = {
   __proto__: null,
   ko: korean,
+  vi: vietnamese,
   "zh-Hans": simplifiedChinese,
   "zh-Hant": traditionalChinese,
 };
 
 function language(locale) {
   if (/^ko(?:[-_]|$)/i.test(locale)) return "ko";
+  if (/^vi(?:[-_]|$)/i.test(locale)) return "vi";
   if (!/^zh(?:[-_]|$)/i.test(locale)) return "en";
   // A script subtag takes precedence over the region (e.g. zh-Hans-HK).
   return /^zh[-_](?:Hant|TW|HK|MO)(?:[-_]|$)/i.test(locale)
@@ -3346,6 +4748,7 @@ if (typeof module !== "undefined")
     translateDocument,
     tables: {
       ko: korean,
+      vi: vietnamese,
       "zh-Hans": simplifiedChinese,
       "zh-Hant": traditionalChinese,
     },

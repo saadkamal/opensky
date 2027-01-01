@@ -23,7 +23,15 @@ function run(file, args, signal) {
         if (!error) return resolve(out);
         if (signal?.aborted) return reject(Error("Cancelled"));
         if (error.code === "ENOENT")
-          return reject(Error("Install " + file + " to use screen capture."));
+          return reject(
+            Object.assign(
+              Error("Install " + file + " to use screen capture."),
+              {
+                template: "Install {file} to use screen capture.",
+                values: { file },
+              },
+            ),
+          );
         // PowerShell can include script text in stderr. Only use its error ID.
         if (
           file === "powershell.exe" &&
@@ -35,7 +43,16 @@ function run(file, args, signal) {
             Error("Windows security software blocked screen capture."),
           );
         reject(
-          Error(file + " failed. Check your desktop session and permissions."),
+          Object.assign(
+            Error(
+              file + " failed. Check your desktop session and permissions.",
+            ),
+            {
+              template:
+                "{file} failed. Check your desktop session and permissions.",
+              values: { file },
+            },
+          ),
         );
       },
     );
@@ -442,7 +459,13 @@ function createScreen({
     return env.HYPRLAND_INSTANCE_SIGNATURE
       ? hyprland(exec, env)
       : x11(exec, env);
-  throw Error("Screen capture is not supported on " + platform + ".");
+  throw Object.assign(
+    Error("Screen capture is not supported on " + platform + "."),
+    {
+      template: "Screen capture is not supported on {platform}.",
+      values: { platform },
+    },
+  );
 }
 
 module.exports = { createScreen, fit, region, run };

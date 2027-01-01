@@ -11,9 +11,11 @@ const files = (dir, type) =>
     .filter((name) => name.endsWith(type))
     .map((name) => path.join(dir, name));
 // These files are read by people who change the app, not by its users.
-const scripts = [...files("", ".js"), ...files("controls", ".js")].filter(
-  (name) => name !== "i18n.js",
-);
+const scripts = [
+  ...files("", ".js"),
+  ...files("controls", ".js"),
+  ...files("headless", ".js"),
+].filter((name) => name !== "i18n.js");
 
 function walk(node, visit, parent) {
   if (!node || typeof node.type !== "string") return;

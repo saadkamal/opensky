@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const tty = require("node:tty");
 const { randomInt } = require("node:crypto");
 const { createInterface } = require("node:readline");
+const { translate } = require("../i18n");
 
 function openTerminal(file = "/dev/tty") {
   let fd;
@@ -44,11 +45,14 @@ const quote = (text) =>
 const pointer = (a) => a === "move" || a.includes("click") || a === "scroll";
 
 // Only the fields the runner uses for this action, already validated.
-function describe({ action, x, y, dy, text }) {
+function describe({ action, x, y, dy, text }, locale = "en") {
+  const tr = (message, values) => translate(locale, message, values);
   return [
     action.replaceAll("_", " "),
-    pointer(action) && x != null && `at ${x / 10}% across, ${y / 10}% down`,
-    action === "scroll" && `by ${dy}`,
+    pointer(action) &&
+      x != null &&
+      tr("at {x}% across, {y}% down", { x: x / 10, y: y / 10 }),
+    action === "scroll" && tr("by {dy}", { dy }),
     ["type", "press", "open", "label"].includes(action) && quote(text),
   ]
     .filter(Boolean)
@@ -91,7 +95,9 @@ function answer(lines, signal) {
 function terminalApprover({
   open = openTerminal,
   code = () => String(randomInt(1000, 10000)),
+  locale = "en",
 } = {}) {
+  const tr = (text, values) => translate(locale, text, values);
   return async function approve(steps, signal) {
     // A cancelled batch must not show its prompt over the next request's.
     if (signal?.aborted) throw Error("Cancelled");
@@ -104,9 +110,14 @@ function terminalApprover({
     const lines = createInterface({ input: terminal.input, terminal: false });
     try {
       terminal.write(
-        "\nOpensky wants to:\n" +
-          steps.map((s) => "  " + describe(s) + "\n").join("") +
-          `Type ${expected} and press Enter to allow, anything else to refuse: `,
+        "\n" +
+          tr("Opensky wants to:") +
+          "\n" +
+          steps.map((s) => "  " + describe(s, locale) + "\n").join("") +
+          tr(
+            "Type {code} and press Enter to allow, anything else to refuse: ",
+            { code: expected },
+          ),
       );
       const reply = await answer(lines, signal);
       if (reply === null)
