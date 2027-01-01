@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
-const { linux, chord } = require("../app/linux");
+const { linux, chord, passwordStore } = require("../app/linux");
 const hypr = {
   HYPRLAND_INSTANCE_SIGNATURE: "test",
   WAYLAND_DISPLAY: "wayland-1",
@@ -624,3 +624,66 @@ test(
     }
   },
 );
+test("Linux window managers use a running Secret Service or KWallet backend", () => {
+  const names = (list) => () =>
+    list.map((n) => `      string "${n}"`).join("\n");
+  assert.equal(
+    passwordStore(
+      { XDG_CURRENT_DESKTOP: "i3" },
+      ["opensky"],
+      names(["org.freedesktop.DBus", "org.freedesktop.secrets"]),
+    ),
+    "gnome-libsecret",
+  );
+  assert.equal(
+    passwordStore(
+      { XDG_CURRENT_DESKTOP: "Hyprland" },
+      ["opensky"],
+      names(["org.kde.kwalletd6"]),
+    ),
+    "kwallet6",
+  );
+  assert.equal(
+    passwordStore(
+      { XDG_CURRENT_DESKTOP: "sway" },
+      ["opensky"],
+      names(["org.kde.kwalletd5"]),
+    ),
+    "kwallet5",
+  );
+  assert.equal(
+    passwordStore(
+      { XDG_CURRENT_DESKTOP: "i3" },
+      ["opensky"],
+      names(["org.freedesktop.DBus"]),
+    ),
+    null,
+  );
+  assert.equal(
+    passwordStore({ XDG_CURRENT_DESKTOP: "i3" }, ["opensky"], () => {
+      throw Error("no dbus");
+    }),
+    null,
+  );
+  for (const desktop of ["GNOME", "ubuntu:GNOME", "KDE", "XFCE", "X-Cinnamon"])
+    assert.equal(
+      passwordStore({ XDG_CURRENT_DESKTOP: desktop }, ["opensky"], assert.fail),
+      null,
+    );
+  assert.equal(
+    passwordStore(
+      { XDG_CURRENT_DESKTOP: "i3", KDE_FULL_SESSION: "true" },
+      ["opensky"],
+      assert.fail,
+    ),
+    null,
+  );
+  for (const argv of [
+    ["opensky", "--password-store=basic"],
+    ["opensky", "--password-store", "kwallet6"],
+  ])
+    assert.equal(
+      passwordStore({ XDG_CURRENT_DESKTOP: "i3" }, argv, assert.fail),
+      null,
+    );
+});
