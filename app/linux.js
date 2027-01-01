@@ -5,7 +5,7 @@ const { join } = require("node:path");
 const { gnome, isGnomeWayland } = require("./gnome");
 const { normalizeShortcut } = require("./commands");
 const { plainKeys } = require("./input-method");
-const { waylandCommands, scrollSteps } = require("./wayland");
+const { waylandCommands, scrollSteps, scrollDeltas } = require("./wayland");
 const { keyTaker } = require("./x11-focus");
 const { spareKeys } = require("./x11-keys");
 const { x11Bare } = require("./x11-pointer");
@@ -536,8 +536,10 @@ function linux(env = process.env, exec = run, keys = spareKeys({ env })) {
       supported();
       if (!dy) return;
       const steps = scrollSteps(dy);
-      if (hypr) await exec("wlrctl", ["pointer", "scroll", String(steps), "0"]);
-      else
+      if (hypr) {
+        for (const distance of scrollDeltas(dy))
+          await exec("wlrctl", ["pointer", "scroll", String(distance), "0"]);
+      } else
         await exec("xdotool", [
           "click",
           "--clearmodifiers",

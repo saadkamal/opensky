@@ -302,8 +302,29 @@ test("Hyprland dispatch accepts integer coordinates only and keeps text on stdin
     ],
     ["wlrctl", ["pointer", "click", "left"]],
     ["wlrctl", ["pointer", "click", "left"]],
-    ["wlrctl", ["pointer", "scroll", "-6", "0"]],
+    ["wlrctl", ["pointer", "scroll", "-15", "0"]],
+    ["wlrctl", ["pointer", "scroll", "-15", "0"]],
+    ["wlrctl", ["pointer", "scroll", "-15", "0"]],
+    ["wlrctl", ["pointer", "scroll", "-15", "0"]],
+    ["wlrctl", ["pointer", "scroll", "-15", "0"]],
+    ["wlrctl", ["pointer", "scroll", "-15", "0"]],
   ]);
+});
+test("Hyprland scroll sends one 15 unit wheel event per step", async () => {
+  const calls = [];
+  const driver = linux(hypr, async (...args) => {
+    calls.push(args);
+    return "ok";
+  });
+  await driver.scroll(600);
+  await driver.scroll(-250);
+  await driver.scroll(0);
+  const events = (distance, count) =>
+    Array.from({ length: count }, () => [
+      "wlrctl",
+      ["pointer", "scroll", String(distance), "0"],
+    ]);
+  assert.deepEqual(calls, [...events(15, 6), ...events(-15, 3)]);
 });
 test("X11 uses xdotool, other Wayland compositors never fall through to X11 input", async () => {
   const calls = [];

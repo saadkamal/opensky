@@ -171,7 +171,11 @@ test("scroll and screenshot use fixed argv and one verified output", async () =>
   await s.send("scroll up");
   await s.send("screenshot");
   assert.deepEqual(s.calls, [
-    ["wlrctl", ["pointer", "scroll", "-6", "0"], undefined],
+    ...Array.from({ length: 6 }, () => [
+      "wlrctl",
+      ["pointer", "scroll", "-15", "0"],
+      undefined,
+    ]),
     ["grim", ["-o", "DP-1", "-t", "png", "-l", "1", "-"], undefined],
     ["wl-copy", ["--type", "image/png"], image],
   ]);

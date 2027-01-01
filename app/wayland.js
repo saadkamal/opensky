@@ -7,6 +7,13 @@ function scrollSteps(dy) {
   return Math.sign(dy) * Math.max(1, Math.round(Math.abs(dy) / 100));
 }
 
+// wlrctl sends the value as the Wayland axis distance, where a wheel step is 15.
+function scrollDeltas(dy) {
+  const steps = scrollSteps(dy);
+  const sign = Math.sign(steps);
+  return Array.from({ length: Math.abs(steps) }, () => sign * 15);
+}
+
 function focused(node) {
   if (node.focused === true && node.pid) return node;
   for (const child of [...(node.nodes || []), ...(node.floating_nodes || [])]) {
@@ -103,12 +110,15 @@ function waylandCommands(env, exec) {
     await wait(50, undefined, { signal });
     await check();
     if (step.action === "scroll") {
-      await exec(
-        "wlrctl",
-        ["pointer", "scroll", String(scrollSteps(step.dy)), "0"],
-        undefined,
-        signal,
-      );
+      for (const distance of scrollDeltas(step.dy)) {
+        signal.throwIfAborted();
+        await exec(
+          "wlrctl",
+          ["pointer", "scroll", String(distance), "0"],
+          undefined,
+          signal,
+        );
+      }
       return;
     }
     const png = await exec(
@@ -125,4 +135,4 @@ function waylandCommands(env, exec) {
   return { target, send };
 }
 
-module.exports = { waylandCommands, scrollSteps };
+module.exports = { waylandCommands, scrollSteps, scrollDeltas };
