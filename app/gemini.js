@@ -554,11 +554,15 @@ class Gemini {
     if (calls.every((c) => this.seen.has(c.id))) return;
     const single = !!(turn.builtin || turn.target);
     if (single && turn.pending) return;
+    // A bound screen allows only the first group to run. Keep a separate
+    // limit on the number of calls we validate and answer in one round.
+    const rounds = this.bind ? 1 : calls.length;
+    const fits = calls.length <= maxRounds && turn.rounds + rounds <= maxRounds;
     // It can also send the next call while the first one still runs. The result
     // of the first one brings the new picture.
-    if (turn.pending && this.bind && turn.rounds + calls.length <= maxRounds) {
+    if (turn.pending && this.bind && fits) {
       const early = calls.filter(({ id }) => id && !this.seen.has(id));
-      turn.rounds += early.length;
+      turn.rounds += rounds;
       for (const { id } of early) this.seen.add(id);
       const results = early.map(({ id, name }) => ({
         id,
@@ -570,7 +574,7 @@ class Gemini {
       return;
     }
     if (turn.pending) throw Error("Paused. Ask to continue.");
-    if (turn.rounds + calls.length > maxRounds) throw Error(longPause);
+    if (!fits) throw Error(longPause);
     const ids = new Set();
     let wrong;
     const batches = calls.map((c) => {
@@ -637,7 +641,7 @@ class Gemini {
     }
     turn.pending = ids;
     turn.toolTurn = this.direct;
-    turn.rounds += calls.length;
+    turn.rounds += rounds;
     for (const id of ids) this.seen.add(id);
     const results = [];
     try {

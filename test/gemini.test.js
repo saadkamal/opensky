@@ -1924,3 +1924,63 @@ test("Gemini pauses after 20 rounds instead of calling it a failure", async (t) 
   assert.equal(actions.length, 20);
   assert.deepEqual(errors, [longPause]);
 });
+
+test("parallel Gemini calls for one picture count as one round", async (t) => {
+  for (const provider of ["gemini", "routerlive"]) {
+    const { bot, actions } = setup(t, provider, { observe: async () => "" });
+    bot.bind = () => bot.act;
+    await start(bot);
+    await bot.ask("Tick the boxes");
+    const click = (x) => ({ action: "click", effect: "none", x, y: 100 });
+    const send = (x) =>
+      bot.receive({
+        calls: [x, x + 1, x + 2].map((point) => ({
+          ...call,
+          id: x + "-" + point,
+          args: { steps: [click(point)] },
+        })),
+      });
+    for (let i = 0; i < 20; i++) {
+      await send(i);
+      assert.equal(actions.length, i + 1);
+      assert.deepEqual(actions[i], [click(i)]);
+    }
+    await assert.rejects(send(20), { message: longPause });
+    assert.equal(actions.length, 20);
+  }
+});
+
+test("Gemini limits the number of calls in one round even with a bound screen", async (t) => {
+  const { bot, actions } = setup(t, "gemini", { observe: async () => "" });
+  bot.bind = () => bot.act;
+  await start(bot);
+  await bot.ask("Tick the boxes");
+  const calls = Array.from({ length: 21 }, (_, i) => ({
+    ...call,
+    id: String(i),
+  }));
+  await assert.rejects(bot.receive({ calls }), { message: longPause });
+  assert.deepEqual(actions, []);
+});
+
+test("Gemini counts an early reply and a rejected plan once each", async (t) => {
+  const { bot, actions } = setup(t);
+  bot.bind = () => bot.act;
+  const ws = await start(bot);
+  await bot.ask("Mark the boxes");
+  const first = bot.receive({ calls: [call] });
+  const early = ["two", "three"].map((id) => ({ ...call, id }));
+  await bot.receive({ calls: early });
+  await bot.receive({ calls: early });
+  await first;
+  assert.equal(bot.turn.rounds, 2);
+  const wrong = {
+    ...call,
+    id: "five",
+    args: { steps: [{ action: "unknown" }] },
+  };
+  await bot.receive({ calls: [{ ...call, id: "four" }, wrong] });
+  assert.match(results(ws)[0].response.output, /Nothing ran/);
+  assert.equal(bot.turn.rounds, 3);
+  assert.deepEqual(actions, [label]);
+});
