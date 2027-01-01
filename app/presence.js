@@ -119,16 +119,18 @@ class Presence {
         if (this.choice === "bar") app.dock.hide();
         return;
       }
-      // In particular, a source launch inherits Electron's icon. Use the
-      // same full resolution artwork Finder gets from the packaged bundle.
-      try {
-        const icon = nativeImage.createFromPath(
-          path.join(__dirname, "../assets/icon.png"),
-        );
-        if (!icon.isEmpty()) app.dock.setIcon(icon);
-      } catch {
-        // Leave Finder's bundled icon and a working menu if setting it failed.
-        bar = true;
+      // A source launch inherits Electron's icon. A packaged bundle already has
+      // Finder's icon, and macOS only gives that one the usual Dock margin.
+      if (!app.isPackaged) {
+        try {
+          const icon = nativeImage.createFromPath(
+            path.join(__dirname, "../assets/icon.png"),
+          );
+          if (!icon.isEmpty()) app.dock.setIcon(icon);
+        } catch {
+          // Leave Finder's bundled icon and a working menu if setting it failed.
+          bar = true;
+        }
       }
       if (!app.dock.isVisible()) bar = true;
     }

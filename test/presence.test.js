@@ -389,6 +389,15 @@ test("a Mac started as an accessory gets the full app icon and a working Dock me
   assert.equal(app.dock.isVisible(), true);
   assert.equal(path.basename(icon.file), "icon.png");
   assert.ok(!presence.tray);
+  // A packaged Mac bundle already has Finder's icon, with the system margin.
+  app.isPackaged = true;
+  icon = undefined;
+  await presence.apply("bar");
+  await presence.apply("dock");
+  assert.equal(app.dock.isVisible(), true);
+  assert.equal(icon, undefined);
+  assert.ok(!presence.tray);
+  app.isPackaged = false;
   // A failed Dock-only transition must leave a way to reach the app.
   await presence.apply("bar");
   app.setActivationPolicy = () => {
