@@ -40,6 +40,8 @@ I used [published rates](#published-rates) checked on December 15, 2026. All fig
 
 I calculated each total before rounding. The five- and eight-hour columns repeat the same pattern of short sessions. Keeping one conversation open for hours can cost more as the model processes the growing history.
 
+The OpenRouter chat estimates include audio input for the older Linux setup that sends voice clips. New setups turn speech into text on your computer, so they don’t have that audio input charge. The table still uses the audio-clip case.
+
 ## Can I use it without an API key?
 
 - **Built-in commands** like `open calculator` and `screenshot` run on your computer for free.
@@ -56,7 +58,7 @@ The calculator uses the same published rates for [Gemini 4 Live on Google AI Stu
 - **Replies.** Gemini Live generates audio even though Opensky shows you the transcript. I allowed two seconds of generated speech per command and 100 text tokens per response for tool arguments, reasoning and transcripts.
 - **History.** The calculator assumes the provider [processes the session history again](https://docs.cloud.google.com/gemini/platform/models/live-api/best-practices) for each response. That includes instructions, earlier frames, audio and the results of desktop actions.
 
-Press **Stop** when you step away. OpenAI Realtime also streams your microphone while it’s listening. ChatGPT gets voice clips after a pause when **Settings → Voice → Turn speech into text on this computer** is off. On Linux, an OpenRouter model that understands speech gets them too. Background speech can trigger requests.
+Press **Stop** when you step away. OpenAI Realtime also streams your microphone while it’s listening. ChatGPT gets voice clips after a pause when **Settings → Voice → Turn speech into text on this computer** is off. An OpenRouter model that understands speech can get them too if you connected it on Linux in 0.9.20 or earlier. Choose the model again to send text instead. Background speech can trigger requests. [Who receives what](../SECURITY.md#what-leaves-your-computer)
 
 ## Published rates
 
@@ -82,7 +84,7 @@ For standard OpenRouter chat I used the [model catalog](https://openrouter.ai/ap
 - **Cache rates.** On Realtime, a million cached text or audio tokens cost $0.40 and a million cached image tokens cost $0.50. On mini, the rates are $0.06 for text, $0.30 for audio and $0.08 for images.
 - **Vercel AI Gateway.** I used the Fast tier input and output rates from the [gateway catalog](https://ai-gateway.vercel.sh/v1/models) for `google/gemini-4-neon-fast`, with 1,100 tokens per screenshot and no cache discount. Whisper transcribes speech locally. This estimate assumes every command needs the model. Built-in commands like “scroll down” cost zero when recognized locally. Reasoning tokens and longer answers can increase the total.
 - **DeepSeek.** I used the off-peak cache-miss rate for `deepseek-flash`. Peak hours (01:00–04:00 and 06:00–10:00 UTC on weekdays, except Chinese public holidays) cost twice as much. A cache hit costs $0.003 per million input tokens, but I assumed none. I counted 1,100 tokens per screenshot like the gateway. DeepSeek caps an image at 1,024 tokens, so this slightly overestimates. Thinking is off, so there are no reasoning tokens. Whisper transcribes speech locally.
-- **OpenRouter chat.** With each tool result, Opensky resends the voice clip, the latest screenshot and up to four earlier exchanges. The calculator assumes no cache discount. The first regular request sends two frames and about 424 audio tokens across two responses.
+- **OpenRouter chat.** The calculator assumes the older audio-clip route, with the voice clip resent alongside each tool result, the latest screenshot and up to four earlier exchanges. It assumes no cache discount. The first regular request sends two frames and about 424 audio tokens across two responses. With local speech recognition, the AI gets the transcript rather than the clip, so those audio input tokens don’t apply.
 - **TrustedRouter.** Charges vary by model. Check the [TrustedRouter model catalog](https://trustedrouter.com/models) for pricing. Whisper runs locally. Model requests can include transcripts, screenshots and tool results.
 
 ## Estimate your own bill
