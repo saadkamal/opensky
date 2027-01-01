@@ -563,7 +563,14 @@ async function transcribe(wav, request, signal, language, tr, clip) {
       patience,
     ]);
     // Our own server got sound that it can read, so it is what's broken.
-    const failed = (text) => {
+    const failed = (text, detail = {}) => {
+      if (server) {
+        console.error("whisper-server failed:", {
+          ...detail,
+          exit: server.lastExit ?? null,
+          stderr: server.stderr?.trim() || "",
+        });
+      }
       server?.restart(url);
       return Error(server ? "Voice stopped unexpectedly. Try again." : text);
     };
@@ -576,7 +583,8 @@ async function transcribe(wav, request, signal, language, tr, clip) {
         // or takes too long again, is stuck.
         const { crowded, inferenceMs } = server;
         const slow = crowded || inferenceMs >= limit / 4;
-        if (!slow || inferenceMs >= limit) return failed();
+        if (!slow || inferenceMs >= limit)
+          return failed(undefined, { reason: "timeout" });
         server.inferenceMs = limit;
         // Starting it again would take even longer.
         if (crowded) return Error(memoryFull);
@@ -606,20 +614,33 @@ async function transcribe(wav, request, signal, language, tr, clip) {
       // Our own program can still be running when nobody answers there.
       throw failed(
         "Local Whisper disconnected. Restart whisper-server and try again.",
+        {
+          reason: "fetch error",
+          code: error.cause?.code ?? error.code,
+          message: error.message,
+        },
       );
     });
     if (requestSignal.aborted) throw timeout(requestSignal.reason);
     if (server) server.lost = null;
     if (!res.ok)
-      throw failed("Local speech recognition failed. Check whisper-server.");
+      throw failed("Local speech recognition failed. Check whisper-server.", {
+        reason: "http status",
+        status: res.status,
+      });
     const data = await res.json().catch((error) => {
       if (requestSignal.aborted || error?.name === "TimeoutError")
         throw timeout(requestSignal.reason ?? error);
-      throw failed("Local speech recognition failed. Check whisper-server.");
+      throw failed("Local speech recognition failed. Check whisper-server.", {
+        reason: "json parse error",
+        message: error.message,
+      });
     });
     if (requestSignal.aborted) throw timeout(requestSignal.reason);
     if (typeof data?.text !== "string")
-      throw failed("Missing local transcript.");
+      throw failed("Missing local transcript.", {
+        reason: "missing text",
+      });
     const trimmed = cleanTranscript(plain(data.text), language);
     // The plain list has no commas, so its echo is a single item.
     const empty =
@@ -891,4 +912,5 @@ module.exports = {
   transcribe,
   heardName,
   timeoutError,
+  vocabulary,
 };

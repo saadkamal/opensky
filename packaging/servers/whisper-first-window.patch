@@ -1,5 +1,5 @@
 diff --git a/src/whisper.cpp b/src/whisper.cpp
-index 0336bf7..1372b3e 100644
+index 0336bf7..93c3cdf 100644
 --- a/src/whisper.cpp
 +++ b/src/whisper.cpp
 @@ -839,6 +839,10 @@ struct whisper_state {
@@ -59,24 +59,28 @@ index 0336bf7..1372b3e 100644
      // clear old results
      auto & result_all = state->result_all;
 
-@@ -7351,6 +7362,12 @@ int whisper_full_with_state(
+@@ -7351,6 +7362,15 @@ int whisper_full_with_state(
 
                  whisper_batch_prep_legacy(state->batch, prompt.data(), prompt.size(), 0, 0);
 
 +                // The model says "no speech" right after <|startoftranscript|>.
 +                // Only the last row of a prompt was kept, so this used to read
 +                // the first row: whatever the request before had left there.
-+                const int i_sot = (int) prompt.size() - (int) prompt_init.size();
-+                state->batch.logits[i_sot] = 1;
++                const bool has_sot = prompt.size() >= prompt_init.size() && !prompt_init.empty();
++                const size_t i_sot = has_sot ? prompt.size() - prompt_init.size() : 0;
++                if (has_sot && i_sot < (size_t) state->batch.n_tokens) {
++                    state->batch.logits[i_sot] = 1;
++                }
 +
                  if (!whisper_decode_internal(*ctx, *state, state->batch, params.n_threads, false, params.abort_callback, params.abort_callback_user_data)) {
                      WHISPER_LOG_ERROR("%s: failed to decode\n", __func__);
                      return -8;
-@@ -7360,11 +7377,13 @@ int whisper_full_with_state(
+@@ -7360,11 +7380,14 @@ int whisper_full_with_state(
                  // This has to be done before any logit filtering. Hence we cannot use the probs from the whisper_process_logits.
                  {
                      const int n_logits = ctx->vocab.id_to_token.size();
-+                    const auto row = state->logits.begin() + (size_t) i_sot*n_logits;
++                    const size_t offset = has_sot ? i_sot * (size_t) n_logits : 0;
++                    const auto row = state->logits.begin() + (offset + (size_t) n_logits <= state->logits.size() ? offset : 0);
 +                    const std::vector<float> at_sot(row, row + n_logits);
                      std::vector<float> logprobs(n_logits);
                      std::vector<float> probs(n_logits);
@@ -88,7 +92,7 @@ index 0336bf7..1372b3e 100644
                      state->no_speech_prob = probs[whisper_token_nosp(ctx)];
                  }
 
-@@ -7946,6 +7965,9 @@ int whisper_full_with_state(
+@@ -7946,6 +7969,9 @@ int whisper_full_with_state(
                  seek_delta = std::min(seek_end - seek, WHISPER_CHUNK_SIZE * 100);
              }
 
@@ -98,7 +102,7 @@ index 0336bf7..1372b3e 100644
              // update audio window
              seek += seek_delta;
 
-@@ -7988,6 +8010,7 @@ int whisper_full_parallel(
+@@ -7988,6 +8014,7 @@ int whisper_full_parallel(
          int n_samples,
          int n_processors) {
 

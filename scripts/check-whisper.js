@@ -8,7 +8,11 @@ const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { WhisperServer, programs } = require("../app/whisper");
-const { transcribe, usePackagedWhisper } = require("../app/local-services");
+const {
+  transcribe,
+  usePackagedWhisper,
+  vocabulary,
+} = require("../app/local-services");
 const { spokenStop } = require("../app/languages");
 const { wave } = require("../app/speech");
 const { os } = require("./native-build");
@@ -130,6 +134,29 @@ async function checkSilence(url, speech, limit) {
   );
 }
 
+// Multi-byte prompts (like Arabic) with no_speech_thold=2 must not crash or
+// read out of bounds inside the patched whisper_full_with_state.
+async function checkArabicPrompt(url, speech, limit) {
+  const form = new FormData();
+  const wav = Buffer.from(wave(speech, 16000).split(",")[1], "base64");
+  form.append("file", new Blob([wav], { type: "audio/wav" }), "sample.wav");
+  form.append("response_format", "json");
+  form.append("temperature", "0");
+  form.append("language", "ar");
+  form.append("translate", "false");
+  form.append("no_speech_thold", "2");
+  form.append("prompt", vocabulary.ar);
+  const res = await fetch(url + "/inference", {
+    method: "POST",
+    body: form,
+    redirect: "error",
+    signal: AbortSignal.timeout(limit),
+  });
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(typeof data?.text, "string");
+}
+
 async function main() {
   const data = await recording();
   const clip = "data:audio/wav;base64," + data.toString("base64");
@@ -174,6 +201,8 @@ async function main() {
       if (program === first) await checkLanguages(server.url, pcm, limit);
       await checkSilence(server.url, pcm, limit);
       console.log(`${program} reports its own silence figure for every clip`);
+      await checkArabicPrompt(server.url, pcm, limit);
+      console.log(`${program} handles the Arabic prompt safely`);
       // Both commands fit Small's shorter window even on a busy machine.
       for (const slow of [false, true]) {
         const expected = server.smallModel ? "512" : slow ? "1024" : null;

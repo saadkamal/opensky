@@ -41,6 +41,7 @@ const illegalInstruction = [0xc000001d, "SIGILL"];
 // one of their processors, they all wait, so one processor stays free. On a PC
 // with four, one busy program made “Scroll down” take 9 seconds, not 1.3.
 const threads = () => Math.min(4, Math.max(1, os.availableParallelism() - 1));
+const stderrLimit = 4096;
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -78,6 +79,9 @@ class PackagedServer {
     const own = forArm(list[0]);
     this.programs =
       translated && existsSync(join(dir, own)) ? [own, ...list] : list;
+    this.stderr = "";
+    this.lastExit = null;
+    this.restarting = false;
   }
   // The folder it runs in.
   folder() {
@@ -118,14 +122,21 @@ class PackagedServer {
     // Web pages can send requests to a local port, so the path is a secret.
     const path = "/" + randomBytes(16).toString("hex");
     const url = "http://127.0.0.1:" + port + path;
+    this.stderr = "";
+    this.lastExit = null;
+    this.restarting = false;
     const child = this.spawn(join(this.dir, program), this.args(port, path), {
       cwd: this.folder(),
       windowsHide: true,
       // The server exits when this pipe closes, even if Opensky crashes.
-      stdio: ["pipe", "ignore", "ignore"],
+      stdio: ["pipe", "ignore", "pipe"],
     });
     this.child = child;
     this.started(child);
+    child.stderr?.on("data", (chunk) => {
+      if (this.child === child || !this.child)
+        this.stderr = (this.stderr + chunk.toString()).slice(-stderrLimit);
+    });
     const controller = new AbortController();
     const exited = new Promise((_, reject) => {
       const end = (error) => {
@@ -135,6 +146,17 @@ class PackagedServer {
       };
       child.once("error", end);
       child.once("exit", (status, ended) => {
+        const intentional = child._restarting || this.closed;
+        if (!intentional) {
+          this.lastExit = { program, status, signal: ended };
+          if (this.url) {
+            console.error(program + " exited unexpectedly:", {
+              status,
+              signal: ended,
+              stderr: this.stderr.trim(),
+            });
+          }
+        }
         const code = status ?? ended;
         end(
           Object.assign(Error(program + " exited with " + code + "."), {
@@ -186,6 +208,8 @@ class PackagedServer {
   restart(url) {
     if (!url || url !== this.url) return;
     const { child } = this;
+    this.restarting = true;
+    child._restarting = true;
     this.child = this.url = null;
     child.kill("SIGKILL");
   }
