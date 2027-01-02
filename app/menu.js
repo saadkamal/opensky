@@ -33,6 +33,7 @@ document.onkeydown = (event) => {
   const { key } = event;
   let next;
   if (key === "Escape") return menuBridge.choose("");
+  if (!list.length) return;
   if (key === "ArrowDown") next = (now + 1) % list.length;
   else if (key === "ArrowUp") next = now <= 0 ? list.length - 1 : now - 1;
   else if (key === "Home") next = 0;
@@ -40,8 +41,10 @@ document.onkeydown = (event) => {
   else if (key.length === 1 && key !== " ") {
     // Typing a letter goes to the next item that starts with it.
     const order = [...list.slice(now + 1), ...list.slice(0, now + 1)];
+    const label = (b) =>
+      (b.firstChild?.nodeType === 3 ? b.firstChild.textContent : "").trim();
     const hit = order.find((b) =>
-      b.textContent.toLowerCase().startsWith(key.toLowerCase()),
+      label(b).toLowerCase().startsWith(key.toLowerCase()),
     );
     next = list.indexOf(hit);
   }

@@ -533,3 +533,114 @@ test("the hidden window behind the Windows taskbar button lets Opensky quit", ()
   assert.equal(close(), false);
   assert.deepEqual(chosen, ["quit"]);
 });
+
+test("tray menu keydown ignores navigation when empty and matches only item labels", () => {
+  const vm = require("node:vm");
+  const chosen = [];
+  let render;
+  const makeNode = (tag) => {
+    const node = {
+      tagName: tag.toUpperCase(),
+      nodeType: 1,
+      children: [],
+      attrs: {},
+      classList: { add() {} },
+      setAttribute(name, value) {
+        this.attrs[name] = value;
+      },
+      append(...items) {
+        for (const item of items)
+          this.children.push(
+            typeof item === "string"
+              ? { nodeType: 3, textContent: item }
+              : item,
+          );
+      },
+      replaceChildren(...items) {
+        this.children = [];
+        this.append(...items);
+      },
+      get firstChild() {
+        return this.children[0] ?? null;
+      },
+      get textContent() {
+        return this.children.map((child) => child.textContent).join("");
+      },
+      querySelectorAll(selector) {
+        const want = selector.toUpperCase();
+        const found = [];
+        const walk = (parent) => {
+          for (const child of parent.children) {
+            if (child.nodeType !== 1) continue;
+            if (child.tagName === want) found.push(child);
+            walk(child);
+          }
+        };
+        walk(this);
+        return found;
+      },
+      focus() {
+        document.activeElement = this;
+      },
+      offsetHeight: 200,
+    };
+    return node;
+  };
+  const menu = makeNode("main");
+  const document = {
+    documentElement: makeNode("html"),
+    activeElement: null,
+    getElementById: (id) => (id === "menu" ? menu : null),
+    createElement: makeNode,
+  };
+  const context = vm.createContext({
+    document,
+    menuBridge: {
+      items: (cb) => (render = cb),
+      choose: (id) => chosen.push(id),
+      size() {},
+    },
+  });
+  for (const file of ["ui.js", "menu.js"])
+    vm.runInContext(
+      readFileSync(path.join(__dirname, "../app", file), "utf8"),
+      context,
+      { filename: file },
+    );
+  const press = (key) => {
+    let prevented = false;
+    document.onkeydown({ key, preventDefault: () => (prevented = true) });
+    return prevented;
+  };
+
+  // Before items load, navigation keys must not throw; Escape still closes.
+  for (const key of ["ArrowDown", "ArrowUp", "Home", "End", "a"])
+    assert.equal(press(key), false, key);
+  press("Escape");
+  assert.deepEqual(chosen, [""]);
+
+  render({
+    platform: "win32",
+    state: "Ready",
+    kind: "",
+    items: [
+      { id: "blank", label: "", hint: "Ctrl + Space" },
+      { id: "show", label: " Ask Opensky", hint: "Ctrl + Space" },
+      { id: "settings", label: "Settings…", hint: "" },
+      { id: "quit", label: "Quit Opensky", hint: "" },
+    ],
+  });
+  const buttons = menu.querySelectorAll("button");
+  // Shortcut hint text ("Ctrl + Space") must not match letter "c".
+  assert.equal(press("c"), false);
+  assert.equal(document.activeElement, null);
+  // Leading whitespace in label is trimmed when matching by first letter.
+  assert.equal(press("a"), true);
+  assert.equal(document.activeElement, buttons[1]);
+  assert.equal(press("ArrowDown"), true);
+  assert.equal(document.activeElement, buttons[2]);
+  assert.equal(press("End"), true);
+  assert.equal(document.activeElement, buttons[3]);
+  assert.equal(press("Home"), true);
+  assert.equal(document.activeElement, buttons[0]);
+});
