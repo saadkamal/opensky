@@ -274,6 +274,44 @@ test("bad definitions and missing or extra inputs fail before the first action",
   assert.equal(fs.readFileSync(file, "utf8"), "{");
 });
 
+test("a trailing with marker never falls back to a -with workflow", async (t) => {
+  const { run, options, actions, file } = setup(t);
+  const ran = [];
+  const execute = options.run;
+  options.run = (steps, resolve) => {
+    ran.push(steps);
+    return execute(steps, resolve);
+  };
+  await run('save workflow note ["type {{text}}"]');
+  await run('save workflow note-with ["scroll down"]');
+  const before = fs.readFileSync(file, "utf8");
+  for (const input of [
+    "run workflow note with",
+    "run workflow note with   ",
+    "run workflow note WITH",
+    "delete workflow note with",
+    "save workflow note with",
+  ]) {
+    assert.equal(isWorkflow(input), true);
+    await assert.rejects(run(input), /Check the workflow name and arguments\./);
+  }
+  await assert.rejects(
+    run("run workflow note with", true),
+    /Check the workflow name and arguments\./,
+  );
+  assert.equal(ran.length, 0);
+  assert.deepEqual(actions, []);
+  assert.equal(fs.readFileSync(file, "utf8"), before);
+  assert.equal(await run("list workflows"), "note, note-with");
+  assert.equal(await run("run workflow note-with"), "Workflow complete");
+  assert.equal(await run("run workflow note with Apples"), "Workflow complete");
+  assert.equal(ran.length, 2);
+  assert.deepEqual(actions, [
+    { action: "scroll", dy: 600 },
+    { action: "type", text: "Apples" },
+  ]);
+});
+
 function button(x) {
   return {
     name: "Reports",
