@@ -124,6 +124,8 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
   });
   if (options.capturesOff)
     stub("../app/windows-capture", { capturesOff: options.capturesOff });
+  if (options.reader)
+    stub("../app/spoken-replies", { SpokenReplies: options.reader });
   stub("../app/codex", { Subscription: Client });
   stub("../app/gemini", { Gemini: Client });
   stub("../app/minicpm", Client);
@@ -248,6 +250,7 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
       next({ sender: webContents }, act);
     });
   submit.stop = () => ipcMain.emit("stop", {});
+  submit.audio = () => ipcMain.emit("audio", {}, Buffer.alloc(640));
   return submit;
 }
 
@@ -2002,3 +2005,53 @@ test(
     assert.equal(stored(localMachine, version + "\\None", "Value"), undefined);
   },
 );
+
+test("only opted-in Linux answers speak, with no microphone feedback until Stop", async (t) => {
+  for (const [platform, enabled] of [
+    ["linux", false],
+    ["darwin", true],
+    ["linux", true],
+  ]) {
+    const spoken = [];
+    let active = false;
+    let heard = 0;
+    class Reader {
+      speak(text) {
+        spoken.push(text);
+        active = true;
+      }
+      stop() {
+        active = false;
+      }
+      get active() {
+        return active;
+      }
+    }
+    class Client {
+      constructor(_, callbacks) {
+        this.done = callbacks.done;
+      }
+      async ask() {
+        this.done("你好");
+      }
+      audio() {
+        heard++;
+      }
+      close() {}
+    }
+    const command = loadCommand(t, Client, {}, () => ({ x: 0, y: 0 }), {
+      platform,
+      reader: Reader,
+      config: { provider: "gemini", speakReplies: enabled },
+    });
+    await command({}, "Describe this picture");
+    assert.equal(command.last().text, "你好");
+    const reads = enabled && platform === "linux";
+    assert.deepEqual(spoken, reads ? ["你好"] : []);
+    command.bar.listening();
+    command.audio();
+    assert.equal(heard, reads ? 0 : 1);
+    command.stop();
+    assert.equal(active, false);
+  }
+});

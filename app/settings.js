@@ -438,6 +438,15 @@ const pages = {
         attempt((on) => set("voice", on)),
       ),
       section("language", tr("Language"), languageName(prefs.language)),
+      prefs.platform === "linux" &&
+        toggles(
+          tr("Read replies aloud"),
+          tr(
+            "English and Mandarin on this computer. Listening pauses during playback.",
+          ),
+          prefs.speakReplies === true,
+          attempt((on) => set("speakReplies", on)),
+        ),
       prefs.voice &&
         toggles(
           tr("Start listening when Opensky opens"),

@@ -172,3 +172,9 @@ If you use display scaling, check that the pointer lands where you expect. **Sto
 - **The bar or pointer is misplaced.** The bar uses XWayland for positioning. On Hyprland, Opensky reads the display size and cursor position with `hyprctl` and moves the pointer with the Lua dispatcher. See [Omarchy bindings](https://github.com/basecamp/omarchy/blob/master/config/hypr/bindings.lua) and [Hyprland dispatchers](https://wiki.hypr.land/configuring/core/dispatchers/).
 - **Typing, clicking or capture fails.** On Hyprland, `wtype` sends keystrokes, `wlrctl` handles clicks and scrolling, and `grim` captures screenshots. Screen recording uses Electron and may require desktop portal support.
 - **An app won’t open.** Check the [app mappings](../app/linux.js). For example, `open files` uses `xdg-open` and `open notes` needs Obsidian. `open chrome` tries Google Chrome, then Chromium. The calculator, calendar, text editor and camera are those of your desktop, such as KCalc and KWrite on KDE Plasma, or another one from the list if yours isn’t there. Apps from Flatpak work too. `open settings` opens the settings of GNOME, KDE Plasma, Cinnamon, Xfce or MATE, and the Omarchy menu on Hyprland.
+
+## Read replies aloud
+
+On Debian or Ubuntu, install the optional local voice with `sudo apt install espeak-ng`. In **Settings → Voice**, turn on **Read replies aloud**. With the volume low, type “What is the capital of France? Answer in Chinese.” You should see the answer and hear it in Mandarin. English answers use an English voice. To stop, close the answer or press Esc in the bar. Turn the switch off for text only.
+
+Playback skips fenced code and web addresses and reads up to 2,000 characters. Other people nearby can hear the reply. If speech fails, the answer stays on screen. Check that `/usr/bin/espeak-ng` is executable and that the right output device is selected.

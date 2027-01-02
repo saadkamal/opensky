@@ -732,6 +732,7 @@ document.onkeydown = (e) => {
   else if (lesson) sky.send("stop");
   else if (!$("sheet").hidden) {
     const { kind } = $("sheet").dataset;
+    if (kind === "reply" && prefs.speakReplies) sky.send("stop");
     if (kind === "notice" && updateRequest === undefined)
       sky.send("next", "dismiss");
     if (kind === "offer" && closing) sky.send("next", closing);

@@ -578,6 +578,13 @@ const korean = {
   "Say it instead of typing": "입력하는 대신 말하세요",
   "You can still type": "계속 입력할 수 있습니다",
   "Start listening when Opensky opens": "Opensky를 열 때 듣기 시작",
+  "Read replies aloud": "답변 읽어 주기",
+  "English and Mandarin on this computer. Listening pauses during playback.":
+    "이 컴퓨터에서 영어와 중국어로 읽습니다. 재생 중에는 듣기를 멈춥니다.",
+  "Install eSpeak NG to read replies aloud.":
+    "답변을 읽으려면 eSpeak NG를 설치하세요.",
+  "Check eSpeak NG and your sound settings.":
+    "eSpeak NG와 소리 설정을 확인하세요.",
   "Start with “Hey Opensky”": "“Hey Opensky”로 시작",
   "Say it to begin without touching anything": "손을 대지 않고 말로 시작합니다",
   "The microphone stays on. Only {computer} listens for it.":
@@ -1646,6 +1653,11 @@ const simplifiedChinese = {
   "Say it instead of typing": "用说话代替打字",
   "You can still type": "你仍可以打字",
   "Start listening when Opensky opens": "打开 Opensky 时开始聆听",
+  "Read replies aloud": "朗读回复",
+  "English and Mandarin on this computer. Listening pauses during playback.":
+    "在本机用普通话或英语朗读。播报时暂停聆听。",
+  "Install eSpeak NG to read replies aloud.": "请安装 eSpeak NG 以朗读回复。",
+  "Check eSpeak NG and your sound settings.": "请检查 eSpeak NG 和声音设置。",
   "Start with “Hey Opensky”": "说“Hey Opensky”开始",
   "Say it to begin without touching anything": "不用动手，说出来就能开始",
   "The microphone stays on. Only {computer} listens for it.":
@@ -2722,6 +2734,11 @@ const traditionalChinese = {
   "Say it instead of typing": "以語音代替打字",
   "You can still type": "你仍可以打字",
   "Start listening when Opensky opens": "開啟 Opensky 時開始聆聽",
+  "Read replies aloud": "朗讀回覆",
+  "English and Mandarin on this computer. Listening pauses during playback.":
+    "在本機以國語或英語朗讀。播放時暫停聆聽。",
+  "Install eSpeak NG to read replies aloud.": "請安裝 eSpeak NG 以朗讀回覆。",
+  "Check eSpeak NG and your sound settings.": "請檢查 eSpeak NG 和聲音設定。",
   "Start with “Hey Opensky”": "說「Hey Opensky」開始",
   "Say it to begin without touching anything": "不用動手，說出來就能開始",
   "The microphone stays on. Only {computer} listens for it.":

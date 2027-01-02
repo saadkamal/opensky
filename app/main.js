@@ -117,6 +117,8 @@ const {
 } = require("./window-only");
 const { computerCheck, desktopCommand } = require("./diagnostics");
 const { setOption } = require("./options");
+const { SpokenReplies, available: hasSpeech } = require("./spoken-replies");
+const replies = new SpokenReplies();
 const { checkKey, inspectServer, localServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
 const { serviceName, isLive } = require("./ai");
@@ -884,6 +886,7 @@ function settle() {
   if (!called) return;
   settleTimer = setTimeout(() => {
     if (!called || !voice || busy || reviewing()) return;
+    if (replies.active) return settle();
     if (offers.length || naming || numbers.active) return;
     const read = ["reply", "notice", "note"].includes(ending);
     stop();
@@ -1040,12 +1043,15 @@ function change(name, value) {
     return settings();
   }
   const next = setOption(config, name, value);
+  if (name === "speakReplies" && value && (!linux || !hasSpeech()))
+    throw Error("Install eSpeak NG to read replies aloud.");
   if (["autoListen", "wake"].includes(name) && value && config.voice === false)
     throw Error("Turn on Voice first.");
   write(next);
   if (name === "oneWindow" || name === "shareControls") request = undefined;
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
+  if (name === "speakReplies" && !value) replies.stop();
   if (name === "wake" && value) allowWaiting();
   // These shape a session, so the next request starts a new one.
   if (
@@ -1113,6 +1119,7 @@ function settings() {
     startAtLoginError: loginStatus.error,
     startedAtLogin,
     voice: config.voice !== false,
+    speakReplies: linux && config.speakReplies === true,
     autoListen: listensOnOpen(config, {
       voiceHere: !!whisper && !setUpBefore(config),
       direct: hearsDirectly(),
@@ -1623,7 +1630,7 @@ function presenceState() {
   const state = {
     tr,
     keys: labels(shortcut),
-    busy: busy || reviewing(),
+    busy: busy || reviewing() || replies.active,
     listening: waylandOnly || config.voice === false ? undefined : voice,
     updates: !waylandOnly,
     updateReady: !!updates.ready,
@@ -2153,6 +2160,7 @@ async function followedStep(action, { hand, atApp }) {
   return false;
 }
 function cancel({ keepWarm = true } = {}) {
+  replies.stop();
   clearThinkingBar();
   browser.cancel();
   // Words can interrupt before we know the whole command.
@@ -2246,7 +2254,7 @@ function listeningTip() {
 // Ran without the AI.
 const ranHere = (request) =>
   !!request && (request.number !== undefined || isWorkflow(request.text));
-function finish(message, kind = "done") {
+function finish(message, kind = "done", read = false) {
   clearThinkingBar();
   const here =
     lesson || request === null || (!request && voice) || ranHere(request);
@@ -2300,6 +2308,26 @@ function finish(message, kind = "done") {
   busy = waiting = false;
   if (holding === "interrupted") holding = "clicked";
   end(kind, message);
+  if (
+    linux &&
+    config.speakReplies === true &&
+    read &&
+    kind === "reply" &&
+    !reviewing()
+  ) {
+    const token = epoch;
+    replies.speak(message, (failed) => {
+      if (!bar || bar.isDestroyed()) return;
+      presence?.refresh();
+      if (!failed) return;
+      if (token === epoch && !busy && !reviewing() && ending === "reply")
+        end(
+          "reply",
+          message + "\n\n" + tr("Check eSpeak NG and your sound settings."),
+        );
+    });
+    presence?.refresh();
+  }
   ui("busy", false);
   settle();
   if (!voice) {
@@ -3800,7 +3828,11 @@ function connect() {
         !/[\n?]|^Paused\b/.test(words) &&
         (own || nothingToAdd(words));
       const end = () =>
-        finish(tr(brief ? words : message), brief ? "done" : "reply");
+        finish(
+          tr(brief ? words : message),
+          brief ? "done" : "reply",
+          !own && !lesson,
+        );
       // A workflow stopped at the step it couldn't confirm. That stays so.
       if (!guard.uncertain || lesson || ranHere(request)) return end();
       const token = epoch;
@@ -3950,14 +3982,16 @@ ipcMain.on("hide", () => {
 });
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
-  if (!voice) return;
+  // Never feed a spoken reply back as a command or an approval.
+  if (!voice || replies.active) return;
   // While a question is open, nothing said reaches the AI.
   if (reviewing()) answer?.audio(bytes);
   else if (live)
     for (const part of wake.follow(bytes, live.rate || 24000)) live.audio(part);
 });
 ipcMain.on("wake", (event, bytes) => {
-  if (event.sender === bar?.webContents && earOpen) wake.push(bytes);
+  if (event.sender === bar?.webContents && earOpen && !replies.active)
+    wake.push(bytes);
 });
 ipcMain.handle("voice", async (event, automatic = false, trialId) => {
   if (event.sender !== bar?.webContents) return;
@@ -3988,6 +4022,7 @@ ipcMain.handle("voice", async (event, automatic = false, trialId) => {
   }
 });
 async function startListening(requested, automatic, again) {
+  replies.stop();
   if (windowOnly.active) {
     if (!automatic)
       end("note", tr("Type your request while One window only is on."));
@@ -4508,6 +4543,7 @@ ipcMain.on("next", (event, act, updateRequest) => {
   );
 });
 async function run(input, command, scroll) {
+  replies.stop();
   if (desktopCommand(input))
     return end("note", tr("Type computer commands in the bar."));
   if (windowOnly.active && !windowOnly.pin) {
@@ -4661,6 +4697,7 @@ function windowFor(file, options) {
   return win;
 }
 function cleanup() {
+  replies.stop();
   clearThinkingBar();
   visibility?.cancelFocus?.();
   browser.close();

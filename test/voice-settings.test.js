@@ -368,3 +368,14 @@ test("a long page scrolls by voice", async () => {
   await say("Scroll up", -600);
   assert.equal(settings.scrollTop, 0);
 });
+
+test("Linux can opt in to reading replies even with voice input off", () => {
+  const { open, asked } = settingsPages({ voice: false });
+  const find = (open) =>
+    open("voice").find((r) => r.title === "Read replies aloud");
+  const row = find(open);
+  assert.equal(row.on, false);
+  row.change(true);
+  assert.deepEqual(asked.at(-1), ["set", "speakReplies", true]);
+  assert.equal(find(settingsPages({ platform: "darwin" }).open), undefined);
+});
