@@ -308,6 +308,7 @@ async function app({ config = {}, locked = false, hint = "no" } = {}) {
       pressing: () => false,
     },
     "./setup-window": {},
+    "./save-file": { saveFile() {} },
     "./presence": {},
     "./controls/review": { reviewing: () => false, reviewCount: () => 0 },
     "./codex": {
@@ -347,6 +348,7 @@ async function app({ config = {}, locked = false, hint = "no" } = {}) {
       visibility = { park: () => false, restore() {}, cancelFocus() {}, review() {} };
       presence = { setToolTip: (tip) => tips.push(tip), refresh() {}, holds() {} };
       followScreen = async () => {};
+      settings = () => ({ waits: waits() });
       refreshSettings = () => { earOpen = waits(); };
       refreshSettings();
       return {
@@ -393,6 +395,7 @@ async function app({ config = {}, locked = false, hint = "no" } = {}) {
         .filter(({ gone, ms }) => !gone && ms === 10000)
         .forEach(({ fn }) => fn()),
     listen: (mode = false) => handlers.voice(event, mode),
+    setWake: (on) => handlers.set(event, "wake", on),
     sound: (name, bytes, from = event) => ipcMain.emit(name, from, bytes),
     opens: () => shown.splice(0).filter(([name]) => name === "listen").length,
   };
@@ -413,10 +416,60 @@ test("it's off until somebody turns it on, and never waits in private moments", 
   assert.equal(waits(), true);
 });
 
+test("turning off Hey Opensky discards a reading even if turned back on", async () => {
+  const { wake, setWake, sound, opens } = await app();
+  const speak = () => {
+    for (let i = 0; i < 45; i++) sound("wake", block(4000));
+    for (let i = 0; i < 6; i++) sound("wake", block(20));
+  };
+  const late = Promise.withResolvers();
+  let signal;
+  wake.read = (_, reading) => {
+    signal = reading;
+    return late.promise;
+  };
+  speak();
+  assert(!signal.aborted);
+  setWake(false);
+  setWake(true);
+  late.resolve("scroll down");
+  await settled();
+  assert.equal(opens(), 0);
+  assert(signal.aborted);
+  assert.equal(wake.woken, null);
+  assert.equal(wake.parts.length, 0);
+
+  wake.read = async () => "";
+  speak();
+  await settled();
+  assert.equal(opens(), 1);
+});
+
+test("turning off Hey Opensky leaves an ordinary voice session alone", async () => {
+  const { listen, listening, setWake, waits } = await app();
+  await listen();
+  setWake(false);
+  assert(!waits());
+  assert(listening());
+});
+
 // As if somebody had just said it.
 function called({ wake }, more = false) {
   wake.woken = { parts: [block(4000)], more, quiet: 0 };
 }
+
+test("a late lock check cannot open the bar for a newer phrase", async () => {
+  const session = await app();
+  called(session);
+  const old = session.awaken();
+  session.setWake(false);
+  session.setWake(true);
+  called(session);
+  await old;
+  assert.equal(session.opens(), 0);
+  await session.awaken();
+  assert.equal(session.opens(), 1);
+});
 
 test("“Hey Opensky” opens the bar and starts to listen, unless the computer is locked", async () => {
   const free = await app();

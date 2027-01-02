@@ -874,8 +874,13 @@ function goAway(gone) {
 }
 async function awaken() {
   const free = () => waits() && !voice && !busy && !reviewing() && !lesson;
-  if (!free() || (await locked()) || !free()) return wake.stop();
-  if (wake.woken) choose("listen");
+  if (!free()) return wake.stop();
+  const { woken } = wake;
+  const isLocked = await locked();
+  // Waiting may have stopped and started again with another phrase.
+  if (wake.woken !== woken) return;
+  if (isLocked || !free()) return wake.stop();
+  if (woken) choose("listen");
 }
 // Nobody has to come and close the bar. After a while without a word it waits
 // for “Hey Opensky” again, unless there's still something to answer.
@@ -1046,7 +1051,10 @@ function change(name, value) {
   if (name === "oneWindow" || name === "shareControls") request = undefined;
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
-  if (name === "wake" && value) allowWaiting();
+  if (name === "wake") {
+    if (value) allowWaiting();
+    else wake.stop();
+  }
   // These shape a session, so the next request starts a new one.
   if (
     [
