@@ -6,7 +6,9 @@ Until 31 December 2026, we’re focusing on fixing bugs instead of adding new fe
 
 The [latest release](https://github.com/saadkamal/opensky/releases/latest) tells you what you can download. A change merged into `main` can still be waiting for a release. [Join the discussion about priorities](https://github.com/saadkamal/opensky/discussions/296) or read the [original roadmap conversation](https://github.com/saadkamal/opensky/issues/144).
 
-## Now · 0.9.23 and reliability
+## Now · 0.9.24 and reliability
+
+[Opensky 0.9.24](https://github.com/saadkamal/opensky/releases/tag/v0.9.24) brings an app to the front when it opens one on Windows, instead of losing it behind the window you’re using. Text arrives without wrong letters in a Notepad that has just opened. “Press the Enter key” works at once, and “stop listening” or “forget it” at the end of a request takes it back.
 
 [Opensky 0.9.23](https://github.com/saadkamal/opensky/releases/tag/v0.9.23) lets you take a request back in the same breath: “Fill that in. Stop!”. Requests also end with music or a TV in the background. A private AI finds the right button on big screens, and Calculator on Windows comes back instead of opening again.
 

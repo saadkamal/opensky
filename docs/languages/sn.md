@@ -22,13 +22,13 @@
 
 ## Dhaunirodha
 
-[Opensky 0.9.23](https://github.com/saadkamal/opensky/releases/tag/v0.9.23) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.9.23/SHA256SUMS) · [Linux / Omarchy](../linux.md)
+[Opensky 0.9.24](https://github.com/saadkamal/opensky/releases/tag/v0.9.24) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.9.24/SHA256SUMS) · [Linux / Omarchy](../linux.md)
 
 | Sisitimu | Dhaunirodha | Kuisa |
 | --- | --- | --- |
-| macOS · Apple Silicon · 0.9.23 | [**DMG**](https://github.com/saadkamal/opensky/releases/download/v0.9.23/Opensky-0.9.23-mac-arm64.dmg) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.23/Opensky-0.9.23-mac-arm64.zip) | Vhura DMG wokwevera Opensky mu **Applications**. |
-| Windows · x64 · 0.9.23 | [**EXE**](https://github.com/saadkamal/opensky/releases/download/v0.9.23/Opensky-0.9.23-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.23/Opensky-0.9.23-win-x64.zip) | Mhanyisa `Setup.exe`. PaZIP buritsa forodha yose wovhura `Opensky.exe`. |
-| Linux · x64 · 0.9.23 | [**AppImage**](https://github.com/saadkamal/opensky/releases/download/v0.9.23/Opensky-0.9.23-linux-x64.AppImage) · [**tar.gz**](https://github.com/saadkamal/opensky/releases/download/v0.9.23/Opensky-0.9.23-linux-x64.tar.gz) | Isa [maturusi edesktop](../linux.md), buritsa mafaira womhanyisa `./opensky`. Kumhanyisa AppImage (`chmod +x Opensky-0.9.23-linux-x64.AppImage && ./Opensky-0.9.23-linux-x64.AppImage`). |
+| macOS · Apple Silicon · 0.9.24 | [**DMG**](https://github.com/saadkamal/opensky/releases/download/v0.9.24/Opensky-0.9.24-mac-arm64.dmg) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.24/Opensky-0.9.24-mac-arm64.zip) | Vhura DMG wokwevera Opensky mu **Applications**. |
+| Windows · x64 · 0.9.24 | [**EXE**](https://github.com/saadkamal/opensky/releases/download/v0.9.24/Opensky-0.9.24-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.24/Opensky-0.9.24-win-x64.zip) | Mhanyisa `Setup.exe`. PaZIP buritsa forodha yose wovhura `Opensky.exe`. |
+| Linux · x64 · 0.9.24 | [**AppImage**](https://github.com/saadkamal/opensky/releases/download/v0.9.24/Opensky-0.9.24-linux-x64.AppImage) · [**tar.gz**](https://github.com/saadkamal/opensky/releases/download/v0.9.24/Opensky-0.9.24-linux-x64.tar.gz) | Isa [maturusi edesktop](../linux.md), buritsa mafaira womhanyisa `./opensky`. Kumhanyisa AppImage (`chmod +x Opensky-0.9.24-linux-x64.AppImage && ./Opensky-0.9.24-linux-x64.AppImage`). |
 
 Mapakeji eMac neWindows ane siginicha yedhijitari. Apple yakasimbisa app yeMac nemufananidzo wedhisiki. X11 inoshandisa `xdotool`. PaOmarchy tevera gwara reHyprland kuti bha riyangarare uye uise mapfupiso. Hyprland inoda chidzitiro chimwe chinoshanda.
 
