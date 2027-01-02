@@ -57,6 +57,38 @@ function setup(t, controls = [other, save], reviewMode) {
   return { numbers, guard, state, events };
 }
 
+test("numbers keep the center of a narrow button on a wide screen", async (t) => {
+  const { numbers, guard, events } = setup(t, [{ ...save, width: 3 }]);
+  guard.bounds = () => ({ ...bounds, width: 3840, height: 2160 });
+  numbers.size = () => ({ width: 2560, height: 1440 });
+  // Rounding 101.5 to the nearest thousandth of the screen gives 99.84.
+  await numbers.run("show");
+  assert(numbers.active);
+  assert.equal(await numbers.run(1), "Done");
+  assert.deepEqual(
+    events.filter((e) => e[0] === "review"),
+    [["review", "a", 1]],
+  );
+  assert.deepEqual(
+    events.filter((e) => e[0] === "press"),
+    [["press", "a"]],
+  );
+});
+
+test("numbers leave out overlapping centers on a wide screen", async (t) => {
+  // Both centers are in the overlap. Rounding would move them apart.
+  const { numbers, guard, events } = setup(t, [
+    { ...save, x: 52 },
+    { ...other, x: 81 },
+  ]);
+  guard.bounds = () => ({ ...bounds, width: 3840, height: 2160 });
+  numbers.size = () => ({ width: 2560, height: 1440 });
+  assert.match(await numbers.run("show"), /No supported controls/);
+  assert(!numbers.active);
+  assert.match(await numbers.run(1), /No matching number/);
+  assert.deepEqual(events, []);
+});
+
 test("numbers accept exact commands, digits and spoken numbers, never model steps", () => {
   assert.equal(numberCommand("Hey Opensky, please show numbers."), "show");
   assert.equal(numberCommand("Hey Opensky. Show numbers."), "show");

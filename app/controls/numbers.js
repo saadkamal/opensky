@@ -1,5 +1,5 @@
 const { chineseCommands, spoken } = require("../commands");
-const { hit, pressable } = require("./map");
+const { center, hit, pressable } = require("./map");
 
 const words =
   "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(
@@ -107,15 +107,18 @@ function layout(items, { width, height }, buttonsOnly = false) {
     );
   for (const [i, item] of ordered.entries()) {
     if (buttonsOnly && !pressable(item)) continue;
-    if (hit(items, item.x, item.y) !== item) continue;
+    // Rounding to thousandths can put the center outside a narrow button
+    // or hide an overlap. Keep the same point for selection and review.
+    const point = center(item);
+    if (hit(items, point.x, point.y) !== item) continue;
     const r = rects[i];
     const middle = (r.top + r.bottom) / 2;
-    const center = (r.left + r.right) / 2;
+    const middleX = (r.left + r.right) / 2;
     const beside = [
       [r.left - half - 5, middle],
       [r.right + half + 5, middle],
-      [center, r.bottom + half + 3],
-      [center, r.top - half - 3],
+      [middleX, r.bottom + half + 3],
+      [middleX, r.top - half - 3],
     ].find(free);
     const [x, y] = (
       beside || [
@@ -125,7 +128,7 @@ function layout(items, { width, height }, buttonsOnly = false) {
     ).map(Math.round);
     if (!beside && crowded(x, y)) continue;
     points.push({ x, y });
-    targets.push(item);
+    targets.push({ ...item, ...point });
     if (targets.length === limit) break;
   }
   return { points, targets };

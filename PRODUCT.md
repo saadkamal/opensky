@@ -888,6 +888,8 @@ If you name a button exactly, Opensky looks for it on your computer first. It ca
 
 A way to click by voice without describing anything. Say “Show numbers” and the visible buttons Opensky recognizes in the target window get numbers. Say “Click 7”, check the picture and say “Allow” with the number in the question. It doesn’t need an AI.
 
+Opensky checks the exact center of each button, so rounding can’t hide an overlap or skip a narrow button on a wide screen.
+
 On Windows, Opensky allows up to 0.6 seconds to find buttons after it identifies the window. The time limit for the whole request still applies.
 
 ### Rules
