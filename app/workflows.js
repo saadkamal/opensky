@@ -292,7 +292,8 @@ async function workflow(text, options) {
       /^(run|delete)\s+workflow\s+([a-z][a-z0-9 -]*?)(?:\s*,\s*please)?$/i.exec(
         command,
       ));
-  if (!match) throw Error("Check the workflow name and arguments.");
+  if (!match || /\swith(?:\s|$)/i.test(match[2]))
+    throw Error("Check the workflow name and arguments.");
   const [, operation, words, single, argument] = match;
   const verb = operation.toLowerCase();
   if (voice && verb !== "run")
