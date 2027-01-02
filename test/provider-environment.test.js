@@ -122,6 +122,119 @@ test("a key somebody enters comes before one set on the computer", () => {
   assert.equal(read("custom", config), "synthetic-custom");
 });
 
+test("a locked key store still lets a matching environment key connect without saving it", () => {
+  const locked = {
+    isEncryptionAvailable: () => false,
+    encryptString() {
+      throw Error("encryptString must not be called when locked");
+    },
+    decryptString() {
+      throw Error("decryptString must not be called when locked");
+    },
+  };
+  const basicText = {
+    ...locked,
+    isEncryptionAvailable: () => true,
+    getSelectedStorageBackend: () => "basic_text",
+  };
+  const env = {
+    OPENROUTER_API_KEY: "sk-or-synthetic-env",
+    GEMINI_API_KEY: "AIzaSyntheticEnvKey",
+    OPENSKY_CUSTOM_API_KEY: "synthetic-custom",
+    OPENSKY_CUSTOM_BASE_URL: "https://gateway.example.com/v1/",
+  };
+
+  for (const storage of [locked, basicText]) {
+    const stale = {
+      routerSecret: Buffer.from("stale").toString("base64"),
+      enteredKeys: ["routerSecret"],
+    };
+    const router = saveConfig(
+      stale,
+      {
+        provider: "openrouter",
+        model: "google/example",
+        preferences: "",
+        key: env.OPENROUTER_API_KEY,
+      },
+      storage,
+      env,
+    );
+    assert.equal(router.provider, "openrouter");
+    assert.equal(router.routerSecret, undefined);
+    assert.equal(router.enteredKeys, undefined);
+    assert.equal(
+      readKey("openrouter", router, storage, env),
+      env.OPENROUTER_API_KEY,
+    );
+
+    const gemini = saveConfig(
+      {},
+      {
+        provider: "gemini",
+        model: "gemini-4-live",
+        preferences: "",
+        key: env.GEMINI_API_KEY,
+      },
+      storage,
+      env,
+    );
+    assert.equal(gemini.geminiSecret, undefined);
+    assert.equal(readKey("gemini", gemini, storage, env), env.GEMINI_API_KEY);
+
+    assert.throws(
+      () =>
+        saveConfig(
+          {},
+          {
+            provider: "openrouter",
+            model: "google/example",
+            preferences: "",
+            key: "sk-or-different-key",
+          },
+          storage,
+          env,
+        ),
+      /Unlock the system key store or set OPENROUTER_API_KEY/,
+    );
+
+    const custom = saveConfig(
+      {},
+      {
+        provider: "custom",
+        model: "vision",
+        baseUrl: "https://gateway.example.com/v1",
+        preferences: "",
+        key: env.OPENSKY_CUSTOM_API_KEY,
+      },
+      storage,
+      env,
+    );
+    assert.equal(custom.customSecret, undefined);
+    assert.equal(
+      readKey("custom", custom, storage, env),
+      env.OPENSKY_CUSTOM_API_KEY,
+    );
+
+    assert.throws(
+      () =>
+        saveConfig(
+          {},
+          {
+            provider: "custom",
+            model: "vision",
+            baseUrl: "https://other.example.com/v1",
+            preferences: "",
+            key: env.OPENSKY_CUSTOM_API_KEY,
+          },
+          storage,
+          env,
+        ),
+      /Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY/,
+    );
+  }
+});
+
 test("a program launched after startup does not inherit API keys", () => {
   // Run both generations with synthetic inputs only. Exercise Node's real
   // environment inheritance, including Windows case-insensitive names.

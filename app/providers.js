@@ -268,19 +268,29 @@ function saveConfig(config, prefs, storage, env = process.env) {
         /^(AIza|AQ\.)/.test(key)
       )
         throw Error("Choose Google for this key.");
-      if (
+      const envVariable =
+        id === "custom"
+          ? next.customBaseUrl && next.customBaseUrl === customEnvRoot(env)
+            ? variables.custom
+            : null
+          : variables[id];
+      const locked =
         !storage.isEncryptionAvailable() ||
         (typeof storage.getSelectedStorageBackend === "function" &&
-          storage.getSelectedStorageBackend() === "basic_text")
-      )
-        throw Error(
-          id === "custom"
-            ? "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY."
-            : "Unlock the system key store or set " + variables[id] + ".",
-        );
-      const secret = id === "custom" ? next.customBaseUrl + "\n" + key : key;
-      next[slot] = storage.encryptString(secret).toString("base64");
-      if (replaces) next.enteredKeys = [...(next.enteredKeys ?? []), slot];
+          storage.getSelectedStorageBackend() === "basic_text");
+      if (locked) {
+        if (!envVariable || env[envVariable] !== key)
+          throw Error(
+            id === "custom"
+              ? "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY."
+              : "Unlock the system key store or set " + variables[id] + ".",
+          );
+        next = forgetKey(next, slot);
+      } else {
+        const secret = id === "custom" ? next.customBaseUrl + "\n" + key : key;
+        next[slot] = storage.encryptString(secret).toString("base64");
+        if (replaces) next.enteredKeys = [...(next.enteredKeys ?? []), slot];
+      }
     }
     if (id !== "custom" && !env[variables[id]] && !next[slot] && !remove)
       throw Error("Enter your " + names[id] + " API key.");
