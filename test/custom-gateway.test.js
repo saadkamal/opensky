@@ -250,6 +250,46 @@ const gateway = (request, callbacks) =>
     },
     request,
   );
+
+test(
+  "only a loopback custom gateway gets the bounded local-model timeout",
+  async (t) => {
+    const deadlines = [];
+    t.mock.method(AbortSignal, "timeout", (ms) => {
+      deadlines.push(ms);
+      return new AbortController().signal;
+    });
+    for (const baseUrl of [
+      "http://localhost:3000/v1",
+      "http://127.0.0.1:8000/v1",
+      "http://[::1]:8080/v1",
+      "http://192.168.1.20:8000/v1",
+      "https://gateway.example.com/v1",
+    ]) {
+      const answers = [];
+      const client = new CustomGateway(
+        "",
+        {
+          baseUrl,
+          model: "vision/model",
+          preferences: "",
+          arm() {},
+          cancel() {},
+          status() {},
+          frame: async () => "frame",
+          act: assert.fail,
+          done: (answer) => answers.push(answer),
+          error: assert.fail,
+        },
+        async () => chat({ content: "Done" }),
+      );
+      await client.ask("What is on screen?");
+      assert.deepEqual(answers, ["Done"]);
+    }
+    assert.deepEqual(deadlines, [120000, 120000, 120000, 90000, 90000]);
+  },
+);
+
 const press = { action: "click", x: 30, y: 300 };
 const open = { ...press, action: "double_click", effect: "none" };
 

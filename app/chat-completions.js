@@ -218,7 +218,7 @@ class ChatCompletions {
         this.status("Thinking…");
         const requestSignal = AbortSignal.any([
           turn.signal,
-          AbortSignal.timeout(90000),
+          AbortSignal.timeout(this.requestDeadlineMs ?? 90000),
         ]);
         const res = await this.send(endpoint, {
           method: "POST",
