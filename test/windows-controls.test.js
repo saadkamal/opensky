@@ -1131,3 +1131,100 @@ test("Windows cancels a named walk without replaying it or accepting a late resu
   assert.equal(child.lines.length, 0);
   child.adapter.close();
 });
+
+test("Windows keeps a ready helper alive after cancelling a focus or probe request", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { adapter, children } = await ready(keys());
+  t.after(() => adapter.dispose());
+
+  const controller = new AbortController();
+  const cancelled = adapter.focus({ signal: controller.signal });
+  await turn();
+  controller.abort();
+  assert.equal(await cancelled, null);
+  assert.equal(children[0].killed, undefined);
+  t.mock.timers.tick(5001);
+  assert.equal(children[0].killed, undefined);
+
+  const next = adapter.focus();
+  await turn();
+  assert.equal(children.length, 1);
+  children[0].answer(focus);
+  assert.deepEqual(await next, focus);
+
+  const stop = new AbortController();
+  const probed = adapter.probe(
+    { self: process.pid, window, x: 1, y: 1 },
+    stop.signal,
+  );
+  await turn();
+  stop.abort();
+  assert.equal(await probed, undefined);
+  assert.equal(children[0].killed, undefined);
+  t.mock.timers.tick(5001);
+  assert.equal(children[0].killed, undefined);
+
+  const after = adapter.focus();
+  await turn();
+  assert.equal(children.length, 1);
+  children[0].answer(focus);
+  assert.deepEqual(await after, focus);
+});
+
+test("Windows closes an unready helper when its only warmup request is cancelled", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const startup = { failures: 0 };
+  const { adapter, children } = keys(undefined, startup);
+  t.after(() => adapter.dispose());
+
+  const controller = new AbortController();
+  const warming = adapter.warm(controller.signal);
+  await turn();
+  assert.equal(children.length, 1);
+  controller.abort();
+  assert.equal(await warming, false);
+  assert.equal(children[0].killed, true);
+
+  t.mock.timers.tick(30_000);
+  children[0].emit("error", Error("closed"));
+  children[0].emit("close", 1);
+  assert.equal(startup.failures, 0);
+
+  const next = adapter.warm();
+  await turn();
+  assert.equal(children.length, 2);
+  children[1].answer(null);
+  assert.equal(await next, true);
+  assert.equal(startup.failures, 0);
+});
+
+test("Windows keeps a starting helper alive while another warmup request is still waiting", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { adapter, children } = keys();
+  t.after(() => adapter.dispose());
+
+  const first = adapter.warm();
+  await turn();
+  const controller = new AbortController();
+  const second = adapter.warm(controller.signal);
+  await turn();
+  assert.equal(children.length, 1);
+  assert.equal(children[0].asked.length, 2);
+
+  controller.abort();
+  assert.equal(await second, false);
+  assert.equal(children[0].killed, undefined);
+
+  children[0].answer(null, children[0].asked[0].id);
+  assert.equal(await first, true);
+  assert.equal(children[0].killed, undefined);
+
+  t.mock.timers.tick(30_000);
+  assert.equal(children[0].killed, undefined);
+
+  const after = adapter.focus();
+  await turn();
+  assert.equal(children.length, 1);
+  children[0].answer(focus);
+  assert.deepEqual(await after, focus);
+});
