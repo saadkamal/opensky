@@ -586,6 +586,8 @@ Your AI needs to see the screen to help with it. Opensky takes a picture of the 
 
 On Windows, a shared monitor can still show an earlier video frame just after a scroll. If Gemini Live saw rapid updates while listening, the first picture for a request can wait for two more video frames or 120 ms, whichever comes first. If the screen stays still, Opensky draws the current picture when the wait ends.
 
+On Windows, the bar also warms a separate read-only helper for foreground control lists. Ordinary scans and longer searches by name use the same process, reading the current window afresh for each scan. Cancelling a scan, finishing a task, Stop or 30 seconds without work closes it. The keyboard focus helper stays separate.
+
 On GNOME with Wayland, the latest picture can still show Opensky’s bar just after it hides. Opensky waits until the bar has gone from that spot, for up to 0.4 seconds. Otherwise its own bar could look like a change on your screen and pause the request.
 
 GNOME only sends a picture when something changes, and with several monitors it can hold one back for seconds. If nothing arrives when sharing starts, or only the pointer’s place keeps coming, Opensky asks GNOME to draw the screen again. If the connection to the program that shares the screen breaks, sharing ends and you can start it again.

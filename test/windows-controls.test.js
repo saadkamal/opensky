@@ -793,20 +793,27 @@ test("a Windows state check uses the ready helper without starting another one",
   }
 });
 
-test("a Windows press and a background check stay off the read-only helper", async () => {
+test("a Windows press and background reads stay off the read-only helpers", async () => {
   const { adapter: reader, children } = await ready(keys());
+  const walk = await ready(keys());
+  const { adapter: names } = walk;
   try {
-    for (const method of ["press", "matches"]) {
-      const one = bridge({ reader });
-      const at = method === "matches" ? { x: 20, y: 40 } : undefined;
+    for (const method of ["press", "matches", "snapshot"]) {
+      const one = bridge({ reader, names });
+      const at = method !== "press" ? { x: 20, y: 40 } : undefined;
       const result = one.adapter[method]({ ...target, at });
-      assert.equal(JSON.parse(one.lines[0]).press, method === "press");
+      const request = JSON.parse(one.lines[0]);
+      assert.deepEqual(request.at, at);
+      if (method !== "snapshot")
+        assert.equal(request.press, method === "press");
       one.close(1);
-      assert.equal(await result, false);
+      assert.equal(await result, method === "snapshot" ? null : false);
     }
     assert.equal(children[0].asked.length, 1);
+    assert.equal(walk.children[0].asked.length, 1);
   } finally {
     reader.dispose();
+    names.dispose();
   }
 });
 
@@ -1074,35 +1081,121 @@ test("a denied Windows helper launch never authorizes a pointer fallback", async
   }
 });
 
-test("Windows reuses its named search helper but reads a fresh window for every workflow check", async () => {
+test("Windows warms a separate walk helper and reads a fresh window for each snapshot", async (t) => {
+  const keyboard = keys();
+  const walk = keys(30_000);
+  const child = bridge({ reader: keyboard.adapter, names: walk.adapter });
+  const access = new Access(child.adapter, 2000, new Access(keyboard.adapter));
+  t.after(() => access.close());
+
+  const warming = access.warm();
+  await turn();
+  const [reader] = keyboard.children;
+  const [names] = walk.children;
+  assert.deepEqual(reader.asked, [{ follow: true, id: 1 }]);
+  assert.deepEqual(names.asked, [{ follow: true, id: 1 }]);
+
+  // Submitting a command resets the previous turn before taking its picture.
+  // A worker that has only warmed up should survive that reset.
+  access.close({ keepWarm: true, keepUnusedWalk: true });
+  assert.equal(names.killed, undefined);
+
+  // A walk can begin while the separate readers load UI Automation.
+  const walking = access.run("snapshot");
+  await turn();
+  assert.deepEqual(names.asked[1], {
+    self: process.pid,
+    walk: true,
+    named: false,
+    follow: true,
+    id: 2,
+  });
+  reader.answer(null);
+  assert.equal(await warming, true);
+  const focused = access.focus();
+  await turn();
+  reader.answer(focus);
+  assert.deepEqual(await focused, focus);
+
+  const controls = Array.from({ length: 96 }, (_, i) => ({
+    ...control,
+    id: i.toString(16).padStart(64, "0"),
+    name: "Control " + i,
+  }));
+  const view = { window, controls, truncated: true };
+  const line = JSON.stringify({ id: 2, view }) + "\n";
+  assert(line.length > 4096);
+  names.answer(null, 1);
+  names.stdout.write(line.slice(0, 5000));
+  names.stdout.write(line.slice(5000));
+  assert.deepEqual(await walking, view);
+
+  const again = access.run("snapshot");
+  await turn();
+  const renewed = { window: "e".repeat(64), controls: [control] };
+  names.stdout.write(JSON.stringify({ id: 2, view: snapshot }) + "\n");
+  names.stdout.write(JSON.stringify({ id: 3, view: renewed }) + "\n");
+  assert.deepEqual(await again, renewed);
+  assert.equal(walk.children.length, 1);
+  assert.equal(keyboard.children.length, 1);
+  assert.equal(child.lines.length, 0);
+  access.close({ keepWarm: true, keepUnusedWalk: true });
+  assert.equal(names.killed, true);
+  assert.equal(reader.killed, undefined);
+
+  access.warm();
+  access.close({ keepWarm: true });
+  assert.equal(walk.children[1].killed, true);
+  access.warm();
+  access.close();
+  assert.equal(walk.children[2].killed, true);
+  assert.equal(reader.killed, true);
+});
+
+test("Windows reuses its walk helper with the distinct ordinary and named snapshot limits", async (t) => {
   const { adapter: names, children } = keys();
   const child = bridge({ names });
+  t.after(() => child.adapter.close());
   const many = Array.from({ length: 110 }, (_, i) => ({
     ...control,
     id: i.toString(16).padStart(64, "0"),
     name: "Control " + i,
   }));
-  const result = child.adapter.snapshot({ named: true });
+  const ordinary = child.adapter.snapshot();
   await turn();
   assert.equal(children.length, 1);
   const reader = children[0];
   assert.deepEqual(reader.asked, [
-    { self: process.pid, named: true, follow: true, id: 1 },
+    { self: process.pid, walk: true, named: false, follow: true, id: 1 },
   ]);
+  reader.stdout.write(
+    JSON.stringify({ id: 1, view: { window, controls: many } }) + "\n",
+  );
+  assert.equal(await ordinary, null);
+
+  const result = child.adapter.snapshot({ named: true });
+  await turn();
+  assert.deepEqual(reader.asked[1], {
+    self: process.pid,
+    walk: true,
+    named: true,
+    follow: true,
+    id: 2,
+  });
   const line =
-    JSON.stringify({ id: 1, view: { window, controls: many } }) + "\n";
+    JSON.stringify({ id: 2, view: { window, controls: many } }) + "\n";
   reader.stdout.write(line.slice(0, 5000));
   reader.stdout.write(line.slice(5000));
   assert.equal((await result).controls.length, 110);
   const again = child.adapter.snapshot({ named: true });
   await turn();
   assert.equal(children.length, 1);
-  assert.equal(reader.asked.length, 2);
-  assert.equal(reader.asked[1].id, 2);
+  assert.equal(reader.asked.length, 3);
+  assert.equal(reader.asked[2].id, 3);
   assert.equal(child.lines.length, 0);
   reader.stdout.write(
     JSON.stringify({
-      id: 2,
+      id: 3,
       view: { window, controls: [control], truncated: true },
     }) + "\n",
   );
@@ -1111,23 +1204,68 @@ test("Windows reuses its named search helper but reads a fresh window for every 
   assert(reader.killed);
 });
 
-test("Windows cancels a named walk without replaying it or accepting a late result", async () => {
-  const { adapter: names, children } = keys();
-  const child = bridge({ names });
-  const stop = new AbortController();
-  const pending = child.adapter.snapshot({ named: true, signal: stop.signal });
-  await turn();
-  stop.abort();
-  assert.equal(await pending, null);
-  assert.equal(children.length, 1);
-  assert(children[0].killed);
-  const next = child.adapter.snapshot({ named: true });
-  await turn();
-  children[0].stdout.write(JSON.stringify({ id: 1, view: snapshot }) + "\n");
-  children[1].stdout.write(
-    JSON.stringify({ id: 2, view: { window, controls: [] } }) + "\n",
-  );
-  assert.deepEqual(await next, { window, controls: [] });
-  assert.equal(child.lines.length, 0);
-  child.adapter.close();
+test("Windows cancels either kind of walk without replaying it or accepting a late result", async () => {
+  for (const named of [false, true]) {
+    const { adapter: names, children } = keys();
+    const child = bridge({ names });
+    try {
+      const stop = new AbortController();
+      const pending = child.adapter.snapshot({ named, signal: stop.signal });
+      await turn();
+      stop.abort();
+      assert.equal(await pending, null);
+      assert.equal(children.length, 1);
+      assert(children[0].killed);
+      const next = child.adapter.snapshot({ named });
+      await turn();
+      children[0].stdout.write(
+        JSON.stringify({ id: 1, view: snapshot }) + "\n",
+      );
+      children[1].stdout.write(
+        JSON.stringify({ id: 2, view: { window, controls: [] } }) + "\n",
+      );
+      assert.deepEqual(await next, { window, controls: [] });
+      assert.equal(child.lines.length, 0);
+    } finally {
+      child.adapter.close();
+    }
+  }
+});
+
+test("Windows limits each persistent helper reply even while another request waits", async () => {
+  for (const [named, limit] of [
+    [false, 96 * 1024],
+    [true, 512 * 1024],
+  ]) {
+    const { adapter, children } = keys();
+    try {
+      const walk = adapter.snapshot(undefined, named);
+      const warm = adapter.warm();
+      await turn();
+      const [child] = children;
+      child.stdout.write(
+        JSON.stringify({ id: 1, view: snapshot, padding: "x".repeat(limit) }),
+      );
+      assert.equal(await walk, null);
+      assert.equal(await warm, false);
+      assert.equal(child.killed, true);
+    } finally {
+      adapter.dispose();
+    }
+  }
+
+  const { adapter, children } = keys();
+  try {
+    const warm = adapter.warm();
+    const walk = adapter.snapshot();
+    await turn();
+    children[0].stdout.write(
+      JSON.stringify({ id: 1, focus: null, padding: "x".repeat(4096) }) + "\n",
+    );
+    assert.equal(await warm, false);
+    assert.equal(await walk, null);
+    assert.equal(children[0].killed, true);
+  } finally {
+    adapter.dispose();
+  }
 });

@@ -112,11 +112,12 @@ function createAdapter(
     if (!start || signal?.aborted || startup.failures >= maxStartupFailures)
       return Promise.resolve(failure);
     const request = { self: process.pid };
-    if (reading && options?.named === true) {
-      // Keep long local walks off the keyboard helper. A separate display
-      // still requires its own point-bound one-shot lookup.
-      if (names && !options.at) return names.snapshot(signal);
-      request.named = true;
+    if (reading) {
+      // Keep local walks off the keyboard helper. A separate display still
+      // requires its own point-bound one-shot lookup.
+      if (names && !options?.at)
+        return names.snapshot(signal, options?.named === true);
+      if (options?.named === true) request.named = true;
     }
     if (options?.at) {
       const { x, y } = options.at;
@@ -262,7 +263,8 @@ function createAdapter(
     });
   }
   return {
-    close: () => names?.dispose(),
+    close: ({ keepUnusedWalk } = {}) => names?.close({ keepUnusedWalk }),
+    warm: (signal) => names?.warm(signal),
     snapshot: (options) => run("snapshot", options),
     matches: (options) => run("matches", options),
     press: (options) => run("press", options),
@@ -295,6 +297,14 @@ function windowsFocus(value) {
   return focus;
 }
 
+const smallReplyLimit = 4096;
+function largestReply(waiting) {
+  let limit = smallReplyLimit;
+  for (const pending of waiting.values())
+    limit = Math.max(limit, pending.limit);
+  return limit;
+}
+
 // One helper that stays ready between requests, because starting it takes a
 // moment. It only looks when asked, and leaves after a while without work.
 function createKeys(
@@ -308,7 +318,7 @@ function createKeys(
     if (!old) return;
     if (helper === old) helper = undefined;
     clearTimeout(old.idle);
-    for (const resolve of old.waiting.values()) resolve(null);
+    for (const pending of old.waiting.values()) pending.finish(null);
     old.waiting.clear();
     if (old.child.exitCode === null) old.child.kill();
   }
@@ -332,7 +342,7 @@ function createKeys(
       current.buffer += chunk;
       const lines = current.buffer.split("\n");
       current.buffer = lines.pop();
-      const limit = current.named ? 512 * 1024 : 4096;
+      const limit = largestReply(current.waiting);
       if (
         current.buffer.length > limit ||
         lines.some((line) => line.length > limit)
@@ -341,14 +351,17 @@ function createKeys(
       for (const line of lines)
         try {
           const reply = JSON.parse(line);
-          if (!current.ready && current.waiting.has(reply.id)) {
+          const pending = current.waiting.get(reply.id);
+          if (line.length > (pending?.limit ?? smallReplyLimit)) return gone();
+          if (!current.ready && pending) {
             current.ready = true;
             startup.failures = 0;
           }
-          current.waiting.get(reply.id)?.(reply);
+          pending?.finish(reply);
         } catch {
           return gone();
         }
+      if (current.buffer.length > largestReply(current.waiting)) gone();
     });
     child.unref?.();
     return current;
@@ -369,7 +382,7 @@ function createKeys(
         helper = undefined;
         return resolve(null);
       }
-      current.named = request.named === true;
+      if (request.walk) current.walkRequested = true;
       const id = ++count;
       // Close a stuck reader without counting a slow first answer as a failed
       // start. The next request can try a fresh reader.
@@ -380,12 +393,19 @@ function createKeys(
       stuck.unref();
       // A partially read map is never usable. Stop the slow walk as soon
       // as its owner cancels so it cannot delay a subsequent request.
-      const abort = () => (request.named ? close(current) : resolve(null));
-      current.waiting.set(id, (value) => {
-        clearTimeout(stuck);
-        current.waiting.delete(id);
-        signal?.removeEventListener("abort", abort);
-        resolve(value);
+      const abort = () => (request.walk ? close(current) : resolve(null));
+      current.waiting.set(id, {
+        // A warmup can still be waiting while a walk is requested. Each
+        // response must fit the allowance for its own request.
+        limit: request.walk
+          ? (request.named ? 512 : 96) * 1024
+          : smallReplyLimit,
+        finish(value) {
+          clearTimeout(stuck);
+          current.waiting.delete(id);
+          signal?.removeEventListener("abort", abort);
+          resolve(value);
+        },
       });
       signal?.addEventListener("abort", abort, { once: true });
       clearTimeout(current.idle);
@@ -415,9 +435,9 @@ function createKeys(
       if (!helper && !signal?.aborted) warm();
       return null;
     },
-    async snapshot(signal) {
-      const reply = await ask({ self: process.pid, named: true }, signal);
-      return signal?.aborted ? null : snapshotData(reply?.view, true);
+    async snapshot(signal, named = true) {
+      const reply = await ask({ self: process.pid, walk: true, named }, signal);
+      return signal?.aborted ? null : snapshotData(reply?.view, named);
     },
     // Only use an already running helper. A failed probe is final.
     probe(request, signal) {
@@ -425,10 +445,10 @@ function createKeys(
         return ask(request, signal).then((reply) => reply?.view);
     },
     warm,
-    // Keep the read-only process between normal requests. Stop and quit
-    // also release a helper that is still starting.
-    close: ({ keepWarm } = {}) => {
-      if (!keepWarm) close();
+    // A reset can keep the keyboard reader warm, or a walk helper that has
+    // only started. Stop and quit release both, even during startup.
+    close: ({ keepWarm, keepUnusedWalk } = {}) => {
+      if (!keepWarm && (!keepUnusedWalk || helper?.walkRequested)) close();
     },
     dispose: () => close(),
   };

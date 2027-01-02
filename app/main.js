@@ -2156,7 +2156,7 @@ function cancel({ keepWarm = true } = {}) {
   clearThinkingBar();
   browser.cancel();
   // Words can interrupt before we know the whole command.
-  guard.reset(numbers.active, { keepWarm });
+  guard.reset(numbers.active, { keepWarm, keepUnusedWalk: keepWarm });
   disarm();
   voiceHandoff = undefined;
   epoch++;

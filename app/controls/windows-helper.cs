@@ -88,14 +88,14 @@ public sealed class ActiveWindow {
   readonly Stopwatch timer = new Stopwatch();
   int remaining = 512;
   AutomationElement target;
+  [ThreadStatic] static SHA256 sha;
 
   static string Identity(AutomationElement element, string prefix) {
     int[] id = element.GetRuntimeId();
     if (id == null || id.Length == 0) throw new InvalidOperationException();
-    using (var sha = SHA256.Create()) {
-      var bytes = Encoding.UTF8.GetBytes(prefix + ":" + String.Join(".", id));
-      return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
-    }
+    if (sha == null) sha = SHA256.Create();
+    var bytes = Encoding.UTF8.GetBytes(prefix + ":" + String.Join(".", id));
+    return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
   }
 
   public ActiveWindow(int self) : this(self, null) {}
@@ -254,13 +254,18 @@ public sealed class ActiveWindow {
       return null;
     int x = (int)Math.Floor(box.x + box.width / 2);
     int y = (int)Math.Floor(box.y + box.height / 2);
+    // A scrolled-out control can still have a box. Check the live native
+    // window bounds before asking UIA to find the element at its center.
+    WindowRect bounds;
+    if (GetWindowRect(handle, out bounds) && bounds.right > bounds.left && bounds.bottom > bounds.top &&
+        (x < bounds.left || x >= bounds.right || y < bounds.top || y >= bounds.bottom)) return null;
+    // Never cache Name across the tree or inspect text/value patterns.
+    string name = element.Current.Name;
+    if (String.IsNullOrWhiteSpace(name) || name.Length > 96) return null;
     var hit = Hit(x, y, element);
     if (hit == null || !Automation.Compare(element, hit)) return null;
     if (role == "button" && (bool)element.GetCachedPropertyValue(AutomationElement.IsTogglePatternAvailableProperty))
       role = "switch";
-    // Never cache Name across the tree or inspect text/value patterns.
-    string name = element.Current.Name;
-    if (String.IsNullOrWhiteSpace(name) || name.Length > 96) return null;
     return new ControlInfo {
       id = Identity(element, info.ProcessId.ToString()), role = role, name = name,
       state = State(element, role),
@@ -392,12 +397,13 @@ public static class Helper {
       var request = json.Deserialize<Dictionary<string, object>>(line);
       int self = Number(request, "self");
       var window = Get(request, "window") as string;
+      bool named = Flag(request, "named");
       var reply = new Dictionary<string, object> { { "id", Get(request, "id") }, { "focus", null } };
       try {
-        if (Flag(request, "named") && self != 0) {
+        if ((Flag(request, "walk") || named) && self != 0) {
           // Never cache a previous walk. Only the process is reused.
           var view = new ActiveWindow(self);
-          view.Walk(true);
+          view.Walk(named);
           if (view.Active()) reply["view"] = view;
         } else if (window != null) {
           var view = new ActiveWindow(self);

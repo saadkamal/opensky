@@ -845,14 +845,21 @@ const type = { action: "type", text: "hi" };
 const press = { action: "press", text: "enter" };
 const click = { action: "click", x: 500, y: 500 };
 
-test("Windows keeps the keyboard reader warm between requests and releases it on Stop", async (t) => {
+test("Windows keeps the keyboard reader warm and preserves an unused walk when starting a request", async (t) => {
   const desk = working(t);
   const closes = [];
-  desk.onClose = (options) => closes.push(!!options?.keepWarm);
+  desk.onClose = (options) =>
+    closes.push([!!options?.keepWarm, !!options?.keepUnusedWalk]);
   await desk.api.run("label Here");
-  assert.deepEqual(closes, [true, true]);
+  await desk.api.runDisconnected("label Again");
+  assert.deepEqual(closes, [
+    [true, true],
+    [true, false],
+    [true, true],
+    [true, false],
+  ]);
   desk.api.stop();
-  assert.equal(closes.at(-1), false);
+  assert.deepEqual(closes.at(-1), [false, false]);
   // The bar can still be open. Listening again gets a new one ready, before the
   // first picture needs it.
   let warmed = 0;
