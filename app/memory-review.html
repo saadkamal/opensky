@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'"
+    />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="memory-review.css" />
+    <title>Opensky</title>
+  </head>
+  <body>
+    <main
+      class="surface"
+      role="alertdialog"
+      aria-labelledby="title"
+      aria-describedby="details"
+    >
+      <h1 id="title" class="sh"></h1>
+      <p id="failure" class="tip warn" role="alert"></p>
+      <section id="old">
+        <div class="lab" id="before"></div>
+        <p id="previous" dir="auto" tabindex="0"></p>
+      </section>
+      <section id="new">
+        <label class="lab" id="after" for="draft"></label
+        ><textarea
+          class="area"
+          id="draft"
+          dir="auto"
+          spellcheck="false"
+        ></textarea>
+      </section>
+      <p class="tip" id="details"></p>
+      <div class="two">
+        <button type="button" id="cancel" class="btn sec"></button
+        ><button type="button" id="allow" class="btn pri"></button>
+      </div>
+    </main>
+  </body>
+</html>

@@ -20,6 +20,9 @@ const {
   InvalidCloseup,
   UnsupportedCommand,
   usesReference,
+  usesMemory,
+  checkMemoryCalls,
+  preferencesWithMemory,
   oneAtATime,
   maxRounds,
   longPause,
@@ -334,7 +337,8 @@ function frameHash(url) {
 // Ask for one new plan before dispatch. Never infer a full screenshot
 // from a missing rectangle, or run even the valid prefix of a bad batch.
 function correction(steps, error, { view }) {
-  if (Array.isArray(steps) && steps.some(usesReference)) return;
+  if (usesMemory(steps) || (Array.isArray(steps) && steps.some(usesReference)))
+    return;
   if (Array.isArray(steps) && steps.length > maxSteps)
     return `Send at most ${maxSteps} actions including waits, then inspect the screen before continuing.`;
   if (!view.region && error instanceof InvalidPosition) return error.hint;
@@ -443,7 +447,7 @@ class Subscription {
         notForOpensky +
         codeInstructions,
       // Without a text, Codex would use the one in the person's own settings.
-      developerInstructions: this.preferences || "",
+      developerInstructions: preferencesWithMemory(this),
       dynamicTools: [
         {
           type: "function",
@@ -607,6 +611,7 @@ class Subscription {
       active.pending = true;
       let next;
       try {
+        checkMemoryCalls([p.arguments]);
         next = active.view.resolve(steps);
         // A plan that can run earns another chance for a later mistake.
         active.replanned = null;
@@ -635,6 +640,15 @@ class Subscription {
         if (!active.replanned || !active.view.leave(error)) throw error;
         active.replanned = null;
         next = {};
+      }
+      if (next.memory) {
+        if (active.rounds !== 1)
+          throw Error("A memory proposal needs its own request.");
+        this.current = null;
+        this.abort(active.id);
+        this.server.send({ id, result: { success: false, contentItems: [] } });
+        await this.proposeMemory(next.memory);
+        return;
       }
       let result, box;
       try {

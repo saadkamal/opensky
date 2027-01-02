@@ -151,3 +151,77 @@ test("long text has to be read to its end before Allow works", async () => {
   assert.equal(elements.allow.disabled, false);
   assert.deepEqual(sent.at(-1), ["opensky:read"]);
 });
+test("only a trusted review click can submit the edited memory", () => {
+  const elements = {};
+  const sent = [];
+  let show;
+  load(
+    "memory-review-preload.js",
+    {
+      ipcRenderer: {
+        once: (name, fn) => (show = fn),
+        send: (...args) => sent.push(args),
+      },
+    },
+    {
+      getElementById: (id) => (elements[id] ??= { focus() {} }),
+      documentElement: {},
+    },
+  );
+  show(null, {
+    title: "Save?",
+    details: "Local",
+    text: "Original",
+    allow: "Save",
+    cancel: "Cancel",
+  });
+  elements.allow.onclick({ isTrusted: false });
+  assert.equal(sent.length, 0);
+  elements.draft.value = "Edited";
+  elements.allow.onclick({ isTrusted: true });
+  assert.equal(sent[0][0], "memoryDecision");
+  assert.equal(sent[0][1].text, "Edited");
+});
+test("the bar can only request a memory review", () => {
+  const { sky, calls } = bar();
+  sky.invoke("memoryRequest", { op: "delete", id: "a" });
+  sky.send("memoryDecision", true);
+  sky.invoke("memoryDecision", true);
+  assert.deepEqual(calls, [
+    ["invoke", "memoryRequest", { op: "delete", id: "a" }],
+  ]);
+});
+test("Review again reveals the draft without authorizing the write", () => {
+  const elements = {},
+    sent = [];
+  let show;
+  load(
+    "memory-review-preload.js",
+    {
+      ipcRenderer: {
+        once: (_, fn) => (show = fn),
+        send: (...args) => sent.push(args),
+      },
+    },
+    {
+      getElementById: (id) => (elements[id] ??= { focus() {} }),
+      documentElement: {},
+    },
+  );
+  show(null, {
+    title: "Save?",
+    failure: "Disk error",
+    retry: "Review again",
+    details: "Local",
+    text: "Edited",
+    allow: "Save",
+    cancel: "Cancel",
+  });
+  assert.equal(elements.allow.textContent, "Review again");
+  elements.allow.onclick({ isTrusted: true });
+  assert.equal(sent.length, 0);
+  assert.equal(elements.allow.textContent, "Save");
+  assert.equal(elements.draft.value, "Edited");
+  elements.allow.onclick({ isTrusted: true });
+  assert.equal(sent.length, 1);
+});

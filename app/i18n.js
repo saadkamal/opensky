@@ -1,4 +1,74 @@
 const korean = {
+  "{count} of 20 memories": "기억 20개 중 {count}개",
+  "Review again": "다시 검토",
+  "Use memories?": "기억을 사용할까요?",
+  "Pause memories?": "기억 사용을 일시 중지할까요?",
+  "Delete this memory?": "이 기억을 삭제할까요?",
+  "Update this memory?": "이 기억을 수정할까요?",
+  "Invalid memories": "잘못된 기억 목록",
+  "Invalid memory": "잘못된 기억",
+  "Memory limit exceeded": "기억 한도 초과",
+  "Invalid change": "잘못된 변경",
+  "Invalid update": "잘못된 수정",
+  "Invalid deletion": "잘못된 삭제",
+  "A synchronous write callback is required": "동기 쓰기 콜백이 필요합니다",
+  "Memory version conflict": "기억 버전 충돌",
+  "Memory change cancelled": "기억 변경 취소됨",
+  "Write must be synchronous": "동기식으로 저장해야 합니다",
+  Unavailable: "사용할 수 없음",
+  "Could not open memory review.": "기억 검토 창을 열 수 없습니다.",
+  "MiniCPM does not use memories. Text is stored unencrypted here and shared with supported connections when enabled.":
+    "MiniCPM은 기억을 사용하지 않습니다. 텍스트는 암호화 없이 여기에 저장되며 기억이 켜져 있으면 지원되는 연결과 공유됩니다.",
+  "Save this memory?": "이 기억을 저장할까요?",
+  "Saved memory": "저장된 기억",
+  "Current memory": "현재 기억",
+  "New memory": "새 기억",
+  "Use memories": "기억 사용",
+  Pause: "일시 중지",
+  "Delete memory": "기억 삭제",
+  "Save memory": "기억 저장",
+  "This removes the text from this computer.":
+    "이 컴퓨터에서 텍스트를 삭제합니다.",
+  "Your memories stay saved on this computer.":
+    "저장된 기억은 이 컴퓨터에 그대로 남습니다.",
+  "The text is stored unencrypted on this computer and sent to {service} with your requests while memories are on.":
+    "텍스트는 이 컴퓨터에 암호화 없이 저장됩니다. 기억이 켜져 있으면 요청과 함께 {service}에 전송됩니다.",
+  "Try again when Opensky is idle.":
+    "Opensky가 작업 중이 아닐 때 다시 시도하세요.",
+  "Couldn’t save the change. Check the text and memory limits.":
+    "변경 사항을 저장할 수 없습니다. 텍스트와 기억 저장 한도를 확인하세요.",
+  "Memory updated.": "기억을 변경했습니다.",
+  "Memory unchanged.": "기억은 그대로입니다.",
+  "Couldn’t save your change. Your memories are unchanged.":
+    "변경 사항을 저장할 수 없습니다. 저장된 기억은 그대로입니다.",
+  "Memories are unavailable. Your saved settings were not changed.":
+    "기억을 사용할 수 없습니다. 저장한 설정은 그대로입니다.",
+  Preference: "선호 사항",
+  "Up to 300 characters per memory.":
+    "기억 하나에 최대 300자까지 저장할 수 있습니다.",
+  Review: "검토",
+  "Enter a unique memory of up to 300 characters. You can keep 20 memories and 3,000 characters in total.":
+    "저장된 기억과 다른 내용을 300자 이내로 입력하세요. 최대 20개, 총 3,000자까지 저장할 수 있습니다.",
+  "On for future requests": "이후 요청에 사용",
+  "Paused. Your memories stay saved.":
+    "일시 중지되었습니다. 저장된 기억은 그대로입니다.",
+  "This connection does not use memories. You can still manage them here.":
+    "이 연결에서는 기억을 사용하지 않습니다. 여기에서 기억을 관리할 수 있습니다.",
+  "Add memories here. This connection can’t propose them.":
+    "여기에서 기억을 추가하세요. 이 연결에서는 기억을 제안할 수 없습니다.",
+  Edit: "편집",
+  Delete: "삭제",
+  "No memories yet. Add a preference here.":
+    "아직 기억이 없습니다. 여기에서 선호 사항을 추가하세요.",
+  "Add memory": "기억 추가",
+  Memories: "기억",
+  "Preferences for future requests": "이후 요청에 적용할 선호 사항",
+  "Send a memory proposal in a desktop call on its own.":
+    "기억 제안은 별도의 데스크톱 호출로 보내세요.",
+  "Send a memory proposal on its own.": "기억 제안만 따로 보내세요.",
+  "Invalid memory proposal.": "기억 제안이 올바르지 않습니다.",
+  "A memory proposal needs its own request.":
+    "기억 제안에는 별도의 요청이 필요합니다.",
   "Paused · Open the app in Wayland mode to type.":
     "일시 정지 · 입력하려면 앱을 Wayland 모드로 여세요.",
   "Opensky checks one picture of your screen on this computer, then discards it.":
@@ -1125,6 +1195,71 @@ const korean = {
 };
 
 const simplifiedChinese = {
+  "{count} of 20 memories": "已保存 {count} 条记忆，最多 20 条",
+  "Review again": "重新确认",
+  "Use memories?": "要使用记忆吗？",
+  "Pause memories?": "要暂停使用记忆吗？",
+  "Delete this memory?": "要删除这条记忆吗？",
+  "Update this memory?": "要更新这条记忆吗？",
+  "Invalid memories": "记忆列表无效",
+  "Invalid memory": "记忆无效",
+  "Memory limit exceeded": "超过记忆上限",
+  "Invalid change": "更改无效",
+  "Invalid update": "更新无效",
+  "Invalid deletion": "删除请求无效",
+  "A synchronous write callback is required": "需要同步写入回调",
+  "Memory version conflict": "记忆版本冲突",
+  "Memory change cancelled": "已取消记忆更改",
+  "Write must be synchronous": "必须同步写入",
+  Unavailable: "不可用",
+  "Could not open memory review.": "无法打开记忆确认窗口。",
+  "MiniCPM does not use memories. Text is stored unencrypted here and shared with supported connections when enabled.":
+    "MiniCPM 不使用记忆。文字在此以明文保存，启用时会与支持的连接共享。",
+  "Save this memory?": "要保存这条记忆吗？",
+  "Saved memory": "已保存的记忆",
+  "Current memory": "当前记忆",
+  "New memory": "新记忆",
+  "Use memories": "使用记忆",
+  Pause: "暂停",
+  "Delete memory": "删除记忆",
+  "Save memory": "保存记忆",
+  "This removes the text from this computer.": "这会从此电脑删除这段文字。",
+  "Your memories stay saved on this computer.":
+    "已保存的记忆会保留在此电脑上。",
+  "The text is stored unencrypted on this computer and sent to {service} with your requests while memories are on.":
+    "文字会以未加密的形式保存在此电脑上。启用记忆时，Opensky 会将它与请求一起发送给 {service}。",
+  "Try again when Opensky is idle.": "请在 Opensky 空闲时重试。",
+  "Couldn’t save the change. Check the text and memory limits.":
+    "无法保存更改。请检查文字和记忆上限。",
+  "Memory updated.": "已更新记忆。",
+  "Memory unchanged.": "记忆没有更改。",
+  "Couldn’t save your change. Your memories are unchanged.":
+    "无法保存更改。已保存的记忆保持原样。",
+  "Memories are unavailable. Your saved settings were not changed.":
+    "记忆不可用。已保存的设置保持原样。",
+  Preference: "偏好",
+  "Up to 300 characters per memory.": "每条记忆最多 300 个字符。",
+  Review: "查看",
+  "Enter a unique memory of up to 300 characters. You can keep 20 memories and 3,000 characters in total.":
+    "请输入一条不重复且不超过 300 个字符的记忆。最多可保存 20 条记忆，共 3,000 个字符。",
+  "On for future requests": "用于以后的请求",
+  "Paused. Your memories stay saved.": "记忆已暂停。已保存的记忆会保留。",
+  "This connection does not use memories. You can still manage them here.":
+    "此连接不使用记忆。你仍可在这里管理记忆。",
+  "Add memories here. This connection can’t propose them.":
+    "请在这里添加记忆。此连接无法提出记忆建议。",
+  Edit: "编辑",
+  Delete: "删除",
+  "No memories yet. Add a preference here.":
+    "还没有记忆。你可以在这里添加偏好。",
+  "Add memory": "添加记忆",
+  Memories: "记忆",
+  "Preferences for future requests": "用于以后请求的偏好",
+  "Send a memory proposal in a desktop call on its own.":
+    "请在一次单独的桌面调用中提交记忆提案。",
+  "Send a memory proposal on its own.": "请单独提交记忆提案。",
+  "Invalid memory proposal.": "记忆提案无效。",
+  "A memory proposal needs its own request.": "记忆提案需要单独的请求。",
   "Paused · Open the app in Wayland mode to type.":
     "已暂停 · 请以 Wayland 模式打开应用以便输入。",
   "Opensky checks one picture of your screen on this computer, then discards it.":
@@ -2201,6 +2336,71 @@ const simplifiedChinese = {
 };
 
 const traditionalChinese = {
+  "{count} of 20 memories": "已儲存 {count} 則記憶，最多 20 則",
+  "Review again": "重新確認",
+  "Use memories?": "要使用記憶嗎？",
+  "Pause memories?": "要暫停使用記憶嗎？",
+  "Delete this memory?": "要刪除這則記憶嗎？",
+  "Update this memory?": "要更新這則記憶嗎？",
+  "Invalid memories": "記憶清單無效",
+  "Invalid memory": "記憶無效",
+  "Memory limit exceeded": "超過記憶上限",
+  "Invalid change": "變更無效",
+  "Invalid update": "更新無效",
+  "Invalid deletion": "刪除要求無效",
+  "A synchronous write callback is required": "需要同步寫入回呼",
+  "Memory version conflict": "記憶版本衝突",
+  "Memory change cancelled": "已取消記憶變更",
+  "Write must be synchronous": "必須同步寫入",
+  Unavailable: "無法使用",
+  "Could not open memory review.": "無法開啟記憶確認視窗。",
+  "MiniCPM does not use memories. Text is stored unencrypted here and shared with supported connections when enabled.":
+    "MiniCPM 不使用記憶。文字在此以明文儲存，啟用時會與支援的連線共享。",
+  "Save this memory?": "要儲存這則記憶嗎？",
+  "Saved memory": "已儲存的記憶",
+  "Current memory": "目前的記憶",
+  "New memory": "新記憶",
+  "Use memories": "使用記憶",
+  Pause: "暫停",
+  "Delete memory": "刪除記憶",
+  "Save memory": "儲存記憶",
+  "This removes the text from this computer.": "這會從這部電腦刪除這段文字。",
+  "Your memories stay saved on this computer.":
+    "已儲存的記憶會保留在這部電腦上。",
+  "The text is stored unencrypted on this computer and sent to {service} with your requests while memories are on.":
+    "文字會以未加密的形式儲存在這部電腦上。啟用記憶時，Opensky 會將它與要求一起傳送給 {service}。",
+  "Try again when Opensky is idle.": "請在 Opensky 閒置時再試一次。",
+  "Couldn’t save the change. Check the text and memory limits.":
+    "無法儲存變更。請檢查文字及記憶上限。",
+  "Memory updated.": "已更新記憶。",
+  "Memory unchanged.": "記憶未變更。",
+  "Couldn’t save your change. Your memories are unchanged.":
+    "無法儲存變更。已儲存的記憶維持原樣。",
+  "Memories are unavailable. Your saved settings were not changed.":
+    "記憶無法使用。已儲存的設定維持原樣。",
+  Preference: "偏好",
+  "Up to 300 characters per memory.": "每則記憶最多 300 個字元。",
+  Review: "檢閱",
+  "Enter a unique memory of up to 300 characters. You can keep 20 memories and 3,000 characters in total.":
+    "請輸入一則不重複且不超過 300 個字元的記憶。最多可儲存 20 則記憶，共 3,000 個字元。",
+  "On for future requests": "用於日後的要求",
+  "Paused. Your memories stay saved.": "記憶已暫停。已儲存的記憶會保留。",
+  "This connection does not use memories. You can still manage them here.":
+    "此連線不使用記憶。你仍可在這裡管理記憶。",
+  "Add memories here. This connection can’t propose them.":
+    "請在這裡新增記憶。此連線無法提出記憶建議。",
+  Edit: "編輯",
+  Delete: "刪除",
+  "No memories yet. Add a preference here.":
+    "還沒有記憶。你可以在這裡新增偏好。",
+  "Add memory": "新增記憶",
+  Memories: "記憶",
+  "Preferences for future requests": "用於日後要求的偏好",
+  "Send a memory proposal in a desktop call on its own.":
+    "請在一次獨立的桌面呼叫中送出記憶提案。",
+  "Send a memory proposal on its own.": "請單獨送出記憶提案。",
+  "Invalid memory proposal.": "記憶提案無效。",
+  "A memory proposal needs its own request.": "記憶提案需要獨立的要求。",
   "Paused · Open the app in Wayland mode to type.":
     "已暫停 · 請以 Wayland 模式開啟應用程式以便輸入。",
   "Opensky checks one picture of your screen on this computer, then discards it.":

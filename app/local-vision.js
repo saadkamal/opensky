@@ -5,6 +5,9 @@ const {
   tool,
   supportsReferences,
   usesReference,
+  usesMemory,
+  manualMemories,
+  preferencesWithMemory,
   InvalidCloseup,
   repeats,
   maxRounds,
@@ -192,7 +195,10 @@ function closer(view, first, steps) {
 
 class LocalVision {
   constructor(_, callbacks, request = fetch) {
-    Object.assign(this, callbacks);
+    // The local server returns JSON as model text, so it cannot propose a
+    // memory even if the desktop client supports managing them in Settings.
+    const { proposeMemory, ...options } = callbacks;
+    Object.assign(this, options);
     this.shortcuts ??= new LocalCommands();
     this.request = request;
     this.history = [];
@@ -374,8 +380,8 @@ class LocalVision {
       if (signal.aborted) return;
       const target = pointTarget(text, this.language, 160)?.label;
       const { studio } = this;
-      const dialogue =
-        !target && conversation(text, this.history, this.preferences);
+      const preferences = this.promptPreferences();
+      const dialogue = !target && conversation(text, this.history, preferences);
       const messages =
         dialogue ||
         (target
@@ -393,7 +399,7 @@ class LocalVision {
                         : "")) +
                   (this.zoom ? zoomInstructions : "") +
                   " Preferences: " +
-                  this.preferences,
+                  preferences,
               },
               ...this.history,
             ]);
@@ -502,6 +508,7 @@ class LocalVision {
         // Opensky's own server sends one or the other, never both.
         if (this.here) reply = { answer: "", steps: [], ...reply };
         const { answer, steps } = reply ?? {};
+        if (usesMemory(steps)) throw Error(manualMemories);
         if (!Array.isArray(steps) || typeof answer !== "string")
           throw Error("Invalid model response.");
         if (!steps.length && !first) {
@@ -620,6 +627,15 @@ class LocalVision {
         this.pace.slow = true;
     }
   }
+  promptPreferences() {
+    return [
+      preferencesWithMemory(this),
+      this.memories === true &&
+        "If asked to save, edit or forget a memory, say it can be managed in Settings. Never claim a memory changed.",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
   // A question about the screen. Nothing it says can become a click.
   async look(text, signal) {
     const frame = await this.frame();
@@ -633,7 +649,7 @@ class LocalVision {
         [
           {
             role: "system",
-            content: answerRules + " Preferences: " + this.preferences,
+            content: answerRules + " Preferences: " + this.promptPreferences(),
           },
           ...this.history,
           {

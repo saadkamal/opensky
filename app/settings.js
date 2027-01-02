@@ -197,7 +197,140 @@ function checkButton(label) {
   button.disabled = checking;
   return button;
 }
+let memoryDraft = null;
+let memoryBusy = false;
+async function requestMemory(change) {
+  if (memoryBusy) return;
+  memoryBusy = true;
+  try {
+    const result = await sky.invoke("memoryRequest", change);
+    if (result.saved) {
+      prefs.memories = result.memories;
+      memoryDraft = null;
+    }
+    if (page === "memories") go("memories");
+  } catch {
+    if (page === "memories") {
+      go("memories");
+      $("settings").append(
+        h(
+          "p.problem",
+          { role: "alert" },
+          tr("Couldn’t save your change. Your memories are unchanged."),
+        ),
+      );
+    }
+  } finally {
+    memoryBusy = false;
+  }
+}
 const pages = {
+  memories() {
+    const memories = prefs.memories;
+    if (!memories)
+      return [
+        tip(
+          tr("Memories are unavailable. Your saved settings were not changed."),
+        ),
+      ];
+    if (memoryDraft) {
+      const area = h("textarea.area", {
+        "aria-label": tr("Preference"),
+        dir: "auto",
+      });
+      area.value = memoryDraft.text;
+      return [
+        area,
+        tip(tr("Up to 300 characters per memory.")),
+        two(
+          btn("sec", tr("Cancel"), () => {
+            memoryDraft = null;
+            go("memories");
+          }),
+          btn("pri", tr("Review"), async () => {
+            memoryDraft.text = area.value;
+            const text = area.value.trim();
+            const other = memories.items.filter(
+              (item) => item.id !== memoryDraft.id,
+            );
+            const total = other.reduce(
+              (sum, item) => sum + item.text.length,
+              text.length,
+            );
+            if (
+              !text ||
+              text.length > 300 ||
+              total > 3000 ||
+              other.length >= 20 ||
+              other.some((item) => item.text === text)
+            ) {
+              $("settings").querySelector(".problem")?.remove();
+              $("settings").append(
+                h(
+                  "p.problem",
+                  { role: "alert" },
+                  tr(
+                    "Enter a unique memory of up to 300 characters. You can keep 20 memories and 3,000 characters in total.",
+                  ),
+                ),
+              );
+              return;
+            }
+            await requestMemory(
+              memoryDraft.id
+                ? { op: "update", id: memoryDraft.id, text }
+                : { op: "create", text },
+            );
+          }),
+        ),
+      ];
+    }
+    return [
+      toggles(
+        tr("Use memories"),
+        tr(
+          memories.enabled
+            ? "On for future requests"
+            : "Paused. Your memories stay saved.",
+        ),
+        memories.enabled,
+        (enabled) => requestMemory({ op: "toggle", enabled }),
+      ),
+      prefs.provider === "minicpm"
+        ? tip(
+            tr(
+              "This connection does not use memories. You can still manage them here.",
+            ),
+          )
+        : ["here", "ollama", "studio"].includes(prefs.provider) &&
+          tip(tr("Add memories here. This connection can’t propose them.")),
+      memories.items.length
+        ? memories.items.map((item) =>
+            h(
+              "div.memory-item",
+              null,
+              h("p", { dir: "auto" }, item.text),
+              two(
+                btn("sec", tr("Edit"), () => {
+                  memoryDraft = { id: item.id, text: item.text };
+                  go("memories");
+                }),
+                btn("sec", tr("Delete"), () =>
+                  requestMemory({ op: "delete", id: item.id }),
+                ),
+              ),
+            ),
+          )
+        : tip(tr("No memories yet. Add a preference here.")),
+      tip(tr("{count} of 20 memories", { count: memories.items.length })),
+      two(
+        btn("pri", tr("Add memory"), () => {
+          memoryDraft = { text: "" };
+          go("memories");
+        }),
+      ),
+    ];
+  },
   main() {
     const off = accessRows().some((r) => r.off);
     const places =
@@ -612,6 +745,11 @@ const pages = {
         tr("Instructions"),
         tr("How Opensky should work with you"),
       ),
+      section(
+        "memories",
+        tr("Memories"),
+        tr("Preferences for future requests"),
+      ),
       prefs.screens?.length > 0 &&
         h(".lab", null, tr("Screen to share until you quit")),
       prefs.screens?.length > 0 &&
@@ -770,6 +908,7 @@ const titles = {
   more: ["More", "main"],
   commands: ["What you can say", "more"],
   instructions: ["Instructions", "more"],
+  memories: ["Memories", "more"],
   updates: ["Updates", "more"],
 };
 
@@ -911,6 +1050,7 @@ function go(next) {
   stopRecording();
   const settings = $("settings");
   const from = page;
+  if (from === "memories" && next !== "memories") memoryDraft = null;
   const [title, back] = titles[next] || [];
   if (back === from) positions.set(from, settings.scrollTop);
   page = next;
@@ -949,6 +1089,7 @@ function openSettings(next = "main", spoken = false) {
 }
 function closeSettings() {
   navigation++;
+  memoryDraft = null;
   checkResults = [];
   stopRecording();
   if (aloud) sky.send("naming", false);
@@ -1113,7 +1254,7 @@ function applyPrefs(next) {
   if (
     !page ||
     recording ||
-    ["instructions", "models", "language"].includes(page)
+    ["instructions", "memories", "models", "language"].includes(page)
   )
     return;
   const top = $("settings").scrollTop;
@@ -1134,13 +1275,14 @@ function leaveSettings() {
   if (
     $("settings").hidden ||
     recording ||
+    memoryBusy ||
     // They aren't using the mouse, and the keyboard is with another app.
     (aloud && voice) ||
     (checking && ["access", "checks"].includes(page))
   )
     return;
   const area = $("settings").querySelector("textarea");
-  if (area && area.value !== prefs.preferences) return;
+  if (area && (page === "memories" || area.value !== prefs.preferences)) return;
   if (page === "access" && accessRows().some((r) => r.off)) return;
   closeSettings();
 }

@@ -11,6 +11,10 @@ const {
 const { quickInstructions: instructions } = require("./realtime");
 const {
   tool,
+  checkMemoryCalls,
+  usesMemory,
+  manualMemories,
+  preferencesWithMemory,
   validate,
   maxSteps,
   InvalidPlan,
@@ -24,18 +28,19 @@ const { View, desktopTool } = require("./zoom");
 
 // This check only adds a hint to the displayed answer. Some gateways leave
 // a closing tool tag and an extra brace after the JSON. Never dispatch it.
-function desktopAsText(content) {
+function textPlanHint(content) {
   const text = content.trim();
-  if (!text.startsWith("{") && !text.startsWith("<tool_call>")) return false;
+  if (!text.startsWith("{") && !text.startsWith("<tool_call>")) return;
   try {
     const plan = JSON.parse(
       text.replace(/^<tool_call>/, "").replace(/}}?\s*<\/tool_call>$/, "}"),
     );
-    if (Object.keys(plan).length !== 1) return false;
+    if (usesMemory(plan?.steps)) return manualMemories;
+    if (Object.keys(plan).length !== 1) return;
     validate(plan.steps);
-    return true;
+    return "These steps came back as text and didn’t run. Choose a model that supports native tool calls.";
   } catch {
-    return false;
+    // Plain answers do not need a tool hint.
   }
 }
 
@@ -99,7 +104,7 @@ function callsIn(message, seen, label) {
     if (seen.has(id)) throw Error("Duplicate tool request.");
     seen.add(id);
   }
-  if (calls.length && !readArguments(calls[0]))
+  if (calls.some((call) => !readArguments(call)))
     throw wrongCall("Invalid tool arguments from " + label + ".");
   return calls;
 }
@@ -169,12 +174,13 @@ class ChatCompletions {
         audio = null;
       }
       // “I meant green” about unfinished work asks for that work, not an answer.
+      const preferences = preferencesWithMemory(this);
       const dialogue =
         !audio &&
         this.history.at(-1)?.content !== interrupted &&
-        conversation(text, this.history, this.preferences);
+        conversation(text, this.history, preferences);
       const messages = dialogue || [
-        { role: "system", content: instructions + "\n" + this.preferences },
+        { role: "system", content: instructions + "\n" + preferences },
         ...this.history,
       ];
       const prompt = audio
@@ -252,7 +258,9 @@ class ChatCompletions {
           calls = callsIn(message, seen, label);
           if (calls.length) {
             if (dialogue) throw wrongCall();
-            next = view.resolve(readArguments(calls[0]).steps);
+            const args = calls.map(readArguments);
+            checkMemoryCalls(args);
+            next = view.resolve(args[0].steps);
           } else {
             const { content } = message;
             answer = typeof content === "string" && content.trim() && content;
@@ -292,12 +300,15 @@ class ChatCompletions {
         if (answer) {
           this.unfinished = null;
           this.remember(text, answer, message.reasoning_content);
-          if (!dialogue && desktopAsText(answer)) {
-            const hint =
-              "These steps came back as text and didn’t run. Choose a model that supports native tool calls.";
-            answer += "\n\n" + (this.tr?.(hint) ?? hint);
-          }
+          const hint = !dialogue && textPlanHint(answer);
+          if (hint) answer += "\n\n" + (this.tr?.(hint) ?? hint);
           this.done(answer);
+          return;
+        }
+        if (next.memory) {
+          if (i) throw Error("A memory proposal needs its own request.");
+          this.unfinished = null;
+          await this.proposeMemory(next.memory);
           return;
         }
         box = next.box;

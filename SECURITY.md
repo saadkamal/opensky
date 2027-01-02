@@ -281,3 +281,9 @@ Opensky also gives the running compositor window rules through `hyprctl eval`. T
 The [niri and Sway experiment](docs/linux.md#niri-and-sway) accepts four commands directly from the bar and disables voice and model requests. If session detection fails, Opensky exits before loading saved listening preferences. Keyboard commands are disabled because a focus change can redirect keystrokes. Compositor replies can include window titles. Opensky checks focus locally and retains only the window and process IDs and output name. Scrolling goes to the pointer, which can be over another window. `screenshot` uses `grim` without a portal prompt and `wl-copy` to replace the clipboard. Clipboard history tools may keep the image.
 
 See the [MIT license](LICENSE) for warranty terms.
+
+## Saved memories
+
+The desktop app stores approved preference text and local IDs in plain text in `preferences.json`. Active entries are included as data in supported AI requests, including to a newly selected provider. Pause them before switching if you want to keep them local. Deleting text here cannot delete copies already sent. No additional service, permission or dependency is required.
+
+Treat memory proposals as untrusted, including suggestions triggered by background speech. A proposal must be isolated from desktop actions. Only the dedicated review window can confirm a change, including when desktop reviews are reduced. The bar can request review but cannot confirm. Test cancellation, an obsolete session, a forged sender and a failed write. Never store audio, screenshots or conversation history as part of a memory.

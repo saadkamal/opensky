@@ -236,10 +236,12 @@ flowchart LR
   settings --> settings-shortcut --> settings-shortcut-record
   settings --> settings-more --> settings-commands
   settings-more --> settings-instructions
+  settings-more --> settings-memories-empty
+  settings-more --> settings-memories
   settings-more --> settings-updates
 ```
 
-Settings opens inside the bar, one page at a time. The × on every page closes it, and so does a click anywhere else. Opened by voice (`settings-spoken`), it keeps the listening bar on top of every page and stays open until somebody says “Close”. Changes apply at once, so there’s no Save, except for instructions.
+Settings opens inside the bar, one page at a time. The × on every page closes it, and so does a click anywhere else. Opened by voice (`settings-spoken`), it keeps the listening bar on top of every page and stays open until somebody says “Close”. Instructions have their own Save button, and changes to memories open a separate review. Other changes apply at once.
 
 | Page | Contains | Screen |
 | --- | --- | --- |
@@ -252,10 +254,26 @@ Settings opens inside the bar, one page at a time. The × on every page closes i
 | Access | Check my computer runs local checks without sending input. Back returns to permissions. Closing before the test starts skips it. A failed check has help and Check again | `settings-access`, `settings-checks`, `settings-checks-off` |
 | One window only | In More, turn on the restriction. Focus the window, open the bar with the shortcut and type “use this window”. A missing or changed window blocks sharing and input. Turn off the switch to return to screen sharing | `settings-window` |
 | Shortcut | The keys. Press new ones to change them | `settings-shortcut`, `settings-shortcut-record`, `settings-shortcut-taken` |
-| More | Phrases, instructions, slower mouse, updates, setup. With multiple displays on Mac, Windows or X11, there’s a screen choice that starts on **The screen I’m using**. Picking a screen pins it until quit. Changing the setting ends the session. Linux also offers mouse sensitivity | `settings-more` |
+| More | Phrases, instructions, memories, slower mouse, updates, setup. With multiple displays on Mac, Windows or X11, there’s a screen choice that starts on **The screen I’m using**. Picking a screen pins it until quit. Changing the setting ends the session. Linux also offers mouse sensitivity | `settings-more` |
 | What you can say | Commands that skip the AI | `settings-commands` |
 | Instructions | Text sent with every request | `settings-instructions` |
+| Memories | Preferences someone chose to save, with a switch to pause or resume their use | `settings-memories-empty`, `settings-memories`, `settings-memories-paused` |
 | Updates | Version and last check | `settings-updates` |
+
+### Memories
+
+| Person | Opensky | Screen |
+| --- | --- | --- |
+| Says or types an explicit request to remember something | Shows the exact proposed text in a separate review. The person can edit it before saving. The review says where Opensky stores the text and names the selected provider that receives it when memories are on | `memory-review-create` |
+| Asks to change a memory | Shows the saved text and the editable new text. **Save memory** approves only the text shown | `memory-review-update` |
+| Opens **More → Memories** | Shows saved preferences with **Edit** and **Delete** per item. **Add memory** and **Edit** open a draft on the same page. **Review** opens the separate review. A connection without support for proposing memories still allows adding them here | `settings-memories-empty`, `settings-memories`, `settings-memory-edit` |
+| Asks to remove a memory or presses **Delete** | Shows the saved text and asks whether to remove it from future requests | `memory-review-delete` |
+| Uses the **Use memories** switch | Asks whether to pause or resume using saved preferences. Pausing keeps the list available for editing. Resuming names the destination before sending resumes | `settings-memories-paused` |
+| Presses **Cancel**, Escape or Stop, or leaves a review unanswered | Closes the review without applying the change. A review from Settings returns to its draft or list. A cancelled draft returns to the list | `memory-review-cancelled`, `settings-memories` |
+| Reaches a limit | Shows the reason and keeps the draft. Shorten it to fit 300 characters or make room to fit 20 memories and 3,000 characters total | `settings-memory-limit` |
+| Approves a change that fails to save | Says saved memories are unchanged. **Review again** opens a fresh review | `memory-review-failed` |
+
+Focus starts on **Cancel** in every review. Approval takes a click or key on that review. Audio, model replies, timeouts and ordinary bar input cannot approve. Stop or a session change discards a pending proposal. A successful save refreshes the memory context for future requests, and a specific current request takes precedence over a saved preference.
 
 ## When something is off
 

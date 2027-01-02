@@ -1,0 +1,20 @@
+main {
+  border-radius: var(--radius-sheet);
+  padding: 16px;
+  max-height: 100vh;
+  overflow: auto;
+}
+section,
+.two {
+  margin-top: 12px;
+}
+#previous {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 110px;
+  overflow: auto;
+  user-select: text;
+}
+#draft {
+  height: 100px;
+}

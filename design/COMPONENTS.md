@@ -10,6 +10,7 @@ Every component needs a hover, pressed, focused and disabled state, and works wi
 | [Sheet](#sheet) | [Sky](#sky) | [Text link](#text-link) | [Cursor](#cursor) |
 | [Voice shape](#voice-shape) | [Altimeter](#altimeter) | [Status circle](#status-circle) | [Highlight ring](#highlight-ring) |
 | [Approval](#approval) | [AI choice](#ai-choice) | [Row](#row) | |
+| [Memory review](#memory-review) | | | |
 | [Notice](#notice) | [Microphone button](#microphone-button) | [Switch](#switch) | |
 | [Reply](#reply) | [Card](#card) | [Segmented control](#segmented-control) | |
 | [Settings page](#settings-page) | [Key or address field](#key-or-address-field) | [Choice list](#choice-list) | |
@@ -96,6 +97,14 @@ A sheet that asks one question.
 **Accessibility.** `alertdialog`, labelled by the question and described by the details.
 
 **In the app.** `app/controls/review.html`, `review.js` and `question.js`. It’s a separate window that covers the bar, so nothing in the bar can answer. It never takes the keyboard from the app you’re using. Running a command and a shortcut Opensky doesn’t know need a hand too, like paying and deleting.
+
+## Memory review
+
+`.memory-review` · see `memory-review-create`, `memory-review-update`, `memory-review-delete`
+
+A separate Opensky surface using the sheet, heading, field and button styles. Show the exact saved text for updates and deletions, and an editable field for new text. The field keeps the complete draft if it exceeds a limit. Name where text is stored and who receives it before it is saved or its use is resumed.
+
+Focus starts on **Cancel**. Tab moves through the controls and Escape cancels. After the first 400 ms, the person can choose the main button with a click or keyboard. Voice and the bar cannot approve. A review with no answer after 24 seconds closes without saving.
 
 ## Notice
 

@@ -2,7 +2,7 @@
 
 # Every screen
 
-114 screens. Open [the prototype](prototype.html) in a browser to use them, or add a name to its address to go straight to one, such as `prototype.html#ask-send`. [FLOWS.md](FLOWS.md) explains the order, and [DESIGN.md](../DESIGN.md) the rules.
+124 screens. Open [the prototype](prototype.html) in a browser to use them, or add a name to its address to go straight to one, such as `prototype.html#ask-send`. [FLOWS.md](FLOWS.md) explains the order, and [DESIGN.md](../DESIGN.md) the rules.
 
 - [Setup](#setup) (8)
 - [Choose your AI](#choose-your-ai) (16)
@@ -11,7 +11,7 @@
 - [The bar](#the-bar) (11)
 - [Asking first](#asking-first) (8)
 - [On screen marks](#on-screen-marks) (4)
-- [Settings](#settings) (24)
+- [Settings](#settings) (34)
 - [Menus](#menus) (6)
 - [When something is off](#when-something-is-off) (16)
 - [Updates](#updates) (5)
@@ -512,6 +512,66 @@
 `settings-instructions` · Says where the text goes and what to leave out.
 
 <img src="screens/settings-instructions.jpg" width="500" alt="Instructions" />
+
+### Memories
+
+`settings-memories-empty` · Windows · Shows how to save the first preference.
+
+<img src="screens/settings-memories-empty.jpg" width="500" alt="Memories" />
+
+### Saved memories
+
+`settings-memories` · Windows · Shows the full preference and its individual controls.
+
+<img src="screens/settings-memories.jpg" width="500" alt="Saved memories" />
+
+### Memories paused
+
+`settings-memories-paused` · Windows · Keeps saved text visible and the switch available.
+
+<img src="screens/settings-memories-paused.jpg" width="500" alt="Memories paused" />
+
+### Edit memory
+
+`settings-memory-edit` · Windows · Keeps the text editable before review.
+
+<img src="screens/settings-memory-edit.jpg" width="500" alt="Edit memory" />
+
+### Memory too long
+
+`settings-memory-limit` · Windows · Keeps the complete draft so it can be shortened.
+
+<img src="screens/settings-memory-limit.jpg" width="500" alt="Memory too long" />
+
+### Save this memory?
+
+`memory-review-create` · Windows · Shows the exact preference, where it is stored and who receives it.
+
+<img src="screens/memory-review-create.jpg" width="500" alt="Save this memory?" />
+
+### Update this memory?
+
+`memory-review-update` · Windows · Shows the saved text and its proposed replacement.
+
+<img src="screens/memory-review-update.jpg" width="500" alt="Update this memory?" />
+
+### Delete this memory?
+
+`memory-review-delete` · Windows · Names the exact memory to remove from future requests.
+
+<img src="screens/memory-review-delete.jpg" width="500" alt="Delete this memory?" />
+
+### Memory change cancelled
+
+`memory-review-cancelled` · Windows · Shows that declining kept the saved preferences.
+
+<img src="screens/memory-review-cancelled.jpg" width="500" alt="Memory change cancelled" />
+
+### Couldn’t save your change
+
+`memory-review-failed` · Windows · Keeps the saved preferences and offers a fresh review.
+
+<img src="screens/memory-review-failed.jpg" width="500" alt="Couldn’t save your change" />
 
 ### Updates
 

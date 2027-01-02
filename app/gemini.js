@@ -5,6 +5,9 @@ const {
   local,
   modelTool,
   modelSteps,
+  checkMemoryCalls,
+  memoryStep,
+  preferencesWithMemory,
   planAgain,
   InvalidPlan,
   oneAtATime,
@@ -186,7 +189,7 @@ class Gemini {
     this.wire = (this.direct ? google : router)(
       key,
       this.model,
-      this.preferences,
+      preferencesWithMemory(this),
       modelTool(this),
     );
     this.rate = this.wire.rate;
@@ -486,6 +489,7 @@ class Gemini {
       this.barge();
       return;
     }
+    if (this.turn?.memoryReview) return;
     if (e.spoken && this.streaming) {
       this.speaking = false;
       if (!this.turn) {
@@ -582,6 +586,7 @@ class Gemini {
     this.connect().catch((err) => this.fail(err.message));
   }
   async execute(turn, calls) {
+    checkMemoryCalls(calls.map((call) => call?.args));
     if (calls.every((c) => this.seen.has(c.id))) return;
     const single = !!(turn.builtin || turn.target);
     if (single && turn.pending) return;
@@ -645,6 +650,22 @@ class Gemini {
         return [];
       }
     });
+    const memory = memoryStep(batches[0], this);
+    if (memory) {
+      if (single || turn.rounds)
+        throw Error("A memory proposal needs its own request.");
+      this.seen.add(calls[0].id);
+      turn.memoryReview = true;
+      turn.pending = ids;
+      clearTimeout(this.timer);
+      try {
+        await this.proposeMemory(memory);
+      } finally {
+        if (this.turn === turn) this.turn = null;
+        turn.controller.abort();
+      }
+      return;
+    }
     if (!this.screen.previous)
       throw Error("Waiting for a screen image. Retry your request.");
     if (

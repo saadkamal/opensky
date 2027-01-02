@@ -21,6 +21,36 @@ module.exports = async function checkControls(bar) {
       "typeof require === 'undefined' && typeof process === 'undefined' && typeof ipcRenderer === 'undefined'",
     );
   assert(await isolated(bar), "The bar must not expose Node or raw IPC");
+  // A proposed preference must not be saved by synthetic clicks in either window.
+  const proposal = bar.webContents.executeJavaScript(
+    'sky.invoke("memoryRequest", {op:"create",text:"Use the homepage."})',
+  );
+  let memoryPanel;
+  for (let count = 0; count < 150; count++) {
+    memoryPanel = BrowserWindow.getAllWindows().find(
+      (win) =>
+        win.isVisible() &&
+        win.webContents.getURL().endsWith("/memory-review.html"),
+    );
+    if (memoryPanel) break;
+    await wait(30);
+  }
+  assert(memoryPanel, "The isolated memory review must open");
+  assert(await isolated(memoryPanel));
+  const preview = await memoryPanel.webContents.executeJavaScript(
+    'document.getElementById("allow").click(); document.getElementById("draft").value',
+  );
+  assert.equal(preview, "Use the homepage.");
+  await bar.webContents.executeJavaScript(
+    'sky.send("memoryDecision", {text:"Changed"})',
+  );
+  await wait(50);
+  assert(!memoryPanel.isDestroyed());
+  memoryPanel.close();
+  const outcome = await proposal;
+  assert.equal(outcome.saved, false);
+  assert.deepEqual(outcome.memories.items, []);
+  console.log("Memory preview, isolation and cancellation passed");
   const step = { action: "click", x: 500, y: 500 };
   const image = (value) =>
     nativeImage

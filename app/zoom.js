@@ -4,6 +4,7 @@ const {
   validate,
   modelTool,
   modelSteps,
+  memoryStep,
   InvalidPlan,
   InvalidCloseup,
 } = require("./commands");
@@ -235,6 +236,8 @@ class View {
   }
 
   resolve(batch) {
+    const memory = memoryStep(batch, this.#client);
+    if (memory) return { memory };
     if (Array.isArray(batch) && batch.some((s) => s?.action === "zoom")) {
       const step = batch[0];
       if (this.region) throw new InvalidCloseup(wrongCloseup.nested);

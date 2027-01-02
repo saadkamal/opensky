@@ -111,10 +111,26 @@ require("../app/codex").Server = class {
 // While a turn is set, the custom connection looks at the screen, thinks
 // until the test answers, then waits once. Nothing leaves the computer.
 const thinking = { turn: null };
+// The real review is exercised in smoke-controls. Here a synthetic reviewer
+// and a synthetic gateway exercise session replacement without desktop input.
+const memoryReview = require("../app/memory-review");
+const reviewWindow = memoryReview.reviewMemory;
+let memoryExample;
+memoryReview.reviewMemory = (...args) =>
+  memoryExample
+    ? Promise.resolve({ text: args[1].text })
+    : reviewWindow(...args);
 {
   const vercel = require("../app/vercel");
   vercel.CustomGateway = class extends vercel.CustomGateway {
     async ask(...args) {
+      if (memoryExample) {
+        memoryExample.client = this;
+        if (memoryExample.change)
+          await this.proposeMemory(memoryExample.change);
+        else this.done("Example answer");
+        return;
+      }
       const { turn } = thinking;
       if (!turn) return super.ask(...args);
       this.status("Thinking…");
@@ -965,6 +981,44 @@ app
           JSON.stringify(value) +
           ';$("command").requestSubmit()',
       );
+    try {
+      const askMemory = async (change) => {
+        memoryExample = { change };
+        await send("Which view should I use for this example?");
+        await until(() => memoryExample.client, "the synthetic memory session");
+        await check(
+          '$("sheet").dataset.kind === "reply" && mode !== "working"',
+        );
+        return memoryExample.client;
+      };
+      const text = "Use the week view.";
+      const initial = await askMemory({ op: "create", text });
+      assert(initial.closed);
+      const [{ id }] = saved().memories.items;
+      const active = await askMemory();
+      assert.notEqual(initial, active);
+      assert.deepEqual(JSON.parse(active.memoryContext), [{ id, text }]);
+      const changeMemory = async (change) => {
+        const response = await run(
+          'sky.invoke("memoryRequest",' + JSON.stringify(change) + ")",
+        );
+        assert(response.saved);
+      };
+      await changeMemory({ op: "toggle", enabled: false });
+      assert(active.closed);
+      const paused = await askMemory();
+      assert.equal(paused.memoryContext, "");
+      await changeMemory({ op: "toggle", enabled: true });
+      assert(paused.closed);
+      const refreshed = await askMemory({ op: "delete", id });
+      assert(refreshed.closed);
+      assert.deepEqual(saved().memories.items, []);
+      assert.equal((await askMemory()).memoryContext, "");
+      await run('sky.send("stop")');
+      console.log("Memory save, pause, resume and removal replace the session");
+    } finally {
+      memoryExample = undefined;
+    }
     const notice = (text) =>
       check(
         `$("sheet").dataset.kind === "notice" && $("sheet").innerText.includes(${JSON.stringify(text)})`,
