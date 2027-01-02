@@ -305,7 +305,8 @@ function createKeys(
   let helper,
     count = 0;
   function close(old = helper) {
-    if (!old) return;
+    if (!old || old.closed) return;
+    old.closed = true;
     if (helper === old) helper = undefined;
     clearTimeout(old.idle);
     for (const resolve of old.waiting.values()) resolve(null);
@@ -378,15 +379,23 @@ function createKeys(
         current.ready ? 5000 : 30_000,
       );
       stuck.unref();
-      // A partially read map is never usable. Stop the slow walk as soon
-      // as its owner cancels so it cannot delay a subsequent request.
-      const abort = () => (request.named ? close(current) : resolve(null));
-      current.waiting.set(id, (value) => {
+      let done = false;
+      const finish = (value) => {
+        if (done) return;
+        done = true;
         clearTimeout(stuck);
         current.waiting.delete(id);
         signal?.removeEventListener("abort", abort);
         resolve(value);
-      });
+      };
+      // A partially read map is never usable. Stop the slow walk as soon
+      // as its owner cancels so it cannot delay a subsequent request.
+      const abort = () => {
+        if (request.named) return close(current);
+        finish(null);
+        if (!current.ready && !current.waiting.size) close(current);
+      };
+      current.waiting.set(id, finish);
       signal?.addEventListener("abort", abort, { once: true });
       clearTimeout(current.idle);
       current.idle = setTimeout(() => close(current), idle);
