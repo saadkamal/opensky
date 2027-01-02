@@ -319,7 +319,7 @@ Yes. Choose **Keep it on this Mac** or **this PC** in setup. After one 1.9 GB do
 
 Open **Settings → Voice** before you speak. It shows where your voice goes with the AI you’re using.
 
-- **Your computer.** This is the default on Mac and Windows, and the only way with your own server, DeepSeek, Vercel or TrustedRouter. Your AI gets the text.
+- **Your computer.** This is the default for new setups on Mac, Windows and Linux, and the only way with your own server, DeepSeek, Vercel or TrustedRouter. Your AI gets the text.
 - **A live conversation.** Your voice goes to that AI while you talk.
 - **ChatGPT.** If **Turn speech into text on this computer** is off, ChatGPT gets a voice clip of each request, provided the model understands speech. If it doesn’t, **Settings → Voice** says so and names a model that does. If it was off in an earlier version, it stays off after an update. On Linux it started off up to 0.9.20. Turn it on to keep the sound on your computer.
 - **OpenRouter on Linux, if you connected it in 0.9.20 or earlier.** If the model you picked understands speech, OpenRouter and that model’s provider get a voice clip of each request. Choose the model again to send them the text instead.
