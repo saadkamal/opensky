@@ -152,6 +152,60 @@ for (const provider of ["ollama", "studio"]) {
   );
 }
 
+test("built-in local model timeout offers Use another AI alongside Try again", async (t) => {
+  const deadline = new AbortController();
+  const timeout = AbortSignal.timeout;
+  t.mock.method(AbortSignal, "timeout", (ms) =>
+    ms === 120000 ? deadline.signal : timeout(ms),
+  );
+  const { client, errors, done } = setup(
+    {
+      provider: "here",
+      model: "qwen3-vl-2b",
+      server: async () => "http://127.0.0.1:8080/secret",
+    },
+    async () => ({
+      ok: true,
+      async json() {
+        deadline.abort(new DOMException("deadline", "TimeoutError"));
+        throw new DOMException("aborted", "AbortError");
+      },
+    }),
+  );
+  await client.ask("Describe this page");
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /local model took more than 120 seconds/);
+  const tr = (text, values) => translate("en", text, values);
+  const options = { connection: "here", platform: "win32", tr };
+  const page = trouble(errors[0], options);
+  assert.equal(page.id, "slowModel");
+  assert.equal(page.title, "That didn’t work");
+  assert.equal(page.text, errors[0]);
+  assert.equal(page.left.act, "setup:ai");
+  assert.equal(page.right.act, "retry");
+  const original = errors[0].replace("120", "{seconds}");
+  for (const locale of ["ko", "zh-Hans", "zh-Hant"]) {
+    const localizedTr = (text, values) => translate(locale, text, values);
+    const translated = localizedTr(original, { seconds: 120 });
+    const localized = trouble(translated, {
+      ...options,
+      original,
+      tr: localizedTr,
+    });
+    assert.equal(localized.id, "slowModel", locale);
+    assert.equal(localized.title, localizedTr("That didn’t work"), locale);
+    assert.equal(localized.text, translated, locale);
+    assert.equal(localized.left.act, "setup:ai", locale);
+    assert.equal(localized.right.act, "retry", locale);
+  }
+  assert.equal(trouble(errors[0] + " Extra details", options).id, "other");
+  assert.equal(
+    trouble("The local model couldn’t start.", options).id,
+    "onDevice",
+  );
+  assert.deepEqual(done, []);
+});
+
 for (const phase of ["headers", "body"]) {
   test(
     "an expired local model reply cannot move the pointer after late " + phase,

@@ -88,8 +88,12 @@ function kind(message, connection) {
       ? "server"
       : "offline";
   }
-  if (connection === "here")
+  const localTimeout =
+    /^The local model took more than (?:\{seconds\}|\d+) seconds to reply\. Try a smaller model or a shorter request\.$/;
+  if (connection === "here") {
+    if (localTimeout.test(message)) return "slowModel";
     return /couldn’t start|server/.test(message) ? "onDevice" : "other";
+  }
   // Keep model-specific advice separate from a failure to reach the server.
   // For translated timeouts the original template still has {seconds}.
   if (
@@ -97,12 +101,7 @@ function kind(message, connection) {
     message === "Choose an installed Ollama model with vision support."
   )
     return "vision";
-  if (
-    ["ollama", "studio"].includes(connection) &&
-    /^The local model took more than (?:\{seconds\}|\d+) seconds to reply\. Try a smaller model or a shorter request\.$/.test(
-      message,
-    )
-  )
+  if (["ollama", "studio"].includes(connection) && localTimeout.test(message))
     return "slowModel";
   if (/Start Ollama|local (?:API|server|model)|Ollama/i.test(message))
     return "server";
@@ -202,7 +201,10 @@ function trouble(message, { connection, platform, tr, original = message }) {
       right: another,
     },
     slowModel: {
-      title: "Your server isn’t answering",
+      title:
+        connection === "here"
+          ? "That didn’t work"
+          : "Your server isn’t answering",
       text: message,
       left: another,
       right: retry,
