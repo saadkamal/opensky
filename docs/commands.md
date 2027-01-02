@@ -153,6 +153,7 @@ Focus a scratch document before testing. Commands use the active application's k
 | `bold the selection` · `italicize the selection` · `underline the selection` | Toggle formatting in a compatible editor. |
 | `type Hello, world!` | Type the text after the first space. Start the command with `type` to preserve its content. |
 | `press primary+a` | Send Command+A on Mac or Ctrl+A on Windows and Linux. Other modifiers include `ctrl`, `alt`, `shift` and `meta`. |
+| `press enter` · `press the enter key` · `press the space bar` | Send one key by name. |
 
 ## Your mouse and Opensky
 

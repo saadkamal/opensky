@@ -281,6 +281,45 @@ test("“Press Next” means a button, not the Page Down key", () => {
   const [step] = validate([{ action: "press", text: "next" }]);
   assert.equal(step.text, "pagedown");
 });
+test("a key can be called “the … key”, as with the arrows", () => {
+  for (const [input, text] of [
+    ["press the enter key", "enter"],
+    ["Press the Escape key.", "escape"],
+    ["Hey Opensky, please press the Tab key", "tab"],
+    ["press delete key", "delete"],
+    ["press the page down key", "pagedown"],
+    ["press the space bar", "space"],
+    ["press the spacebar", "space"],
+    ["press the a key", "a"],
+    ["press ctrl+enter key", "ctrl+enter"],
+  ]) {
+    const step = new LocalCommands().match(input);
+    assert.deepEqual(step, { action: "press", text }, input);
+    validate([step]);
+    chord(step.text);
+  }
+  for (const input of [
+    "press a key",
+    "press any key",
+    "press the key",
+    "press the next key",
+    "press next key",
+    "press the prior key",
+    // These can be buttons on the screen.
+    "press the enter button",
+    "press the delete",
+    "press the home",
+    "press the shift key",
+    "press the enter key twice",
+    "press the enter key and click",
+    "don't press the enter key",
+  ])
+    assert.equal(new LocalCommands().match(input), undefined, input);
+  assert.throws(
+    () => validate([{ action: "press", text: "the enter key" }]),
+    /Unsupported shortcut/,
+  );
+});
 test("spoken modifiers keep an exact shortcut local without widening the model contract", () => {
   for (const [input, text] of [
     ["Press Command A", "primary+a"],
