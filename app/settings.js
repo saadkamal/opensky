@@ -478,6 +478,7 @@ const pages = {
       "aria-label": tr("Search languages"),
     });
     const list = h("div");
+    const searchKey = (text) => text.toLowerCase().normalize("NFC");
     const all = [
       {
         value: "auto",
@@ -487,6 +488,7 @@ const pages = {
       },
       ...prefs.languages.map((l) => ({
         value: l.id,
+        label: l.label,
         title: l.native || l.label,
         detail:
           l.whisper === false && prefs.hears === "here"
@@ -495,16 +497,19 @@ const pages = {
               ? l.label
               : "",
       })),
-    ];
+    ].map((row) => ({
+      ...row,
+      // "Typing only" can replace the English name in the visible detail.
+      search: searchKey(
+        [row.value, row.title, row.detail, row.label].join(" "),
+      ),
+    }));
     find.oninput = () => {
-      const query = find.value.trim().toLowerCase();
+      const query = searchKey(find.value.trim());
       const shown = all.filter(
         (l) =>
           // Some have no name on this computer. A search by code finds them.
-          (query || l.title !== l.value) &&
-          (l.value + " " + l.title + " " + l.detail)
-            .toLowerCase()
-            .includes(query),
+          (query || l.title !== l.value) && l.search.includes(query),
       );
       list.replaceChildren(
         shown.length
