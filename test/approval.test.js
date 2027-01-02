@@ -11,6 +11,7 @@ const { Answer, spokenAnswer } = require("../app/controls/answer");
 const { Speech } = require("../app/speech");
 const { loudness } = require("../app/wave");
 const { Guard } = require("../app/controls/guard");
+const { Access } = require("../app/controls/platform");
 const { translate } = require("../app/i18n");
 const tr = (text, values) => translate("en", text, values);
 
@@ -256,6 +257,61 @@ test("a headline, a help page or an old order is not a command", () => {
     for (const name of names.split(" · "))
       assert.equal(cost(click("none"), { item: item(name) }), kind, name);
   }
+});
+
+test("a tab only shows its page, whatever the page is called", () => {
+  const tab = (name) => ({ name, role: "tab" });
+  for (const [name, kind] of [
+    ["Buy again", "pay"],
+    ["Transfer", "pay"],
+    ["Trash", "delete"],
+    ["Post", "send"],
+    ["Löschen", "delete"],
+    ["付款", "pay"],
+  ]) {
+    assert.equal(cost(click("none"), { item: tab(name) }), null, name);
+    // The AI still has to call it harmless, and can always add a question.
+    assert.equal(cost(click(), { item: tab(name) }), kind, name);
+    // On anything else that can be pressed, the name counts.
+    for (const role of ["button", "link", "menuitem", "radio"])
+      assert.equal(cost(click("none"), { item: { name, role } }), kind, name);
+  }
+  assert.equal(cost(click("pay"), { item: tab("Search") }), "pay");
+});
+
+test("removing a filter from a list doesn’t ask", () => {
+  for (const name of ["Remove filter", "Remove filters", "Clear filters"]) {
+    assert.equal(cost(click("none"), { item: item(name) }), null, name);
+    assert.equal(cost(click("delete"), { item: item(name) }), "delete", name);
+  }
+  for (const name of ["Remove", "Remove account", "Remove filter and rules"])
+    assert.equal(cost(click("none"), { item: item(name) }), "delete", name);
+});
+
+test("switching to a tab goes ahead, and the same name on a button asks", async () => {
+  const asked = async (role, name) => {
+    const control = { id: "a", role, name, x: 0, y: 0, width: 9, height: 9 };
+    const kinds = [];
+    const guard = new Guard({
+      bounds: () => ({ x: 0, y: 0, width: 1000, height: 1000 }),
+      access: new Access({
+        snapshot: () => ({ window: "w", controls: [control] }),
+        matches: () => true,
+        press: () => true,
+      }),
+      read: async () => "same",
+      patchMatches: (a, b) => a === b,
+      approve: async ({ kind }) => kinds.push(kind),
+      showLabel() {},
+      delay: async () => {},
+      reviewMode: () => "matters",
+    });
+    await guard.observe("same");
+    await guard.before(click("none"), async () => {});
+    return kinds;
+  };
+  assert.deepEqual(await asked("tab", "Buy again"), []);
+  assert.deepEqual(await asked("button", "Buy again"), ["pay"]);
 });
 
 test("ordinary clicks and typing don’t ask", () => {

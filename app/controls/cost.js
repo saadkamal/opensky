@@ -270,7 +270,7 @@ const patterns = Object.entries(latin).map(([kind, words]) => [
 ]);
 // These look expensive but only open a page or sort a list.
 const harmless = RegExp(
-  "^(?:orders|order (?:by|history)|posts$|bookings$|payments?$|shared|move (?:up|down)|" +
+  "^(?:remove filters?$|orders|order (?:by|history)|posts$|bookings$|payments?$|shared|move (?:up|down)|" +
     [
       // Help pages, and the link about privacy at the end of a page.
       "how (?:to|do|can) |why |learn (?:how|more|about) ",
@@ -478,6 +478,9 @@ function content({ role, name }) {
   return /^wissen$/i.test(name);
 }
 
+// A tab only shows its page, such as “Trash” or “Buy again”.
+const shows = (item) => item.role === "tab" || content(item);
+
 // Returns why this step could cost something, or null if it couldn't. `around` has
 // the names of what's near the button.
 function cost(
@@ -491,7 +494,7 @@ function cost(
   if (declared.includes(step.effect)) found.push(step.effect);
   if (action === "click" || action === "double_click") {
     const kind = named(item?.name, around);
-    if (kind && (step.effect !== "none" || !content(item))) found.push(kind);
+    if (kind && (step.effect !== "none" || !shows(item))) found.push(kind);
     // Nothing on this computer or in the request says what this click does.
     else if (!item && step.effect !== "none") found.push("unknown");
   }
