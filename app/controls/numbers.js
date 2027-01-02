@@ -141,22 +141,28 @@ function assign(targets, last = []) {
     [targets, last].every(
       (list) => list.filter((other) => kind(other) === kind(item)).length === 1,
     );
-  const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) <= 12;
+  // Match the closest pairs first. Otherwise a new button earlier in the
+  // row can take the number of an identical one that hasn't moved.
+  const pairs = [];
+  for (const [i, item] of targets.entries()) {
+    const unique = alone(item);
+    for (const other of last) {
+      if (kind(other) !== kind(item)) continue;
+      const distance = Math.hypot(item.x - other.x, item.y - other.y);
+      if (distance <= 12 || unique)
+        pairs.push({ i, number: other.number, distance });
+    }
+  }
   const taken = new Set();
-  let numbers = targets.map((item) => {
-    const { number } =
-      last.find(
-        (other) =>
-          kind(other) === kind(item) &&
-          !taken.has(other.number) &&
-          (near(other, item) || alone(item)),
-      ) ?? {};
-    if (number) taken.add(number);
-    return number;
-  });
+  const numbers = [];
+  for (const { i, number } of pairs.sort((a, b) => a.distance - b.distance)) {
+    if (numbers[i] || taken.has(number)) continue;
+    numbers[i] = number;
+    taken.add(number);
+  }
   if (taken.size * 2 < targets.length) {
     taken.clear();
-    numbers = targets.map(() => undefined);
+    numbers.length = 0;
   }
   let free = 1;
   return targets.map(({ role, name, x, y }, i) => {

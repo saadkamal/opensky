@@ -269,6 +269,41 @@ test("buttons with the same name keep their numbers by their place", async (t) =
   assert.deepEqual(back, { "Open 100": 1, "Open 200": 2, "Open 300": 3 });
 });
 
+test("a new Close button cannot take its neighbour’s number", async (t) => {
+  // Two 24-pixel buttons at 150% scale, within the tolerance for a move.
+  const right = {
+    ...save,
+    name: "Close",
+    x: 222,
+    y: 120,
+    width: 36,
+    height: 36,
+  };
+  const row = [right];
+  const { numbers, guard, events } = setup(t, row);
+  guard.bounds = () => ({ x: 0, y: 0, width: 3840, height: 2160 });
+  numbers.size = () => ({ width: 2560, height: 1440 });
+  await numbers.run("show");
+  // The original stays still, then shifts a little on the next insertion.
+  for (const x of [222, 226]) {
+    row[0] = { ...right, x };
+    row.unshift({ ...right, x: 180, id: "new" });
+    await numbers.run("show");
+    assert.deepEqual(
+      events.at(-1).map((p) => p.number),
+      [2, 1],
+    );
+    await numbers.run(1);
+    assert.deepEqual(events.slice(-2), [
+      ["review", "a", 1],
+      ["press", "a"],
+    ]);
+    row.shift();
+    await numbers.run("show");
+    assert.equal(events.at(-1)[0].number, 1);
+  }
+});
+
 test("another page is numbered from the top, even with a button in common", async (t) => {
   const [, next] = await looks(
     t,
