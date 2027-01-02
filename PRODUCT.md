@@ -592,7 +592,7 @@ GNOME only sends a picture when something changes, and with several monitors it 
 
 On ChatGPT, OpenAI Responses, compatible gateways and local vision connections that use desktop tools, the model can request a close-up for a small target. Opensky crops the original pixels before reducing the size. A close-up can reveal finer text and cost another model request. Live video keeps its usual framing.
 
-On compatible gateways and OpenAI Responses, Opensky offers a close-up only while showing the full screen and only if the request has close-ups left.
+On compatible gateways, OpenAI Responses and local vision connections, Opensky offers a close-up only while showing the full screen and only if the request has close-ups left.
 
 **A closer look before a click.** In a picture of the whole screen, the private AI, Ollama and MonstarX Studio find the right window but often press the button beside the one they want. A Calculator on a very wide screen is only as big as a stamp there. So before the first click of a request, Opensky asks the same question again about the part around it, enlarged. The click goes where the AI points in that part. If it doesn’t point at anything there, the first place counts. This takes about as long as one more picture. It’s left out if the computer is slow (AI-13) and with **One window only**.
 

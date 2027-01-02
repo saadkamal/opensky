@@ -28,14 +28,17 @@ const modelTimeout = 120000;
 // Reading a picture is nearly all of the wait. A small computer without a
 // graphics card can need more than a minute for one.
 const slowPicture = 30000;
-const format = (client) => ({
+const format = (client, closeups) => ({
   type: "object",
   properties: {
     answer: {
       type: "string",
       description: "Brief final answer. Empty while acting.",
     },
-    steps: { ...desktopTool(client).parameters.properties.steps, minItems: 0 },
+    steps: {
+      ...desktopTool(client, closeups).parameters.properties.steps,
+      minItems: 0,
+    },
   },
   required: ["answer", "steps"],
   additionalProperties: false,
@@ -53,7 +56,7 @@ const step = (actions, needs, outcome = effect) => ({
 });
 const point = { x: at(1000), y: at(1000) };
 const readOnly = { type: "string", enum: ["none"] };
-const strict = (client) => ({
+const strict = (client, closeups) => ({
   anyOf: [
     {
       type: "object",
@@ -80,16 +83,16 @@ const strict = (client) => ({
               step(["scroll"], {
                 dy: { type: "integer", minimum: -1500, maximum: 1500 },
               }),
-              ...(client.zoom
+              ...(client.zoom && closeups
                 ? [
                     step(
                       ["zoom"],
                       { ...point, w: at(500, 10), h: at(500, 10) },
                       readOnly,
                     ),
-                    step(["wait"], {}, readOnly),
                   ]
                 : []),
+              ...(client.zoom ? [step(["wait"], {}, readOnly)] : []),
             ],
           },
         },
@@ -225,7 +228,7 @@ class LocalVision {
     this.speech.push(bytes);
   }
   async complete(messages, point, signal, options = {}) {
-    const { textOnly = false, schema } = options;
+    const { textOnly = false, schema, closeups = true } = options;
     const { studio, here } = this;
     const own = here && (await this.server());
     const url = here
@@ -247,7 +250,7 @@ class LocalVision {
                   type: "json_schema",
                   json_schema: {
                     name: "reply",
-                    schema: schema ?? strict(this),
+                    schema: schema ?? strict(this, closeups),
                   },
                 },
               }
@@ -256,7 +259,9 @@ class LocalVision {
         }
       : {
           ...common,
-          ...(point || textOnly ? {} : { format: schema ?? format(this) }),
+          ...(point || textOnly
+            ? {}
+            : { format: schema ?? format(this, closeups) }),
           // Thinking models (qwen3.5) would spend the token budget reasoning
           // and return no answer. Models without thinking accept false.
           think: false,
@@ -373,30 +378,21 @@ class LocalVision {
       }
       if (signal.aborted) return;
       const target = pointTarget(text, this.language, 160)?.label;
-      const { studio } = this;
-      const dialogue =
-        !target && conversation(text, this.history, this.preferences);
+      const { studio, preferences } = this;
+      const dialogue = !target && conversation(text, this.history, preferences);
+      const system = (closeups) =>
+        instructions +
+        (this.here
+          ? taskRules
+          : ' Reply with JSON only, {"answer":"short final answer","steps":[]} or {"answer":"","steps":[{"action":"scroll","dy":600,"effect":"none"}]}. ' +
+            (studio
+              ? "Follow this schema: " + JSON.stringify(format(this, closeups))
+              : "")) +
+        (this.zoom && closeups ? zoomInstructions : "") +
+        " Preferences: " +
+        preferences;
       const messages =
-        dialogue ||
-        (target
-          ? []
-          : [
-              {
-                role: "system",
-                content:
-                  instructions +
-                  (this.here
-                    ? taskRules
-                    : ' Reply with JSON only, {"answer":"short final answer","steps":[]} or {"answer":"","steps":[{"action":"scroll","dy":600,"effect":"none"}]}. ' +
-                      (studio
-                        ? "Follow this schema: " + JSON.stringify(format(this))
-                        : "")) +
-                  (this.zoom ? zoomInstructions : "") +
-                  " Preferences: " +
-                  this.preferences,
-              },
-              ...this.history,
-            ]);
+        dialogue || (target ? [] : [{ role: "system" }, ...this.history]);
       if (this.here && !target && !dialogue) {
         this.arm();
         this.status("Looking…");
@@ -435,6 +431,9 @@ class LocalVision {
         }
         const shot = await view.read(() => !signal.aborted, box);
         if (signal.aborted) return;
+        // Keep the prompt and schema in sync with the picture just read.
+        const closeups = view.canZoom;
+        if (!target) messages[0].content = system(closeups);
         const { image, prompt: mode, hint } = shot;
         box = undefined;
         const again = aim;
@@ -481,7 +480,7 @@ class LocalVision {
         this.status("Thinking locally…");
         const beforeAction = this.showStop?.();
         const content = await this.timed(
-          this.complete(messages, !!target, signal),
+          this.complete(messages, !!target, signal, { closeups }),
         );
         if (signal.aborted) return;
         if (target) {

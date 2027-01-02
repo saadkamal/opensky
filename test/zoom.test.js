@@ -364,30 +364,40 @@ test("a model on this computer goes on without close-ups too", async () => {
   const ask = async (...replies) => {
     const { callbacks, log } = setup();
     const told = [];
+    const offered = [];
     const client = new LocalVision(
       null,
       { ...callbacks, provider: "ollama", model: "qwen3-vl:2b-instruct" },
       async (url, init) => {
         if (url.endsWith("/api/show"))
           return Response.json({ capabilities: ["vision"] });
-        told.push(JSON.parse(init.body).messages.at(-1).content);
+        const request = JSON.parse(init.body);
+        told.push(request.messages.at(-1).content);
+        offered.push(offersZoom(request));
         const content = JSON.stringify(replies.shift());
         return Response.json({ message: { content } });
       },
     );
     await client.ask("Click the small icon");
     client.close();
-    return { log, told };
+    return { log, told, offered };
   };
   const end = { answer: "Finished", steps: [] };
-  const { log, told } = await ask(wide, wide, act, end);
+  const { log, told, offered } = await ask(wide, wide, act, end);
   assert.match(told[1], /rejected those steps.*w and h between/s);
   assert.match(told[2], /no close-ups left/);
+  assert.deepEqual(offered, [true, true, false, false]);
   assert.deepEqual(log.actions, [{ frame: full, steps: [click] }]);
   assert.deepEqual([log.errors, log.done], [[], ["Finished"]]);
   const never = await ask(wide, wide, wide, wide, act, end);
   assert.deepEqual(never.log.errors, ["Invalid region"]);
   assert.deepEqual(never.log.actions, []);
+  const inspect = { answer: "", steps: [zoom] };
+  const wait = { answer: "", steps: back };
+  const limit = await ask(inspect, wait, inspect, wait, inspect, wait, end);
+  const expected = [true, false, true, false, true, false, false];
+  assert.deepEqual(limit.offered, expected);
+  assert.deepEqual(limit.log.done, ["Finished"]);
 });
 
 test("the part around a click is in the picture and at its full size", () => {
@@ -765,6 +775,15 @@ test("Stop during capture or inspection discards the crop and the pending action
   }
 });
 
+// Earlier turns can still mention zoom. Only inspect the current instructions.
+function offersZoom({ messages, format, response_format }) {
+  const prompt = messages[0].content;
+  const schema = JSON.stringify(format || response_format) || prompt;
+  const offered = /\bzoom\b/.test(prompt);
+  assert.equal(schema.includes('"zoom"'), offered);
+  return offered;
+}
+
 for (const provider of ["here", "studio", "ollama"]) {
   test(
     provider +
@@ -811,6 +830,12 @@ for (const provider of ["here", "studio", "ollama"]) {
       if (provider === "here") assert.match(log.done[0], /can’t tell/);
       assert.deepEqual(log.zooms, [{ box: region, source: full }]);
       assert.deepEqual(log.actions, [{ frame: updated, steps: [mapped] }]);
+      assert.deepEqual(requests.slice(-3).map(offersZoom), [true, false, true]);
+      const { format, response_format, messages } = requests.at(-2);
+      assert.match(
+        JSON.stringify(format || response_format) || messages[0].content,
+        /"wait"/,
+      );
       const [start, detail, end] = requests
         .slice(-3)
         .map((x) => JSON.stringify(x));
