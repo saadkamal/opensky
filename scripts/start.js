@@ -1,3 +1,4 @@
+require("./check-lockfile").checkNode();
 const { spawn } = require("node:child_process");
 const { usesX11Overlay } = require("../app/gnome");
 // Windows needs its screen helper built first. That takes about a second, once.

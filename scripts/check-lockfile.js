@@ -2,6 +2,20 @@
 const { existsSync } = require("node:fs");
 const { join } = require("node:path");
 
+// npm warns about unsupported engines but can still install the packages.
+// Check before installation and before Electron tries to download itself.
+function checkNode() {
+  const version = process.versions.node;
+  const [major, minor] = version.split(".").map(Number);
+  if (major > 22 || (major === 22 && minor >= 13)) return;
+  console.error(
+    `Opensky needs Node.js 22.13.0 or later. This terminal uses ${version}.\n` +
+      "Switch to Node.js 24, check with node -v, then run these commands again:\n" +
+      "node scripts/check-lockfile.js\nnpm ci --ignore-scripts\nnpm start",
+  );
+  process.exit(1);
+}
+
 function checkLockfile(manifest, lock) {
   if (lock.lockfileVersion !== 3 || !lock.packages?.[""])
     throw Error("Expected an npm v3 lockfile with a root package.");
@@ -52,5 +66,8 @@ function checkProject() {
   checkLockfile(require("../package.json"), require("../package-lock.json"));
 }
 
-if (require.main === module) checkProject();
-module.exports = { checkLockfile, checkProject };
+if (require.main === module) {
+  checkNode();
+  checkProject();
+}
+module.exports = { checkLockfile, checkProject, checkNode };

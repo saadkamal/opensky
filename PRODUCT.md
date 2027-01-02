@@ -1394,7 +1394,7 @@ Things we know about. [The roadmap](ROADMAP.md) says what comes next, and [the o
 1. **Use it.** [Download Opensky](README.md#download), go through setup and do the three practice tasks. Then try “Show numbers”, and press Stop in the middle of something.
 2. **Read [what happens when you ask for something](#what-happens-when-you-ask-for-something)** and [asking first](#asking-first). Those two explain most decisions in the code.
 3. **Look through [every screen](design/SCREENS.md)**, or open [the prototype](design/prototype.html) in your browser and click around.
-4. **Run it yourself.** You need Node.js 24. [CONTRIBUTING.md](CONTRIBUTING.md#run-a-local-copy) has the commands.
+4. **Run it yourself.** Use Node.js 24. If the terminal uses a version below 22.13.0, the setup check and launcher explain how to switch before Electron downloads. [CONTRIBUTING.md](CONTRIBUTING.md#run-a-local-copy) has the commands.
 5. **Follow one request through the code.** Start at `run` in [main.js](app/main.js) with “scroll down”, then with something only an AI can do.
 6. **Read [the security page](SECURITY.md)** before you change anything that clicks, types, asks or sends.
 7. **Pick something small.** Until 31 December 2026 we’re [focusing on fixing bugs](ANNOUNCEMENT.md), so a bug you can reproduce is the best place to start.
