@@ -1,11 +1,13 @@
 const { execFile } = require("node:child_process");
-const { accessSync, constants, readFileSync } = require("node:fs");
+const { accessSync, constants, readFileSync, statSync } = require("node:fs");
 const path = require("node:path");
-function available(file) {
-  return (process.env.PATH || "").split(path.delimiter).some((dir) => {
+function available(file, env = process.env) {
+  return (env?.PATH || "").split(path.delimiter).some((dir) => {
     if (!dir) return false;
+    const candidate = path.join(dir, file);
     try {
-      accessSync(path.join(dir, file), constants.X_OK);
+      if (!statSync(candidate).isFile()) return false;
+      accessSync(candidate, constants.X_OK);
       return true;
     } catch {
       return false;
@@ -17,7 +19,7 @@ function permissions(
   system,
   hypr,
   env = process.env,
-  has = available,
+  has = (file) => available(file, env),
   gnome = false,
 ) {
   if (platform === "darwin") {

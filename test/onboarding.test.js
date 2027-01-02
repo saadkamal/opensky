@@ -221,6 +221,87 @@ test("permission checks represent the active OS and missing Omarchy tools", () =
     "help",
   );
 });
+test("Linux permission checks follow passed env.PATH and reject directories", () => {
+  const {
+    chmodSync,
+    mkdirSync,
+    mkdtempSync,
+    rmSync,
+    symlinkSync,
+    writeFileSync,
+  } = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const root = mkdtempSync(path.join(os.tmpdir(), "opensky-permissions-"));
+  try {
+    const dirOnly = path.join(root, "dir-only");
+    const fileDir = path.join(root, "file-dir");
+    mkdirSync(path.join(dirOnly, "xdotool"), { recursive: true });
+    mkdirSync(path.join(dirOnly, "python3"), { recursive: true });
+    mkdirSync(fileDir, { recursive: true });
+    for (const name of ["xdotool", "python3"]) {
+      const target = path.join(fileDir, name);
+      writeFileSync(target, "#!/bin/sh\n");
+      if (process.platform !== "win32") chmodSync(target, 0o755);
+    }
+
+    // Passed env.PATH must be used instead of global process.env.PATH.
+    assert.equal(
+      permissions("linux", null, false, { PATH: fileDir }).input,
+      "ready",
+    );
+    assert.equal(
+      permissions("linux", null, false, { PATH: fileDir }, undefined, true)
+        .input,
+      "test",
+    );
+    assert.equal(permissions("linux", null, false, { PATH: "" }).input, "help");
+
+    // A subdirectory matching a binary name on PATH is not an executable.
+    assert.equal(
+      permissions("linux", null, false, { PATH: dirOnly }).input,
+      "help",
+    );
+    assert.equal(
+      permissions("linux", null, false, { PATH: dirOnly }, undefined, true)
+        .input,
+      "help",
+    );
+    assert.equal(
+      permissions("linux", null, false, {
+        PATH: [dirOnly, fileDir].join(path.delimiter),
+      }).input,
+      "ready",
+    );
+
+    if (process.platform !== "win32") {
+      const nonExecDir = path.join(root, "non-exec");
+      mkdirSync(nonExecDir, { recursive: true });
+      const nonExec = path.join(nonExecDir, "xdotool");
+      writeFileSync(nonExec, "#!/bin/sh\n");
+      chmodSync(nonExec, 0o644);
+      assert.equal(
+        permissions("linux", null, false, { PATH: nonExecDir }).input,
+        "help",
+      );
+      const linkDir = path.join(root, "links");
+      mkdirSync(linkDir, { recursive: true });
+      symlinkSync(path.join(fileDir, "xdotool"), path.join(linkDir, "xdotool"));
+      symlinkSync(path.join(dirOnly, "python3"), path.join(linkDir, "python3"));
+      assert.equal(
+        permissions("linux", null, false, { PATH: linkDir }).input,
+        "ready",
+      );
+      assert.equal(
+        permissions("linux", null, false, { PATH: linkDir }, undefined, true)
+          .input,
+        "help",
+      );
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 test("a covered target parks the bar once and restores it without taking focus", () => {
   let visible = true,
     restored = 0;
