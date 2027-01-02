@@ -79,6 +79,35 @@ test("the menu opens next to its icon and stays on that screen", () => {
     screen(0, 0, 852),
   );
   assert(above.y + size.height <= 852 - 10);
+
+  // Mid-screen icon on a short display or vertical taskbar stays inside both vertical edges.
+  const compact = () => ({
+    bounds: { x: 0, y: 0, width: 910, height: 512 },
+    workArea: { x: 0, y: 0, width: 910, height: 472 },
+  });
+  const lower = beside(
+    { x: 860, y: 270, width: 24, height: 24 },
+    size,
+    compact,
+  );
+  assert.equal(lower.y, 10);
+  assert(lower.y + size.height <= 472 - 10);
+  const upper = beside(
+    { x: 860, y: 220, width: 24, height: 24 },
+    size,
+    compact,
+  );
+  assert.equal(upper.y, 472 - size.height - 10);
+  assert(upper.y >= 5);
+  // Even if the work area is shorter than the menu, keep the top inside.
+  const tiny = () => ({
+    bounds: { x: 0, y: 0, width: 800, height: 280 },
+    workArea: { x: 0, y: 0, width: 800, height: 260 },
+  });
+  assert.equal(
+    beside({ x: 760, y: 200, width: 24, height: 24 }, size, tiny).y,
+    10,
+  );
 });
 function loadMenu(electron, platform) {
   const file = require.resolve("../app/presence");
@@ -532,4 +561,50 @@ test("the hidden window behind the Windows taskbar button lets Opensky quit", ()
   app.emit("before-quit");
   assert.equal(close(), false);
   assert.deepEqual(chosen, ["quit"]);
+});
+
+test("Windows clears taskbar Jump List tasks in system tray only mode", async () => {
+  const app = Object.assign(new EventEmitter(), {
+    isPackaged: true,
+    getAppPath: () => "app",
+    setUserTasks: (list) => userTasks.push(list),
+  });
+  const userTasks = [];
+  const windows = [];
+  const WindowsPresence = loadPresence(
+    {
+      app,
+      ipcMain: new EventEmitter(),
+      nativeImage: { createFromPath: () => ({ resize() {} }) },
+      Tray: class extends EventEmitter {
+        setToolTip() {}
+        destroy() {}
+      },
+      BrowserWindow: class extends EventEmitter {
+        constructor() {
+          super();
+          windows.push(this);
+        }
+        setOpacity() {}
+        minimize() {}
+        isDestroyed = () => !!this.destroyed;
+        destroy() {
+          this.destroyed = true;
+        }
+      },
+    },
+    "win32",
+  );
+  const presence = new WindowsPresence({
+    state: () => ({ tr, keys: [] }),
+    choose() {},
+    tr,
+  });
+  await presence.apply("both");
+  assert.equal(userTasks.at(-1).length, 3);
+  await presence.apply("bar");
+  assert.deepEqual(userTasks.at(-1), []);
+  assert.equal(windows[0].isDestroyed(), true);
+  await presence.apply("dock");
+  assert.equal(userTasks.at(-1).length, 3);
 });

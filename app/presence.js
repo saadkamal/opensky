@@ -141,7 +141,7 @@ class Presence {
     if (mac && !dock) app.dock.hide();
     if (win) {
       this.taskbar(dock);
-      this.tasks();
+      this.tasks(dock);
     }
     this.refresh();
   }
@@ -213,7 +213,8 @@ class Presence {
       this.tray.setContextMenu(Menu.buildFromTemplate(this.template()));
   }
   // The right-click menu of Opensky's button in the Windows taskbar.
-  tasks() {
+  tasks(on = true) {
+    if (!on) return app.setUserTasks([]);
     const task = (id, title) => ({
       program: process.execPath,
       arguments: (app.isPackaged ? "" : `"${app.getAppPath()}" `) + "--" + id,
@@ -324,12 +325,10 @@ function beside(icon, size, displayAt) {
       workArea.x + workArea.width - size.width - 10,
     ),
   );
-  const y = top
-    ? Math.max(workArea.y + 5, icon.y + icon.height + 5)
-    : Math.min(
-        workArea.y + workArea.height - size.height - 10,
-        icon.y - size.height - 10,
-      );
+  const minY = workArea.y + (top ? 5 : 10);
+  const maxY = Math.max(minY, workArea.y + workArea.height - size.height - 10);
+  const rawY = top ? icon.y + icon.height + 5 : icon.y - size.height - 10;
+  const y = Math.max(minY, Math.min(rawY, maxY));
   return { x, y, ...size };
 }
 module.exports = { Presence, entries, beside };
