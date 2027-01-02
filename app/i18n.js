@@ -51,7 +51,7 @@ const korean = {
   "Paused · Waiting for a new screen.":
     "일시 정지 · 새 화면을 기다리고 있습니다.",
   "Opensky did the first part, but can’t tell if it’s finished. Check the screen, then ask for the next step.":
-    "Opensky가 첫 부분을 했지만 끝났는지 알 수 없습니다. 화면을 확인한 뒤 다음 단계를 요청하세요.",
+    "Opensky가 앞부분은 실행했지만 끝났는지 확인하지 못했습니다. 화면을 확인한 뒤 다음 단계를 요청하세요.",
   "Your voice and the screen with the active window go to {service} until you stop.":
     "중지할 때까지 음성과 활성 창이 있는 화면이 {service}에 전송됩니다.",
   "Your voice and the screen with the active window go to {service} until you stop. This can cost money.":
@@ -109,7 +109,7 @@ const korean = {
   "Good at questions and simple steps. ChatGPT does better at longer tasks.":
     "질문과 간단한 작업에 적합합니다. 긴 작업은 ChatGPT가 더 잘합니다.",
   Download: "다운로드",
-  "Private on {computer}": "{computer}에서 비공개로",
+  "Private on {computer}": "{computer} 안에서만 처리",
   "Your screen and voice stay here. Works offline once downloaded.":
     "화면과 음성이 외부로 나가지 않습니다. 다운로드한 뒤에는 오프라인에서도 작동합니다.",
   "Needs {size} GB": "{size}GB 필요",
@@ -130,7 +130,7 @@ const korean = {
     "이 모델에는 {computer}보다 많은 메모리가 필요합니다. ChatGPT나 API 키를 사용하면 잘 작동합니다.",
   "Paste a key": "키 붙여넣기",
   "Checking…": "확인 중…",
-  "Not accepted": "승인되지 않음",
+  "Not accepted": "사용할 수 없는 키",
   "Encrypted on {computer}. Only ever sent to {service}, never to Opensky.":
     "{computer}에 암호화되어 저장됩니다. {service}(으)로만 전송되며 Opensky로는 전송되지 않습니다.",
   "Encrypted on {computer}. Only ever sent to the service it belongs to.":
@@ -196,7 +196,7 @@ const korean = {
   "Open it from the menu bar": "메뉴 막대에서 열기",
   "Other apps already use the usual shortcuts. You can choose your own keys in Settings.":
     "일반적인 단축키는 다른 앱에서 이미 사용 중입니다. 설정에서 원하는 키를 선택할 수 있습니다.",
-  "Call it from anywhere": "어디서든 불러오세요",
+  "Call it from anywhere": "어디서든 불러내세요",
   "Press {keys} together.": "{keys}를 함께 누르세요.",
   "Try it for real": "직접 해 보세요",
   "Press Shift+Tab for {button}.":
@@ -224,7 +224,7 @@ const korean = {
   "It heard you": "잘 들었습니다",
   "That happened on {computer}. The sound was never saved or sent.":
     "모두 {computer}에서 처리되었습니다. 소리는 저장하거나 전송하지 않았습니다.",
-  "There it is": "바로 이것입니다",
+  "There it is": "여기 있습니다",
   "Same keys to hide it. You can pick a different shortcut in Settings.":
     "같은 키를 누르면 숨겨집니다. 설정에서 다른 단축키를 선택할 수 있습니다.",
   "No answer, so Opensky stopped": "응답이 없어 Opensky가 중지했습니다",
@@ -374,7 +374,7 @@ const korean = {
   "Check that {service} is open on {computer}.":
     "{computer}에서 {service}이(가) 열려 있는지 확인하세요.",
   "Check that it’s on and on the same network as {computer}.":
-    "켜져 있고 {computer}와 같은 네트워크에 있는지 확인하세요.",
+    "서버가 켜져 있고 {computer}도 같은 네트워크에 있는지 확인하세요.",
   "The model isn’t here yet": "아직 모델이 없습니다",
   "The download needs to finish first. Quick commands already work.":
     "먼저 다운로드가 끝나야 합니다. 빠른 명령은 이미 작동합니다.",
@@ -466,7 +466,7 @@ const korean = {
   "This turns on “Click and type”. Your Mac may ask for Touch ID.":
     "“클릭 및 입력”이 켜집니다. Mac에서 Touch ID를 요청할 수 있습니다.",
   "This turns on “See your screen”. If your Mac offers “Quit & Reopen”, choose it.":
-    "“화면 보기”가 켜집니다. Mac에 “종료 후 다시 열기”가 나오면 선택하세요.",
+    "“화면 보기”가 켜집니다. Mac에 “종료 및 다시 열기”가 나오면 선택하세요.",
   "Not now": "나중에",
   "Add Opensky to the list": "Opensky를 목록에 추가",
   "A key is still held down. Press Ctrl, Shift and Alt once, then choose Carry on.":
@@ -516,7 +516,7 @@ const korean = {
   "Turn on": "켜기",
   On: "켜짐",
   Off: "꺼짐",
-  "To hear you": "사용자의 말을 듣기 위해",
+  "To hear you": "음성을 듣는 데 사용",
   "Click and type": "클릭 및 입력",
   "Only when you ask for something": "요청하실 때만",
   "See your screen": "화면 보기",
@@ -628,7 +628,7 @@ const korean = {
     "화면 접근을 허용하고 Opensky를 다시 여세요.",
   Display: "디스플레이",
   "Check your display selection in More.":
-    "더보기에서 선택한 디스플레이를 확인하세요.",
+    "더 보기에서 선택한 디스플레이를 확인하세요.",
   "This desktop can’t report keyboard focus.":
     "이 데스크톱에서는 키보드 포커스를 확인할 수 없습니다.",
   "Keyboard focus": "키보드 포커스",
@@ -644,23 +644,24 @@ const korean = {
   "Local speech is ready.": "로컬 음성 인식이 준비되었습니다.",
   "Check local speech setup.": "로컬 음성 인식 설정을 확인하세요.",
   "No typing, clicks or recording. Results stay on {computer}.":
-    "입력, 클릭, 녹음 없이 확인합니다. 결과는 {computer}에만 남습니다.",
+    "입력, 클릭, 녹음, 녹화 없이 확인합니다. 결과는 {computer}에만 남습니다.",
   "Stop the current task and check again.":
     "현재 작업을 중지하고 다시 확인하세요.",
   "One window only": "창 하나만 사용",
   "Focus the window, open the bar with your shortcut and type “use this window”.":
-    "창을 선택한 후 단축키로 바를 열고 “use this window”를 입력하세요.",
+    "창을 선택한 후 단축키로 입력창을 열고 “use this window”를 입력하세요.",
   "Keep other windows out of view.": "다른 창을 공유하지 않습니다.",
   "Using this window only.": "이 창만 사용합니다.",
   "Type your request while One window only is on.":
     "창 하나만 사용할 때는 요청을 입력하세요.",
   "Turn on One window only in Settings → More.":
-    "설정 → 더보기에서 창 하나만 사용을 켜세요.",
+    "설정 → 더 보기에서 창 하나만 사용을 켜세요.",
   "One window only allows typing, navigation keys and verified buttons.":
     "창 하나만 사용할 때는 텍스트 입력, 이동 키 및 확인된 버튼만 사용할 수 있습니다.",
   "Type “use this window” or “check my computer”.":
     "“use this window” 또는 “check my computer”를 입력하세요.",
-  "Type computer commands in the bar.": "컴퓨터 명령은 바에 입력하세요.",
+  "Type computer commands in the bar.":
+    "컴퓨터 명령은 입력창에 직접 입력하세요.",
   "Workflow learning is unavailable in One window only.":
     "창 하나만 사용할 때는 워크플로를 학습할 수 없습니다.",
   "I couldn’t confirm the scroll. Check whether you reached the edge or move the pointer over the list.":
@@ -783,7 +784,7 @@ const korean = {
     "Opensky가 {app}에서 “{name}”을(를) 클릭합니다.",
   "Opensky will click “{name}”.": "Opensky가 “{name}”을(를) 클릭합니다.",
   "Opensky can’t read what this button does. Check the picture first.":
-    "Opensky가 이 버튼의 기능을 읽을 수 없습니다. 먼저 그림을 확인하세요.",
+    "Opensky가 이 버튼의 기능을 읽을 수 없습니다. 먼저 이미지를 확인하세요.",
   "Pay for this?": "결제할까요?",
   "Don’t pay": "결제 안 함",
   "Delete this?": "삭제할까요?",
@@ -799,7 +800,7 @@ const korean = {
     "소리 없이 영상만 녹화해 ‘동영상’ 폴더에 저장합니다.",
   "Video only, no sound. It saves to your Videos folder.":
     "소리 없이 영상만 녹화해 ‘비디오’ 폴더에 저장합니다.",
-  "Copy a picture of your screen?": "화면 사진을 복사할까요?",
+  "Copy a picture of your screen?": "화면 캡처를 복사할까요?",
   "It replaces what’s on your clipboard.": "클립보드에 있던 내용을 대체합니다.",
   "Type this?": "입력할까요?",
   "Press {keys}?": "{keys} 키를 누를까요?",
@@ -809,14 +810,14 @@ const korean = {
   "Click here?": "여기를 클릭할까요?",
   Allow: "허용",
   "Allow {number}": "허용 {number}",
-  "Say “{yes}” or “{no}”": "“{yes}” 또는 “{no}”이라고 말하세요",
+  "Say “{yes}” or “{no}”": "“{yes}” 또는 “{no}”(이)라고 말하세요",
   "Say “Scroll down” to read on":
     "계속 읽으려면 “아래로 스크롤”이라고 말하세요",
   "{keys} allows. Esc cancels.": "{keys} 키로 허용하고 Esc 키로 취소합니다.",
   "Waiting for you": "응답을 기다리는 중",
   "Scroll to the end first": "먼저 끝까지 스크롤하세요",
   "Scroll to the end first, or press {keys}":
-    "먼저 끝까지 스크롤하거나 {keys}을(를) 누르세요",
+    "먼저 끝까지 스크롤하거나 {keys} 키를 누르세요",
   "Starting voice…": "음성 인식 시작 중…",
 
   "Part of Opensky’s voice is missing. Install Opensky again to use it. You can still type.":
@@ -864,14 +865,14 @@ const korean = {
   "Paused · Couldn’t confirm this button. No second click was sent.":
     "일시 정지 · 버튼을 확인할 수 없어 다시 클릭하지 않았습니다.",
   "Paused · The target changed. Ask again.":
-    "일시 중지 · 대상이 변경되었습니다. 다시 요청하세요.",
-  "Paused. Ask to continue.": "일시 중지됨. 계속하려면 요청하세요.",
+    "일시 정지 · 대상이 변경되었습니다. 다시 요청하세요.",
+  "Paused. Ask to continue.": "일시 정지됨. 계속하려면 요청하세요.",
   "Paused a repeated action. Ask to continue.":
-    "반복되는 동작을 일시 중지했습니다. 계속하려면 요청하세요.",
+    "반복되는 동작을 일시 정지했습니다. 계속하려면 요청하세요.",
   "Paused · This is taking a while. Check the screen, then carry on if it’s going well.":
-    "일시 중지 · 시간이 오래 걸리고 있습니다. 화면을 확인하고 잘 진행되고 있으면 계속하세요.",
+    "일시 정지 · 시간이 오래 걸리고 있습니다. 화면을 확인하고 잘 진행되고 있으면 계속하세요.",
   "Paused · GNOME couldn’t confirm your keyboard layout.":
-    "일시 중지 · GNOME에서 키보드 배열을 확인할 수 없습니다.",
+    "일시 정지 · GNOME에서 키보드 배열을 확인할 수 없습니다.",
 
   "Focus a window before opening Opensky.":
     "Opensky를 열기 전에 대상 창을 선택하세요.",
