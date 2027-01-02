@@ -183,12 +183,17 @@ function answerUpdate(action = "dismiss") {
   updateRequest = undefined;
 }
 function closeSheet() {
+  const open = !$("sheet").hidden;
   answerUpdate();
   carryOn = undefined;
   buttons = [];
   $("sheet").hidden = true;
   $("sheet").dataset.kind = "";
   $("sheet").replaceChildren();
+  // The button that had the keyboard has just gone, or is the × of an answer,
+  // which refresh() is about to hide.
+  if (open && [document.body, closeReply].includes(document.activeElement))
+    input.focus();
 }
 function openSheet(kind, ...nodes) {
   // A replacement can arrive without first closing the old sheet.

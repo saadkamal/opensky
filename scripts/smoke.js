@@ -1004,7 +1004,13 @@ app
       assert.match(await run('$("sheet").innerText'), /GitHub/);
       await check("prefs.automaticUpdates === true");
       assert.equal(saved().automaticUpdates, true);
-      await run('$("sheet").querySelector(".pri").click()');
+      await run(
+        '{ const keep = $("sheet").querySelector(".pri"); keep.focus(); keep.click(); }',
+      );
+      assert(
+        await run('$("sheet").hidden && document.activeElement === input'),
+        "Closing the message left the field without the keyboard",
+      );
       await reopen();
       assert(!(await run(shown)), "The message came back");
       // A message that shows up late can't undo a choice made since.

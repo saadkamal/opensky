@@ -398,7 +398,7 @@ Press <kbd>Ctrl</kbd> + <kbd>Space</kbd> (<kbd>⌃</kbd> <kbd>Space</kbd> on a M
 | **BAR-6** | If something goes wrong, your request is kept, so you don’t have to say it again. If a new spoken request fails before its words come through, **Try again** listens for it. It never repeats the previous request. |
 | **BAR-7** | Everything in it works with the keyboard and has a name for screen readers. They get a reply without its formatting marks. Holding Enter to send a typed request submits it once. Only a fresh press can start or stop listening, or carry on after a pause. Whichever pause it is, your shortcut and then <kbd>Enter</kbd> carry on, as long as nothing is typed in the bar and it stayed open. |
 | **BAR-8** | The bar, the pointer and questions stay above other windows, also above a full-screen one and the taskbar. |
-| **BAR-9** | If the bar has the keyboard, you can type as soon as Opensky listens, pauses or is done, without clicking first. The first key counts, also with an input method, such as those for Korean, Japanese and Chinese. |
+| **BAR-9** | If the bar has the keyboard, you can type as soon as Opensky listens, pauses or is done, without clicking first. The first key counts, also with an input method, such as those for Korean, Japanese and Chinese. The same goes once you close a message or an answer, unless another button in the bar has the keyboard. |
 
 ### Screens
 

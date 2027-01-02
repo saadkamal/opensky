@@ -40,7 +40,14 @@ function loadBar(options = {}) {
       append(...nodes) {
         this.children.push(...nodes);
       },
+      contains(node) {
+        return node === this || this.children.some((c) => c.contains?.(node));
+      },
       replaceChildren(...nodes) {
+        // Taking away what had the keyboard leaves it with the page.
+        const { document } = sandbox;
+        if (this.children.some((c) => c.contains?.(document.activeElement)))
+          document.activeElement = document.body;
         this.children = nodes;
       },
       setAttribute: (name, value) => (attributes[name] = value),
@@ -79,6 +86,7 @@ function loadBar(options = {}) {
   };
   const sandbox = {
     document: {
+      body: element("body"),
       getElementById: get,
       querySelector: () => null,
       createElement: (tag) =>
@@ -184,6 +192,7 @@ function loadBar(options = {}) {
     sent,
     processors,
     active: () => sandbox.document.activeElement,
+    page: sandbox.document.body,
     text: (id) => text(get(id)),
     // The two buttons under a message.
     buttons: () => get("sheet").children.at(-1).children,
@@ -1561,6 +1570,40 @@ test("the field doesn't take the keyboard from a button or submit while it can't
   key({ target: get("prompt"), key: "h", preventDefault: assert.fail });
   assert.equal(get("prompt").value, "");
   assert.deepEqual(sent, []);
+});
+
+test("the field has the keyboard once a message or an answer closes", async () => {
+  const { get, ui, key, buttons, active, page } = loadBar();
+  const field = get("prompt");
+  const right = { label: "OK", act: "dismiss" };
+  const message = () =>
+    ui("end", { kind: "notice", notice: { title: "Sample", text: "", right } });
+  const escape = (from) => {
+    from.focus();
+    key({ target: from, key: "Escape" });
+    assert.equal(get("sheet").hidden, true);
+    return active();
+  };
+  await message();
+  const [ok] = buttons();
+  ok.focus();
+  ok.onclick();
+  assert.equal(get("sheet").hidden, true);
+  assert.equal(active(), field);
+  await message();
+  assert.equal(escape(buttons()[0]), field);
+  // A click on the words leaves the keyboard with the page.
+  await message();
+  assert.equal(escape(page), field);
+  await ui("end", { kind: "reply", text: "Over budget." });
+  assert.equal(escape(get("close-reply")), field);
+  // Someone who went on to another button stays there.
+  await message();
+  assert.equal(escape(get("gear")), get("gear"));
+  // Without anything to close, the keyboard stays where it is.
+  page.focus();
+  await ui("open", "main");
+  assert.equal(active(), page);
 });
 
 // With Ctrl+Space, that's two keys to go on after any pause.
