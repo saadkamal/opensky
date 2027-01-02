@@ -4634,7 +4634,12 @@
       function models(l) {
         mlist = l;
         $("#kb").innerHTML =
-          `<div class="mds" role="group" aria-label="Model">${l.map((m, i) => `<button class="md" data-md="${i}" ${m[3] ? "disabled" : ""}><i></i><span>${plain(m[0])}<small>${m[1]}</small></span>${i ? "" : "<em>Suggested</em>"}</button>`).join("")}</div>`;
+          `<div class="mds" role="group" aria-label="Model">${l.map((m, i) => `<button class="md" data-md="${i}" ${m[3] ? "disabled" : ""}><i></i><span>${plain(m[0])}<small>${m[1]}</small></span>${i ? "" : "<em>Suggested</em>"}</button>`).join("")}</div>` +
+          (["OpenRouter", "Vercel", "DeepSeek", "TrustedRouter"].includes(
+            S.prov,
+          )
+            ? `<div class="from">Want a different model? After setup, open Settings and choose More models.</div>`
+            : "");
         pickModel(0);
       }
       function pickModel(i) {

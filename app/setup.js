@@ -740,6 +740,18 @@ const screens = {
             choice = selected;
           },
         ),
+        // These are only suggestions. Say where the rest are, next to them.
+        ...(browsable.includes(models[0].connection)
+          ? [
+              h(
+                ".from",
+                null,
+                tr(
+                  "Want a different model? After setup, open Settings and choose More models.",
+                ),
+              ),
+            ]
+          : []),
       );
       next.disabled = false;
     }
