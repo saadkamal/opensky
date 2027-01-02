@@ -241,8 +241,14 @@ function localServer(root) {
 // Find out what a server has and which models can see.
 // Azure lists its base models, not the names people gave their own copies, so
 // a typed name is tested by itself.
-async function inspectServer(address, key, request = fetch, name = "") {
-  const root = normalizeBaseUrl(address);
+async function inspectServer(
+  address,
+  key,
+  request = fetch,
+  name = "",
+  allowHttp = "",
+) {
+  const root = normalizeBaseUrl(address, { allowHttp });
   const { hostname } = new URL(root);
   const open = root.startsWith("http:") && !isLoopback(hostname);
   if (name) {

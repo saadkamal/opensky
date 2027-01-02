@@ -283,6 +283,15 @@ const pages = {
         prefs.configured ? aiStatus() : tr("Not set up yet"),
         { value: tr("Switch") },
       ),
+      prefs.provider === "custom" &&
+        prefs.customHttpOrigin &&
+        prefs.customBaseUrl?.startsWith(prefs.customHttpOrigin) &&
+        tip(
+          tr(
+            "This connection isn’t encrypted by HTTPS. Anyone on the network path could see your screen and key.",
+          ),
+          "warn",
+        ),
       list.length > 0 && h(".lab", null, tr("Model")),
       list.length > 0 &&
         choices(

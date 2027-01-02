@@ -67,7 +67,9 @@ class CustomGateway extends WhisperGateway {
 
   constructor(key, options, request) {
     super(key, options, request);
-    const root = normalizeBaseUrl(options.baseUrl);
+    const root = normalizeBaseUrl(options.baseUrl, {
+      allowHttp: options.customHttpOrigin || "",
+    });
     this.endpoint = root + chatCompletionsPath(root);
   }
 }

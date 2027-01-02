@@ -17,7 +17,7 @@ function isPrivateHost(host) {
   );
 }
 // Use the same URL for the settings preview, credential lookup and requests.
-function normalizeBaseUrl(value) {
+function normalizeBaseUrl(value, { allowHttp = "" } = {}) {
   const input = typeof value === "string" ? value.trim() : "";
   const url = URL.parse(input);
   if (
@@ -30,13 +30,21 @@ function normalizeBaseUrl(value) {
     throw Error(
       "Enter a base URL like https://gateway.example.com/v1 without credentials, a query or a fragment.",
     );
+  const allowed =
+    typeof allowHttp === "string" && allowHttp.trim()
+      ? URL.parse(allowHttp.trim())
+      : null;
   if (
     url.protocol === "http:" &&
     !isLoopback(url.hostname) &&
-    !isPrivateHost(url.hostname)
+    !isPrivateHost(url.hostname) &&
+    !(allowed && allowed.protocol === "http:" && allowed.origin === url.origin)
   )
-    throw Error(
-      "Use an address that starts with https://. Without it, only servers on your own network are allowed.",
+    throw Object.assign(
+      Error(
+        "Use an address that starts with https://. Without it, only servers on your own network are allowed.",
+      ),
+      { unencryptedOrigin: url.origin },
     );
 
   // Accept a pasted Chat Completions URL without duplicating the route.

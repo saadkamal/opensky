@@ -155,6 +155,9 @@ const korean = {
   Connect: "연결",
   "This address isn’t encrypted. Fine at home, but others on a shared network could see what’s sent.":
     "암호화되지 않은 주소입니다. 집에서는 괜찮지만 공용 네트워크에서는 다른 사람이 전송 내용을 볼 수 있습니다.",
+  "This connection isn’t encrypted by HTTPS. Anyone on the network path could see your screen and key.":
+    "이 연결은 HTTPS로 암호화되지 않았습니다. 같은 경로의 다른 사람이 화면과 키를 볼 수 있습니다.",
+  "Allow it for this server anyway": "이 서버에 대해서만 허용",
   "Your screen and requests go only to this address. Voice stays on {computer}.":
     "화면과 요청은 이 주소로만 전송됩니다. 음성은 {computer}에만 남습니다.",
   Connecting: "연결 중",
@@ -1250,6 +1253,9 @@ const simplifiedChinese = {
   Connect: "连接",
   "This address isn’t encrypted. Fine at home, but others on a shared network could see what’s sent.":
     "此地址未加密。在家使用没有问题，但在共享网络中，他人可能看到发送的内容。",
+  "This connection isn’t encrypted by HTTPS. Anyone on the network path could see your screen and key.":
+    "此连接未使用 HTTPS 加密。网络路径上的任何人都可能看到你的屏幕和密钥。",
+  "Allow it for this server anyway": "仍然允许此服务器",
   "Your screen and requests go only to this address. Voice stays on {computer}.":
     "你的屏幕和请求只会发送到此地址。语音保留在{computer}上。",
   Connecting: "正在连接",
@@ -2326,6 +2332,9 @@ const traditionalChinese = {
   Connect: "連接",
   "This address isn’t encrypted. Fine at home, but others on a shared network could see what’s sent.":
     "此位址未加密。在家使用沒有問題，但在共用網路中，他人可能看到傳送的內容。",
+  "This connection isn’t encrypted by HTTPS. Anyone on the network path could see your screen and key.":
+    "此連線未使用 HTTPS 加密。網路路徑上的任何人都可能看到你的螢幕和金鑰。",
+  "Allow it for this server anyway": "仍允許此伺服器",
   "Your screen and requests go only to this address. Voice stays on {computer}.":
     "你的螢幕和請求只會傳送到此位址。語音保留在{computer}上。",
   Connecting: "正在連線",
