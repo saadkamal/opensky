@@ -38,7 +38,7 @@ const unseen =
 // The service or its program stopped, failed or never answered. Neither the
 // internet, the key nor the sign-in has to do with it.
 const silent =
-  /^(?:Gemini Live (?:stopped|timed out|refused|is temporarily)|OpenAI Realtime (?:refused|is temporarily)|Codex (?:disconnected|timed out)|.+ returned 5\d\d\.$)/;
+  /^(?:Gemini Live (?:stopped|timed out|refused|is temporarily)|OpenAI Realtime (?:refused|is temporarily)|Codex (?:disconnected|timed out)|GitHub Copilot stopped|.+ returned 5\d\d\.$)/;
 
 function kind(message, connection) {
   // Whoever runs the server can put this right. Trying again can’t.
@@ -64,6 +64,10 @@ function kind(message, connection) {
       return "signedOut";
     if (/usage limit|rate limit|quota|limit reached/i.test(message))
       return "limit";
+  }
+  if (connection === "copilot") {
+    if (/needs its connector/.test(message)) return "connector";
+    if (message.startsWith("GitHub Copilot refused")) return "refused";
   }
   // Its advice names the network too, but the server did answer.
   if (/server certificate/.test(message)) return "other";
@@ -162,6 +166,12 @@ function trouble(message, { connection, platform, tr, original = message }) {
       text: "The one on {computer} is too old for this model. Opensky adds its own and leaves yours as it is.",
       left: dismiss("Not now"),
       right: { label: "Add it", act: "setup:chatgpt" },
+    },
+    connector: {
+      title: "{service} needs its connector",
+      text: "Opensky adds it from GitHub. Your key is still saved.",
+      left: dismiss("Not now"),
+      right: { label: "Add it", act: "setup:key" },
     },
     limit: {
       title: own

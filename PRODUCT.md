@@ -234,7 +234,7 @@ Opensky doesn’t have an AI of its own. You choose one, and you can change it w
 | --- | --- | --- |
 | **Use ChatGPT** | Sign in with the account you have. Best for most people | Counts toward your plan |
 | **Keep it on this Mac** or **this PC** | A model called Qwen3-VL 2B runs on your computer. Nothing you say or show leaves it. Mac and Windows | Free, after one 1.9 GB download. Needs about 8 GB of memory and 3 GB of space |
-| **Use an API key** | Paste a key. Opensky recognizes whose it is | You pay that company |
+| **Use an API key** | Paste a key. Opensky recognizes whose it is | You pay that company. GitHub Copilot counts toward your plan |
 | **Connect your own server** | Ollama, MonstarX Studio, LM Studio, vLLM, Azure OpenAI or anything else that speaks the OpenAI API | Up to you |
 
 **Which model you start with**
@@ -249,6 +249,7 @@ On your own server, choosing a model from the list clears any name you typed, ev
 | Vercel AI Gateway | GPT-6.1 Terra | – |
 | DeepSeek | DeepSeek Flash | – |
 | TrustedRouter | Claude Haiku 5.5 | – |
+| GitHub Copilot | GPT-6.1 Terra | – |
 
 In **More models**, you can search by the name you see, such as “Claude Haiku 5.5”, or by the model ID, such as `anthropic/claude-haiku-5.5`.
 
@@ -280,6 +281,7 @@ In **More models**, you can search by the name you see, such as “Claude Haiku 
 | **AI-12** | A slow or busy internet connection can still download the private model and reach the online services. Opensky gives each address of a server up to a second to answer before it tries the next one. |
 | **AI-13** | If the private AI needs more than 30 seconds for a picture of your screen, it gets smaller ones until you restart Opensky. That takes less than half the time, but small print is harder for it to read. |
 | **AI-14** | Downloads and online services use the proxy that’s set on your computer, as your browser does. That includes programs such as V2Ray in “system proxy” mode. Opensky notices when you turn them on or off. A server on this computer is always reached directly, and so is one on your network without a secure connection. |
+| **AI-15** | GitHub Copilot answers through GitHub’s own program, the connector. The key screen says so, and also that GitHub may train AI with what you send on a personal plan. The download starts when you press **Continue**, never from Settings. The AI only gets Opensky’s desktop tool there. The program can’t run commands, touch files or open pages for it, saves no conversation and doesn’t use the sign-in or settings of your own Copilot. A pasted token must be a fine-grained one, which can be limited to the **Copilot Requests** permission. One reply can lead to one desktop call. Any other call in it is refused, however late it arrives. Every new choice of model is checked against your plan before it replaces the one you have. If Opensky needs a newer connector after an update, it says so. **Add it** then keeps your key and model. |
 
 ### Screens
 
@@ -301,6 +303,11 @@ In **More models**, you can search by the name you see, such as “Claude Haiku 
 </tr>
 <tr>
 <td align="center" width="33%"><img src="design/screens/key-openrouter.jpg" width="280" alt="API key: OpenRouter"><br>API key: OpenRouter<br><code>key-openrouter</code></td>
+<td align="center" width="33%"><img src="design/screens/key-copilot.jpg" width="280" alt="API key: GitHub Copilot"><br>API key: GitHub Copilot<br><code>key-copilot</code></td>
+<td align="center" width="33%"><img src="design/screens/key-copilot-getting.jpg" width="280" alt="API key: getting the connector"><br>API key: getting the connector<br><code>key-copilot-getting</code></td>
+</tr>
+<tr>
+<td align="center" width="33%"><img src="design/screens/key-copilot-stopped.jpg" width="280" alt="API key: the connector didn’t arrive"><br>API key: the connector didn’t arrive<br><code>key-copilot-stopped</code></td>
 <td align="center" width="33%"><img src="design/screens/key-which.jpg" width="280" alt="API key: which service?"><br>API key: which service?<br><code>key-which</code></td>
 <td align="center" width="33%"><img src="design/screens/key-unknown.jpg" width="280" alt="API key: not recognized"><br>API key: not recognized<br><code>key-unknown</code></td>
 </tr>
@@ -315,7 +322,7 @@ In **More models**, you can search by the name you see, such as “Claude Haiku 
 </tr>
 </table>
 
-**Code and tests.** [ai.js](app/ai.js) lists the services and first models. [providers.js](app/providers.js) keeps the settings and keys, and [connections.js](app/connections.js) checks a key or server before it’s saved. [connector.js](app/connector.js) gets the ChatGPT program, and [on-device.js](app/on-device.js) runs the private model. Both use [download.js](app/download.js). [certificates.js](app/certificates.js) adds the certificates your system trusts, and [proxy.js](app/proxy.js) follows its proxy setting. [conversation.js](app/conversation.js) spots follow-up questions. Each service has [its own client](#the-files). Tests: [connections](test/connections.test.js), [certificates](test/certificates.test.js), [proxy](test/proxy.test.js), [provider environment](test/provider-environment.test.js), [custom gateway](test/custom-gateway.test.js), [subscription](test/subscription.test.js), [Gemini](test/gemini.test.js), [local vision](test/local-vision.test.js), [conversation](test/conversation.test.js).
+**Code and tests.** [ai.js](app/ai.js) lists the services and first models. [providers.js](app/providers.js) keeps the settings and keys, and [connections.js](app/connections.js) checks a key or server before it’s saved. [connector.js](app/connector.js) gets the programs for ChatGPT and GitHub Copilot, and [on-device.js](app/on-device.js) runs the private model. Both use [download.js](app/download.js). [certificates.js](app/certificates.js) adds the certificates your system trusts, and [proxy.js](app/proxy.js) follows its proxy setting. [conversation.js](app/conversation.js) spots follow-up questions. Each service has [its own client](#the-files). Tests: [connections](test/connections.test.js), [certificates](test/certificates.test.js), [proxy](test/proxy.test.js), [provider environment](test/provider-environment.test.js), [custom gateway](test/custom-gateway.test.js), [subscription](test/subscription.test.js), [Copilot](test/copilot.test.js), [Gemini](test/gemini.test.js), [local vision](test/local-vision.test.js), [conversation](test/conversation.test.js).
 
 More: [what each one costs](docs/costs.md) · [running it all locally](docs/local.md) · [how fast they are](docs/latency.md)
 
@@ -1227,7 +1234,7 @@ There are four different things here, and it helps to keep them apart.
 | Separate browser window | The site you opened | HTTPS requests and what you enter on that site. A later screen share can show this window. |
 | The private AI on this computer | Nobody | |
 | ChatGPT | OpenAI | Your words and pictures of your screen. Your voice only if local transcription is off and the model accepts audio |
-| An API key | That company, and for OpenRouter, Vercel and TrustedRouter also the company behind the model | Your words, the recent conversation and pictures of your screen |
+| An API key | That company, and for OpenRouter, Vercel, TrustedRouter and GitHub Copilot also the company behind the model | Your words, the recent conversation and pictures of your screen |
 | A live conversation | That company, and for OpenRouter also Google | Your voice and your screen, until you stop |
 | Your own server | That server | Your words, the recent conversation and pictures of your screen |
 | Downloads and updates | Hugging Face, npm or GitHub | Your IP address |
@@ -1242,6 +1249,7 @@ Opensky keeps these in its own folder.
 | `workflows.json` | Your workflows, as plain text |
 | `models/` | The private AI, if you downloaded it |
 | `connector/` | Codex and its desktop tool host for ChatGPT. If an older copy lacks the host, choose ChatGPT in setup to add it from the verified package. |
+| `copilot/` | GitHub’s Copilot runtime, if you connected Copilot, and the name, organizations, plan and limits it noted for your GitHub account |
 | `gnome-session` | A token for the screen and remote control you let GNOME remember |
 
 ### Rules
@@ -1339,7 +1347,7 @@ flowchart LR
 | Voice | [audio.js](app/audio.js), [speech.js](app/speech.js), [whisper.js](app/whisper.js), [local-services.js](app/local-services.js) |
 | Choosing an AI | [ai.js](app/ai.js), [providers.js](app/providers.js), [connections.js](app/connections.js), [connector.js](app/connector.js), [on-device.js](app/on-device.js), [download.js](app/download.js), [certificates.js](app/certificates.js), [proxy.js](app/proxy.js), [gateway-url.js](app/gateway-url.js) |
 | ChatGPT | [codex.js](app/codex.js) |
-| API keys and your own server | [chat-completions.js](app/chat-completions.js) and [chat-stream.js](app/chat-stream.js) are shared. Then [openai.js](app/openai.js), also for Google without live, [openrouter.js](app/openrouter.js), [vercel.js](app/vercel.js), also for your own server, [deepseek.js](app/deepseek.js), [trustedrouter.js](app/trustedrouter.js) |
+| API keys and your own server | [chat-completions.js](app/chat-completions.js) and [chat-stream.js](app/chat-stream.js) are shared. Then [openai.js](app/openai.js), also for Google without live, [openrouter.js](app/openrouter.js), [vercel.js](app/vercel.js), also for your own server, [deepseek.js](app/deepseek.js), [trustedrouter.js](app/trustedrouter.js), [copilot.js](app/copilot.js) |
 | Live conversations | [gemini.js](app/gemini.js), [gemini-wire.js](app/gemini-wire.js), [realtime.js](app/realtime.js), [minicpm.js](app/minicpm.js) |
 | Private AI, Ollama and Studio | [local-vision.js](app/local-vision.js) |
 | Windows | [bar.js](app/bar.js), [settings.js](app/settings.js), [setup-window.js](app/setup-window.js), [setup.js](app/setup.js), [coach.js](app/coach.js), [helper.js](app/helper.js), [menu.js](app/menu.js), [overlay.js](app/overlay.js), [label.js](app/label.js) |
@@ -1414,7 +1422,7 @@ Things we know about. [The roadmap](ROADMAP.md) says what comes next, and [the o
 | Frame | One picture of the screen |
 | Live conversation | An AI that hears you directly and follows along |
 | Connection or provider | The AI you chose, and how Opensky reaches it. The code says both |
-| Connector | OpenAI’s Codex program, which handles signing in with ChatGPT |
+| Connector | A program from the company behind an AI, which Opensky needs to reach it: OpenAI’s Codex for ChatGPT, or GitHub’s runtime for Copilot |
 | Driver | The code that sends clicks and keys on one system |
 | Takeover | You open the bar or use an input the task needs, so Opensky pauses |
 

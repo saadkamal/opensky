@@ -380,7 +380,7 @@ const screens = {
           "",
           "key",
           tr("Use an API key"),
-          tr("OpenAI, Google, OpenRouter, Vercel and more."),
+          tr("OpenAI, Google, GitHub Copilot and more."),
           "key",
         ),
         way(
@@ -444,8 +444,8 @@ const screens = {
     );
     const mine = token;
     const current = () => mine === token;
-    onConnector = ({ done, total }) => {
-      if (!current()) return;
+    onConnector = ({ connection, done, total }) => {
+      if (!current() || connection !== "chatgpt") return;
       progress.hidden = false;
       bar.style.width = (100 * done) / total + "%";
       add.lastChild.textContent = tr("{done} of {total} MB", {
@@ -647,16 +647,50 @@ const screens = {
   key() {
     let service, choice, pending;
     const mine = token;
+    const copilot = serviceFor("copilot");
+    // After an update only the connector can be missing. The saved key still
+    // counts, so nobody has to make a new one.
+    const { saved, env } = prefs.credentials?.copilot ?? {};
+    const kept =
+      prefs.provider === "copilot" && !prefs.copilotReady && (saved || env);
     const field = h("input.field", {
       type: "text",
       "aria-label": tr("API key"),
-      placeholder: tr("Paste a key"),
+      placeholder: kept
+        ? tr("Key saved on {computer}", { computer: here() })
+        : tr("Paste a key"),
       autocomplete: "off",
       spellcheck: "false",
     });
     const tag = h("span.tag");
     const note = h("div");
     const below = h("div");
+    const bar = h("i");
+    const progress = h(".prog", { hidden: true }, bar);
+    const more = h(
+      "p.tip",
+      { hidden: true },
+      tr("Continue also downloads GitHub’s connector, about 110 MB."),
+    );
+    const missing = () => service === copilot && !prefs.copilotReady;
+    // A download goes on after somebody leaves, or pastes another key.
+    onConnector = ({ connection, done, total }) => {
+      if (mine !== token || !pending) return;
+      if (service !== copilot || connection !== "copilot") return;
+      const adding = done < total;
+      progress.hidden = !adding;
+      more.hidden = true;
+      bar.style.width = (100 * done) / total + "%";
+      tag.replaceChildren(
+        h("i.st" + (adding ? ".go" : ".ok")),
+        adding
+          ? tr("{done} of {total} MB", {
+              done: Math.round(done / 1e6),
+              total: Math.round(total / 1e6),
+            })
+          : service.name,
+      );
+    };
     const next = primary(
       tr("Continue"),
       async () => {
@@ -669,6 +703,7 @@ const screens = {
             connection: choice.connection,
             model: choice.id,
             key: field.value.trim(),
+            visit: true,
           });
           if (mine !== token || request !== pending) return;
           if (!saved) return read();
@@ -677,7 +712,11 @@ const screens = {
           after();
         } catch (error) {
           if (mine !== token || request !== pending) return;
-          tag.replaceChildren(h("i.st.no"), tr("Not accepted"));
+          progress.hidden = more.hidden = true;
+          tag.replaceChildren(
+            h("i.st.no"),
+            tr(missing() ? "Stopped" : "Not accepted"),
+          );
           note.replaceChildren(
             h("p.tip.warn", { role: "alert" }, tr(reason(error))),
           );
@@ -744,6 +783,9 @@ const screens = {
       next.disabled = false;
     }
     function privacy() {
+      more.hidden = !missing();
+      // They read the rest when they saved it.
+      if (kept && !field.value.trim()) return note.replaceChildren();
       note.replaceChildren(
         safe(
           service?.name === "Google"
@@ -751,15 +793,20 @@ const screens = {
                 "Encrypted on {computer}. Only ever sent to Google. On its free plan, Google may use what you send to improve its products.",
                 { computer: here() },
               )
-            : service
+            : service === copilot
               ? tr(
-                  "Encrypted on {computer}. Only ever sent to {service}, never to Opensky.",
-                  { computer: here(), service: service.name },
-                )
-              : tr(
-                  "Encrypted on {computer}. Only ever sent to the service it belongs to.",
+                  "Encrypted on {computer}. Only ever sent to GitHub. On a personal plan, GitHub may train AI with what you send, unless you turn that off in its settings.",
                   { computer: here() },
-                ),
+                )
+              : service
+                ? tr(
+                    "Encrypted on {computer}. Only ever sent to {service}, never to Opensky.",
+                    { computer: here(), service: service.name },
+                  )
+                : tr(
+                    "Encrypted on {computer}. Only ever sent to the service it belongs to.",
+                    { computer: here() },
+                  ),
         ),
       );
     }
@@ -768,10 +815,12 @@ const screens = {
       // Keys stay hidden once something is there.
       field.type = value ? "password" : "text";
       service = choice = null;
+      progress.hidden = true;
       tag.replaceChildren();
       next.disabled = true;
       next.textContent = tr("Continue");
       privacy();
+      if (kept && !value) return pick(copilot);
       const known = recognize(value);
       if (known.service)
         return pick(services.find((s) => s.name === known.service));
@@ -832,7 +881,15 @@ const screens = {
         ),
         true,
       ),
-      h(".card.in.d2", null, h(".keyw", null, field, tag), note, below),
+      h(
+        ".card.in.d2",
+        null,
+        h(".keyw", null, field, tag),
+        progress,
+        note,
+        more,
+        below,
+      ),
       foot(next),
     );
     read();

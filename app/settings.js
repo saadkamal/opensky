@@ -340,6 +340,8 @@ const pages = {
     ];
   },
   models() {
+    // Some services send a name along. Others only have an ID.
+    const named = (m) => m.name || modelName(m.id);
     const list = h("div", null, tip(tr("Looking…")));
     const find = h("input.find", {
       placeholder: tr("Search models"),
@@ -353,7 +355,7 @@ const pages = {
             .filter(
               (m) =>
                 m.id.toLowerCase().includes(query) ||
-                modelName(m.id).toLowerCase().includes(query),
+                named(m).toLowerCase().includes(query),
             )
             .slice(0, 60);
           list.replaceChildren(
@@ -362,8 +364,8 @@ const pages = {
                   tr("Model"),
                   shown.map((m) => ({
                     value: m.id,
-                    title: modelName(m.id),
-                    detail: modelName(m.id) === m.id ? "" : m.id,
+                    title: named(m),
+                    detail: named(m) === m.id ? "" : m.id,
                   })),
                   prefs.model,
                   attempt(async (id) => {
@@ -418,7 +420,7 @@ const pages = {
       router,
       opens(
         tr("API key"),
-        tr("OpenAI, Google, OpenRouter, Vercel and more"),
+        tr("OpenAI, Google, GitHub Copilot and more"),
         setup("key"),
       ),
       opens(

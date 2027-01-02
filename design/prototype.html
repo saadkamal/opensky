@@ -2599,6 +2599,10 @@
       .tip.w {
         color: var(--color-warn);
       }
+      .safe + .tip {
+        padding: 0 2px 10px;
+        margin-top: -2px;
+      }
       .area {
         width: 100%;
         height: 118px;
@@ -3412,7 +3416,7 @@
         },
         ai() {
           view(
-            `${copy("Choose your AI", "It reads your screen and works out the steps. You can switch any time.", "top")}<div class="ways in d2"><button class="way big" data-a="chatgpt"><span class="rec">Best for most people</span>${I.chat}<strong>Use ChatGPT</strong><p>Sign in with the account you have. Requests count toward your plan.</p></button><button class="way glass" data-a="local">${I.lock}<span><strong>Keep it on ${here()}</strong><p>Private and free. One 1.9 GB download.</p></span></button><button class="way glass" data-a="key">${I.key}<span><strong>Use an API key</strong><p>OpenAI, Google, OpenRouter, Vercel and more.</p></span></button><button class="way glass" data-a="server">${I.net}<span><strong>Connect your own server</strong><p>On your network or online, if it’s OpenAI compatible.</p></span></button></div>${foot("")}`,
+            `${copy("Choose your AI", "It reads your screen and works out the steps. You can switch any time.", "top")}<div class="ways in d2"><button class="way big" data-a="chatgpt"><span class="rec">Best for most people</span>${I.chat}<strong>Use ChatGPT</strong><p>Sign in with the account you have. Requests count toward your plan.</p></button><button class="way glass" data-a="local">${I.lock}<span><strong>Keep it on ${here()}</strong><p>Private and free. One 1.9 GB download.</p></span></button><button class="way glass" data-a="key">${I.key}<span><strong>Use an API key</strong><p>OpenAI, Google, GitHub Copilot and more.</p></span></button><button class="way glass" data-a="server">${I.net}<span><strong>Connect your own server</strong><p>On your network or online, if it’s OpenAI compatible.</p></span></button></div>${foot("")}`,
           );
         },
         chatgpt() {
@@ -3482,11 +3486,12 @@
         },
         key() {
           view(
-            `${copy("Paste your API key", "Opensky works out who it’s from and suggests a model. You’ll find more in Settings.", "top")}<div class="card glass in d2"><div class="keyw"><input class="key" id="k" aria-label="API key" placeholder="Paste a key" autocomplete="off" spellcheck="false"><span class="tag" id="tag"></span></div><div class="safe" id="safe"></div><div id="kb"></div></div><div class="foot in d3"><button class="back" data-a="back" aria-label="Back">${I.back}</button>${[
+            `${copy("Paste your API key", "Opensky works out who it’s from and suggests a model. You’ll find more in Settings.", "top")}<div class="card glass in d2"><div class="keyw"><input class="key" id="k" aria-label="API key" placeholder="Paste a key" autocomplete="off" spellcheck="false"><span class="tag" id="tag"></span></div><div class="prog" hidden><i id="p"></i></div><div class="safe" id="safe"></div><p class="tip" id="more" hidden>Continue also downloads GitHub’s connector, about 110 MB.</p><div id="kb"></div></div><div class="foot in d3"><button class="back" data-a="back" aria-label="Back">${I.back}</button>${[
               ["Google", "AIza-sample-key"],
               ["OpenAI", "sk-proj-sample-key"],
               ["OpenRouter", "sk-or-sample-key"],
               ["Vercel", "vck_sample-key"],
+              ["Copilot", "github_pat_sample-key"],
             ]
               .map(
                 ([n, v]) =>
@@ -4305,7 +4310,7 @@
         switch() {
           return page(
             "Switch AI",
-            `${link("ChatGPT", "Uses the plan you already have", "", 'data-go="chatgpt"')}${link("On " + here(), "Private and free. One 1.9 GB download.", "", 'data-go="local"')}${S.ai !== "OpenRouter" ? link("OpenRouter", "Key from OPENROUTER_API_KEY", "", 'data-a="useRouter"') : ""}${link("API key", "OpenAI, Google, OpenRouter, Vercel and more", "", 'data-go="key"')}${link("Your own server", "On your network or online", "", 'data-go="server"')}<p class="tip">Your current AI stays connected until the new one works.</p>`,
+            `${link("ChatGPT", "Uses the plan you already have", "", 'data-go="chatgpt"')}${link("On " + here(), "Private and free. One 1.9 GB download.", "", 'data-go="local"')}${S.ai !== "OpenRouter" ? link("OpenRouter", "Key from OPENROUTER_API_KEY", "", 'data-a="useRouter"') : ""}${link("API key", "OpenAI, Google, GitHub Copilot and more", "", 'data-go="key"')}${link("Your own server", "On your network or online", "", 'data-go="server"')}<p class="tip">Your current AI stays connected until the new one works.</p>`,
             "ai",
           );
         },
@@ -4625,6 +4630,15 @@
           [["Claude Haiku 5.5", "Sees your screen, and answers quickly."]],
         ],
         [
+          /^github_pat_/,
+          "GitHub Copilot",
+          [
+            ["GPT-6.1 Terra", "Sees your screen well, and answers quickly."],
+            ["Claude Haiku 5.5", "Anthropic’s small, quick model."],
+            ["GPT-6.2 Sol", "Better at long tasks. Uses more of your plan."],
+          ],
+        ],
+        [
           /^$/,
           "DeepSeek",
           [["DeepSeek Flash", "Sees your screen, and answers quickly."]],
@@ -4655,8 +4669,9 @@
           m = PROV.find((x) => (name ? x[1] === name : v && x[0].test(v)));
         $("#safe").innerHTML =
           I.pad +
-          `<span>Encrypted on ${here()}. Only ever sent to ${m ? m[1] : "the service it belongs to"}, never to us.</span>`;
+          `<span>Encrypted on ${here()}. Only ever sent to ${m?.[1] === "GitHub Copilot" ? "GitHub. On a personal plan, GitHub may train AI with what you send, unless you turn that off in its settings." : `${m ? m[1] : "the service it belongs to"}, never to us.`}</span>`;
         $("#tag").innerHTML = m ? `<i class="st ok"></i>${m[1]}` : "";
+        $("#more").hidden = m?.[1] !== "GitHub Copilot";
         $("#nx").disabled = true;
         if (m) {
           S.prov = m[1];
@@ -4665,7 +4680,7 @@
         $("#kb").innerHTML =
           v.startsWith("sk-") && v.length > 8
             ? `<div class="from">A few services use keys like this. Which one is yours from?<div class="chips">${["OpenAI", "DeepSeek"].map((n) => `<button data-from="${n}">${n}</button>`).join("")}</div></div>`
-            : `<div class="from">${v.length > 8 ? "Opensky doesn’t recognize this key. It works with keys from" : "Works with keys from"}<div class="chips">${["OpenAI", "Google", "OpenRouter", "Vercel", "DeepSeek", "TrustedRouter"].map((n) => `<span>${n}</span>`).join("")}</div></div>`;
+            : `<div class="from">${v.length > 8 ? "Opensky doesn’t recognize this key. It works with keys from" : "Works with keys from"}<div class="chips">${["OpenAI", "Google", "OpenRouter", "Vercel", "DeepSeek", "TrustedRouter", "GitHub Copilot"].map((n) => `<span>${n}</span>`).join("")}</div></div>`;
       }
       function addr() {
         const u = $("#u").value.trim(),
@@ -5561,6 +5576,44 @@
                 at("ai");
                 A.key();
                 press("[data-k^=sk-or]");
+              },
+            ],
+            [
+              "key-copilot",
+              "API key: GitHub Copilot",
+              "Says what else it downloads before anyone goes on.",
+              () => {
+                at("ai");
+                A.key();
+                press("[data-k^=github]");
+              },
+            ],
+            [
+              "key-copilot-getting",
+              "API key: getting the connector",
+              "Shows how far it is. Back keeps the AI they have.",
+              () => {
+                openScreen("key-copilot");
+                $(".prog").hidden = false;
+                $("#p").style.width = "37%";
+                $("#tag").innerHTML = '<i class="st go"></i>40 of 107 MB';
+                $("#more").hidden = true;
+                $("#nx").textContent = "Checking…";
+                $("#nx").disabled = true;
+              },
+            ],
+            [
+              "key-copilot-stopped",
+              "API key: the connector didn’t arrive",
+              "Keeps the pasted key, so trying again is one click.",
+              () => {
+                openScreen("key-copilot");
+                $("#tag").innerHTML = '<i class="st no"></i>Stopped';
+                $("#safe").className = "safe warn";
+                $("#safe").innerHTML =
+                  "<span>The GitHub Copilot connector couldn’t be downloaded. Check your internet connection.</span>";
+                $("#more").hidden = true;
+                $("#nx").textContent = "Try again";
               },
             ],
             [

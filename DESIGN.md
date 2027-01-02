@@ -201,7 +201,7 @@ Checked in December 2026 against the earlier app and the first version of this p
 | ChatGPT is the recommended AI | Most people already have an account, and there’s no key to find |
 | Speech turns into text on the computer by default | Private, free and works with every AI. Live models can hear you directly if you choose one |
 | Google keys start with Gemini 4 Live | It follows the screen as you talk. Setup says your voice goes to Google |
-| OpenAI, OpenRouter and Vercel keys start with GPT-6.1 Terra | Sees the screen well and answers quickly |
+| OpenAI, OpenRouter, Vercel and GitHub Copilot keys start with GPT-6.1 Terra | Sees the screen well and answers quickly |
 | On-device AI starts with Qwen3-VL 2B | Small enough for most computers. Larger ones are in Settings |
 | Your own server is a main choice, not an advanced one | People who run one look for it first |
 | Opensky asks before moving, sending, buying, deleting, sharing or recording, and not for normal clicks and typing | People stop reading questions they see all day. “Every click and keystroke” is in Settings |

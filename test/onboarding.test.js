@@ -22,6 +22,10 @@ test("Gemini 4 defaults respect explicit model choices and provider credentials"
   const env = { GEMINI_API_KEY: "google", AI_GATEWAY_API_KEY: "gateway" };
   assert.equal(availableKey({}, env), "gemini");
   assert.equal(availableKey({}, { AI_GATEWAY_API_KEY: "only" }), "vercel");
+  // The latest one never takes over from a key that worked before.
+  const github = { COPILOT_GITHUB_TOKEN: "sample" };
+  assert.equal(availableKey({}, github), "copilot");
+  assert.equal(availableKey({}, { ...github, ...env }), "gemini");
   assert.equal(availableKey({}, {}), undefined);
   assert.equal(availableKey({ geminiSecret: "saved" }, {}), "gemini");
   const models = modelSettings({}, {});

@@ -92,6 +92,7 @@ const addresses = {
   api: "https://api.openai.com/",
   gemini: "https://generativelanguage.googleapis.com/",
   routerlive: "https://openrouter.ai/",
+  copilot: "https://api.github.com/",
 };
 const followProxy = async (service) =>
   addresses[service] && proxy?.follow(addresses[service]);

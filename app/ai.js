@@ -138,9 +138,40 @@ const services = [
       },
     ],
   },
+  {
+    name: "GitHub Copilot",
+    key: /^github_pat_/,
+    keyPage: "copilot",
+    models: [
+      {
+        connection: "copilot",
+        id: "gpt-6.1-terra",
+        name: "GPT-6.1 Terra",
+        detail: terra,
+      },
+      {
+        connection: "copilot",
+        id: "claude-haiku-5.5",
+        name: "Claude Haiku 5.5",
+        detail: "Anthropic’s small, quick model.",
+      },
+      {
+        connection: "copilot",
+        id: "gpt-6.2-sol",
+        name: "GPT-6.2 Sol",
+        detail: "Better at long tasks. Uses more of your plan.",
+      },
+    ],
+  },
 ];
 // Services whose whole catalogue can be browsed one level down.
-const browsable = ["openrouter", "vercel", "deepseek", "trustedrouter"];
+const browsable = [
+  "openrouter",
+  "vercel",
+  "deepseek",
+  "trustedrouter",
+  "copilot",
+];
 const chatModels = [
   {
     id: "gpt-6.1-terra",

@@ -729,10 +729,10 @@ test("Back walks through first-run setup to the welcome page", () => {
   }
 });
 
-function keyPage() {
+function keyPage(saved) {
   const checks = [];
   const cancelled = [];
-  const prefs = { platform: "win32", onboarded: true };
+  const prefs = { platform: "win32", onboarded: true, ...saved };
   const page = renderSetup(prefs, (name, choice) => {
     if (name === "setup" && choice === "cancelKey") cancelled.push(choice);
     if (name !== "connect") return new Promise(() => {});
@@ -748,8 +748,9 @@ function keyPage() {
         select(options.find((o) => o.value !== current).value);
     },
     h(tag, ...args) {
-      const node = element(tag, ...args);
-      node.replaceChildren = () => {};
+      const node = Object.assign(element(tag, ...args), args[0]);
+      node.replaceChildren = (...content) => (node.content = content);
+      (page.nodes ??= {})[tag] = node;
       if (tag === "input.field")
         page.field = Object.assign(node, { value: "" });
       return node;
@@ -809,6 +810,75 @@ for (const edit of ["replace the key", "clear the key", "change models"])
     await second;
     assert.deepEqual(page.sent, [["step", "key"], ["close"]]);
   });
+
+test("a GitHub token says what else it downloads, shows how far it is and can try again", async () => {
+  const { page, submit, checks, prefs } = keyPage({ copilotReady: false });
+  const { "p.tip": more, ".prog": progress, "span.tag": tag } = page.nodes;
+  page.field.value = "sk-or-synthetic";
+  page.field.oninput();
+  assert.equal(more.hidden, true);
+  const first = submit("github_pat_synthetic");
+  assert.equal(more.hidden, false);
+  assert.equal(checks[0].choice.connection, "copilot");
+  assert.equal(checks[0].choice.model, "gpt-6.1-terra");
+  // Somebody can have left the ChatGPT page while it was still downloading.
+  page.emit("connector", { connection: "chatgpt", done: 1, total: 2 });
+  assert.equal(progress.hidden, true);
+  const got = (done) => ({ connection: "copilot", done, total: 107e6 });
+  page.emit("connector", got(40e6));
+  assert.deepEqual([more.hidden, progress.hidden], [true, false]);
+  assert.equal(tag.content.at(-1), "{done} of {total} MB");
+  checks[0].reject(Error("No internet"));
+  await first;
+  assert.equal(progress.hidden, true);
+  assert.equal(tag.content.at(-1), "Stopped");
+  assert.equal(page.field.value, "github_pat_synthetic");
+  assert.equal(page.button.textContent, "Try again");
+  // All of it arrived, but it still has to be checked and unpacked.
+  const second = page.button.onclick();
+  page.emit("connector", got(107e6));
+  assert.equal(progress.hidden, true);
+  checks[1].reject(Error("Not intact"));
+  await second;
+  assert.equal(tag.content.at(-1), "Stopped");
+  // Once the connector is here, only the key can be the trouble.
+  const third = page.button.onclick();
+  page.emit("prefs", { ...prefs, copilotReady: true });
+  checks[2].reject(Error("Refused"));
+  await third;
+  assert.equal(tag.content.at(-1), "Not accepted");
+  // A download that somebody left says nothing about another service's key.
+  const other = submit("sk-or-synthetic");
+  page.emit("connector", got(50e6));
+  assert.equal(progress.hidden, true);
+  checks[3].reject(Error("Refused"));
+  await other;
+  assert.equal(tag.content.at(-1), "Not accepted");
+  const last = submit("github_pat_synthetic");
+  checks[4].resolve(prefs);
+  await last;
+  assert.deepEqual(page.sent, [["step", "key"], ["close"]]);
+});
+
+test("when only the Copilot connector is missing, the saved key and model still count", async () => {
+  const { page, checks, prefs } = keyPage({
+    provider: "copilot",
+    model: "claude-opus-5.6",
+    copilotReady: false,
+    credentials: { copilot: { saved: true } },
+  });
+  assert.equal(page.field.value, "");
+  assert.equal(page.button.disabled, false);
+  const adding = page.button.onclick();
+  const { connection, model, key, visit } = checks[0].choice;
+  assert.deepEqual(
+    [connection, model, key, visit],
+    ["copilot", "claude-opus-5.6", "", true],
+  );
+  checks[0].resolve(prefs);
+  await adding;
+  assert.deepEqual(page.sent, [["step", "key"], ["close"]]);
+});
 
 test("the Linux voice setup link opens the Whisper instructions", async () => {
   const { readFileSync } = require("node:fs");

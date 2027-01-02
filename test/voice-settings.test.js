@@ -95,6 +95,23 @@ test("More models finds the displayed name and the server ID beyond the first 60
   assert.deepEqual(asked, [["settings"], ["models"]]);
 });
 
+test("More models shows and finds the names that a service sends along", async () => {
+  const { models } = settingsPages({ provider: "copilot" }, [
+    { id: "claude-opus-5.6", name: "Claude Opus 5.6" },
+    { id: "gpt-5.3-codex", name: "GPT-5.3-Codex" },
+  ]);
+  const [find, list] = models();
+  await Promise.resolve();
+  find.value = "claude opus";
+  find.oninput();
+  const [{ title, detail, value }, ...others] = list.content.rows;
+  assert.deepEqual(
+    [title, detail, value],
+    ["Claude Opus 5.6", "claude-opus-5.6", "claude-opus-5.6"],
+  );
+  assert.equal(others.length, 0);
+});
+
 const speech = (rows) =>
   rows.find((r) => r.title === "Turn speech into text on this computer");
 

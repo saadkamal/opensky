@@ -1,6 +1,7 @@
-// ChatGPT sign-in goes through Codex, a program from OpenAI. People without it
+// Two services only answer through a program of their own. People without it
 // shouldn't need a terminal, so Opensky can fetch the pinned release itself.
-// Codex uses a second executable from the same package to call desktop tools.
+// ChatGPT signs in through Codex, a program from OpenAI. It uses a second
+// executable from the same package to call desktop tools.
 const fs = require("node:fs");
 const path = require("node:path");
 const { pipeline } = require("node:stream/promises");
@@ -9,8 +10,8 @@ const { createGunzip } = require("node:zlib");
 const { download, DownloadError } = require("./download");
 const { flush } = require("./save-file");
 
-const version = "0.178.0";
-const builds = {
+const codexVersion = "0.178.0";
+const codexBuilds = {
   "darwin-arm64": [
     "aarch64-apple-darwin",
     144187423,
@@ -42,23 +43,41 @@ const builds = {
     "gWK0bE5DGVbjihSwp/gC60ihEdEx+Sdyth1mR8xojzFkLIjG24qP+5wKHPCm18/yYvudQKiey0z9KxC+ZsY5kQ==",
   ],
 };
+// GitHub Copilot answers through GitHub's runtime. Its package also has tools
+// that control a browser and the computer. Only these two files are taken.
+const copilotVersion = "2.0.16";
+const copilotBuilds = {
+  "darwin-arm64": [
+    107025410,
+    "u4HI+WyZCZh80S/hYpiTzsBZ0yzkjFEz2vhLcCJIYHVZDcJ8QkMmEFlCFnBT5byGc0VctrPBr9wzc3pGBpv4nQ==",
+  ],
+  "darwin-x64": [
+    118635289,
+    "yStb+HwFXHv8p9zAQVKC0wd4syI/7MeKbwxqYUeDffP1wTIN95Q7STb7nJoD3YMsqwPKH+tvEpSIr1H2PrDssQ==",
+  ],
+  "win32-x64": [
+    97117897,
+    "ulFSaRYoaG9iyr80msxvPCkKej4k70KT1eIhuwKYMxiX9RDHI4RaK/M4Wb+JGJVAXOiSZItGe01/+1qYnMevsw==",
+  ],
+  "win32-arm64": [
+    104403649,
+    "eS8Zv77URHDB0FncokuCX55U6VKfYxI+QtSS6GDN4Gn53vk43wwGMKlsbaFRRNv3jr7porKR6wM5K8kaHoEiXg==",
+  ],
+  "linux-x64": [
+    108587352,
+    "GOMrPzcwbcKgehRsRuCJXEU1YnMLvYC2RWq9ZYOFnXg2kur0cAkv2uH8a6jRvnOy9Ot3qXiima+gkloNUDARXw==",
+  ],
+  "linux-arm64": [
+    113141561,
+    "PziGp6fVYlRs9Ab76Ct8zP41QsIdu6IQK+0CVMKEahCSVMG5zwnGgDIFv5RkvzTiWfkk2w3UjGQ6OZBZ9lufgw==",
+  ],
+};
+const target = process.platform + "-" + process.arch;
 const extension = process.platform === "win32" ? ".exe" : "";
-const program = "codex" + extension;
-const host = "codex-code-mode-host" + extension;
-let folder = "";
-function useConnectorFolder(dir) {
-  folder = dir;
-}
 const installed = (file) => {
   const stat = fs.lstatSync(file, { throwIfNoEntry: false });
   return stat?.isFile() && stat.size > 0;
 };
-function connectorPath() {
-  if (!folder) return "";
-  const bin = path.join(folder, version);
-  const cli = path.join(bin, program);
-  return installed(cli) && installed(path.join(bin, host)) ? cli : "";
-}
 
 // Reads one file out of a tar stream. Names in the archive never become
 // paths: anything but the expected program is skipped.
@@ -144,55 +163,98 @@ async function extract(archive, name, output) {
     fs.rmSync(file.output, { force: true });
   }
 }
-// Back and then ChatGPT again must share a single writer for the archive.
-let installing;
-function installConnector(options) {
-  return (installing ??= install(options).finally(() => {
-    installing = undefined;
-  }));
-}
-async function install({ signal, progress, request } = {}) {
-  const build = builds[process.platform + "-" + process.arch];
-  if (!build || !folder) throw new DownloadError("failed");
-  const [target, size, digest] = build;
-  const output = connectorPath();
-  if (output) return output;
-  const archive = path.join(folder, version, "connector.tgz");
-  // A crash may leave a completed file. Only trust a freshly verified
-  // archive here. The downloader still resumes and checks a partial one.
-  fs.rmSync(archive, { force: true });
-  await download(
-    {
-      url: `https://registry.npmjs.org/@openai/codex/-/codex-${version}-${process.platform}-${process.arch}.tgz`,
-      size,
-      algorithm: "sha512",
-      encoding: "base64",
-      digest,
-    },
-    archive,
-    { signal, progress, request },
-  );
-  try {
-    for (const name of [host, program]) {
-      signal?.throwIfAborted();
-      const file = path.join(folder, version, name);
-      // Repair older installs without replacing a running executable.
-      if (!installed(file))
-        await extract(archive, `package/vendor/${target}/bin/${name}`, file);
-    }
-  } finally {
-    fs.rmSync(archive, { force: true });
+// The first file is the program that Opensky starts. It needs the others.
+class Connector {
+  #folder = "";
+  #installing;
+  constructor(version, build) {
+    Object.assign(this, { version, build });
   }
-  // Earlier versions are no longer used.
-  for (const name of fs.readdirSync(folder))
-    if (name !== version)
-      fs.rmSync(path.join(folder, name), { recursive: true, force: true });
-  return connectorPath();
+  use(folder) {
+    this.#folder = folder;
+  }
+  path() {
+    if (!this.#folder || !this.build) return "";
+    const files = this.build.files.map(([name]) =>
+      path.join(this.#folder, this.version, name),
+    );
+    return files.every(installed) ? files[0] : "";
+  }
+  // Back and then the same service again must share a single writer for the
+  // archive.
+  install(options) {
+    return (this.#installing ??= this.#install(options).finally(() => {
+      this.#installing = undefined;
+    }));
+  }
+  async #install({ signal, progress, request } = {}) {
+    const { build, version } = this;
+    const folder = this.#folder;
+    if (!build || !folder) throw new DownloadError("failed");
+    const output = this.path();
+    if (output) return output;
+    const archive = path.join(folder, version, "connector.tgz");
+    // A crash may leave a completed file. Only trust a freshly verified
+    // archive here. The downloader still resumes and checks a partial one.
+    fs.rmSync(archive, { force: true });
+    const { url, size, digest } = build;
+    await download(
+      { url, size, algorithm: "sha512", encoding: "base64", digest },
+      archive,
+      { signal, progress, request },
+    );
+    try {
+      for (const [name, source] of build.files.toReversed()) {
+        signal?.throwIfAborted();
+        const file = path.join(folder, version, name);
+        // Repair older installs without replacing a running executable.
+        if (!installed(file)) await extract(archive, source, file);
+      }
+    } finally {
+      fs.rmSync(archive, { force: true });
+    }
+    // Earlier versions are no longer used.
+    for (const name of fs.readdirSync(folder))
+      if (name !== version)
+        fs.rmSync(path.join(folder, name), { recursive: true, force: true });
+    return this.path();
+  }
 }
+const registry = "https://registry.npmjs.org/";
+function codexBuild() {
+  const [name, size, digest] = codexBuilds[target] ?? [];
+  if (!name) return;
+  return {
+    url: `${registry}@openai/codex/-/codex-${codexVersion}-${target}.tgz`,
+    size,
+    digest,
+    files: ["codex", "codex-code-mode-host"].map((file) => [
+      file + extension,
+      `package/vendor/${name}/bin/${file}${extension}`,
+    ]),
+  };
+}
+function copilotBuild() {
+  const [size, digest] = copilotBuilds[target] ?? [];
+  if (!size) return;
+  const name = "copilot-sdk-" + target;
+  return {
+    url: `${registry}@microsoft/${name}/-/${name}-${copilotVersion}.tgz`,
+    size,
+    digest,
+    files: ["copilot-runtime" + extension, "runtime.node"].map((file) => [
+      file,
+      `package/prebuilds/${target}/${file}`,
+    ]),
+  };
+}
+const codex = new Connector(codexVersion, codexBuild());
+const copilot = new Connector(copilotVersion, copilotBuild());
 module.exports = {
-  version,
-  useConnectorFolder,
-  connectorPath,
-  installConnector,
+  version: codexVersion,
+  useConnectorFolder: (folder) => codex.use(folder),
+  connectorPath: () => codex.path(),
+  installConnector: (options) => codex.install(options),
+  copilot,
   extract,
 };

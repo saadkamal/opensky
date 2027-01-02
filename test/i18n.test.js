@@ -43,6 +43,8 @@ test("setup translates server and key errors without changing the examples", () 
     ["openai", "AIza-sample", "Google"],
     ["openai", "vck_sample", "Vercel AI Gateway"],
     ["google", "sk-sample", "Google AI Studio"],
+    ["openrouter", "github_pat_sample", "GitHub Copilot"],
+    ["copilot", "ghp_sample", "github_pat_"],
   ]) {
     const prefs = { provider, model: defaults[provider], key, preferences: "" };
     check(() => saveConfig({}, prefs, {}, {}), example);

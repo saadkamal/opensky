@@ -781,6 +781,65 @@ for (const [platform, arch, target, ext] of [
     },
   );
 
+test("only two files leave GitHub's package, on every system", async (t) => {
+  const { compileFunction } = require("node:vm");
+  const source = fs.readFileSync(require.resolve("../app/connector"), "utf8");
+  const load = compileFunction(source, ["module", "require", "process"]);
+  for (const [platform, arch, ext = ""] of [
+    ["darwin", "arm64"],
+    ["darwin", "x64"],
+    ["win32", "x64", ".exe"],
+    ["win32", "arm64", ".exe"],
+    ["linux", "x64"],
+    ["linux", "arm64"],
+  ]) {
+    const dir = folder(t);
+    const target = platform + "-" + arch;
+    const bin = `package/prebuilds/${target}/`;
+    const asked = [];
+    const mod = {};
+    load(
+      mod,
+      (name) =>
+        name === "./download"
+          ? {
+              DownloadError,
+              async download(item, archive) {
+                asked.push(item);
+                fs.mkdirSync(path.dirname(archive), { recursive: true });
+                fs.writeFileSync(
+                  archive,
+                  tar([
+                    [bin + "copilot-runtime" + ext, Buffer.from("program")],
+                    [bin + "runtime.node", Buffer.from("library")],
+                    ["package/plugins/computer-use/mcp", Buffer.from("no")],
+                    [bin + "copilot-launcher" + ext, Buffer.from("no")],
+                  ]),
+                );
+              },
+            }
+          : require(name.replace(/^\.\//, "../app/")),
+      { platform, arch },
+    );
+    const { copilot } = mod.exports;
+    copilot.use(dir);
+    fs.mkdirSync(path.join(dir, "1.0.0"));
+    const program = await copilot.install();
+    assert.equal(program, copilot.path());
+    assert.deepEqual(fs.readdirSync(dir), [copilot.version]);
+    assert.deepEqual(
+      fs.readdirSync(path.dirname(program)).sort(),
+      ["copilot-runtime" + ext, "runtime.node"].sort(),
+    );
+    const [{ url, size, algorithm, digest }] = asked;
+    assert.match(url, /^https:\/\/registry\.npmjs\.org\/@microsoft\//);
+    assert(url.endsWith(`-${target}-${copilot.version}.tgz`), url);
+    assert.equal(algorithm, "sha512");
+    assert.equal(Buffer.from(digest, "base64").length, 64);
+    assert(size > 90e6 && size < 120e6);
+  }
+});
+
 test("the private model only starts when all of it is here", async (t) => {
   const dir = folder(t);
   let started = 0;

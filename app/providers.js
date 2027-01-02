@@ -32,6 +32,7 @@ const names = {
   custom: "OpenAI-compatible API",
   openrouter: "OpenRouter",
   trustedrouter: "TrustedRouter",
+  copilot: "GitHub Copilot",
   routerlive: "OpenRouter",
   gemini: "Google",
 };
@@ -45,6 +46,7 @@ const slots = {
   custom: "customSecret",
   openrouter: "routerSecret",
   trustedrouter: "trustedRouterSecret",
+  copilot: "copilotSecret",
   routerlive: "routerSecret",
   gemini: "geminiSecret",
 };
@@ -57,6 +59,7 @@ const variables = {
   custom: "OPENSKY_CUSTOM_API_KEY",
   openrouter: "OPENROUTER_API_KEY",
   trustedrouter: "TRUSTEDROUTER_API_KEY",
+  copilot: "COPILOT_GITHUB_TOKEN",
   routerlive: "OPENROUTER_API_KEY",
   gemini: "GEMINI_API_KEY",
 };
@@ -91,6 +94,7 @@ const defaults = {
   custom: "",
   openrouter: "openai/gpt-6.1-terra",
   trustedrouter: "anthropic/claude-haiku-5.5",
+  copilot: "gpt-6.1-terra",
   gemini: liveModels.gemini[0],
   routerlive: liveModels.routerlive[0],
   here: "qwen3-vl-2b",
@@ -109,6 +113,7 @@ function availableKey(config, env = process.env) {
     "vercel",
     "deepseek",
     "trustedrouter",
+    "copilot",
   ].find((id) => env[variables[id]] || config[slots[id]]);
 }
 function modelSettings(config, env = process.env) {
@@ -259,6 +264,13 @@ function saveConfig(config, prefs, storage, env = process.env) {
         key.startsWith("sk-proj-")
       )
         throw Error("Choose OpenAI for this key.");
+      if (id !== "copilot" && id !== "custom" && key.startsWith("github_pat_"))
+        throw Error("Choose GitHub Copilot for this key.");
+      // The other kinds also open repositories. This one can be limited.
+      if (id === "copilot" && !key.startsWith("github_pat_"))
+        throw Error(
+          "Use a fine-grained GitHub token beginning with github_pat_.",
+        );
       if (slot === "routerSecret" && !key.startsWith("sk-or-"))
         throw Error("Use an OpenRouter key beginning with sk-or-.");
       if (["gemini", "google"].includes(id) && key.startsWith("sk-"))
@@ -314,6 +326,23 @@ function codexModels(data) {
         Number(b.preferred) - Number(a.preferred),
     );
 }
+// “Auto” could pick a model that can't see, so it isn't offered. Neither is one
+// that the person or their organization still has to turn on at GitHub.
+function copilotModels(data) {
+  if (!Array.isArray(data)) return [];
+  return data
+    .filter(
+      (m) =>
+        validModel("copilot", m?.id) &&
+        m.capabilities?.supports?.vision === true &&
+        m.capabilities.supports.toolCalls === true &&
+        (m.policy?.state ?? "enabled") === "enabled",
+    )
+    .map(({ id, name }) => ({
+      id,
+      name: typeof name === "string" ? name : id,
+    }));
+}
 // One malformed catalog entry should not hide the other models. Strings also
 // have includes(), but only an array can declare individual capabilities.
 function hasCapability(list, name) {
@@ -347,6 +376,7 @@ module.exports = {
   validModel,
   hasCapability,
   codexModels,
+  copilotModels,
   routerModels,
   liveModels,
   sharesNames,

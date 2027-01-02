@@ -79,6 +79,9 @@ Four ways in. All of them end with a model already chosen. People can press back
 | Chooses it | Names the services it works with, and says where the key is kept | `key` |
 | Pastes a Google key | Recognizes it, selects Gemini 4 Live and says the voice goes to Google | `key-google` |
 | Pastes another key | Recognizes it and selects the default for that service | `key-openrouter` |
+| Pastes a GitHub token | Recognizes it, selects GPT-6.1 Terra and says that **Continue** also downloads GitHub’s connector | `key-copilot` |
+| Presses **Continue** without the connector | Shows real progress, then checks the token and the model. **Back** keeps the AI they have | `key-copilot-getting` |
+| Loses the connection during that download | Keeps the pasted token and what arrived. **Try again** | `key-copilot-stopped` |
 | Pastes a key that could be from two services | Asks which one. One click | `key-which` |
 | Pastes something else | Lists the services again | `key-unknown` |
 | Presses **Continue** | Encrypts the key, makes one small request to prove it works, then continues | `access` |

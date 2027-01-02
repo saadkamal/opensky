@@ -60,6 +60,8 @@ const korean = {
     "중지할 때까지 음성과 화면이 {service}(으)로 전송됩니다. 요금이 발생할 수 있습니다.",
   "Encrypted on {computer}. Only ever sent to Google. On its free plan, Google may use what you send to improve its products.":
     "{computer}에 암호화되어 저장됩니다. Google로만 전송됩니다. 무료 요금제에서는 Google이 전송된 내용을 제품 개선에 사용할 수 있습니다.",
+  "Encrypted on {computer}. Only ever sent to GitHub. On a personal plan, GitHub may train AI with what you send, unless you turn that off in its settings.":
+    "{computer}에 암호화되어 저장됩니다. GitHub로만 전송됩니다. 개인 요금제에서는 GitHub 설정에서 끄지 않으면 전송된 내용이 AI 학습에 사용될 수 있습니다.",
   "Checking for updates…": "업데이트 확인 중…",
   "Opensky is up to date": "Opensky가 최신 버전입니다",
   "You’re running {version}. No newer compatible download is available.":
@@ -261,6 +263,14 @@ const korean = {
     "ChatGPT 연결 프로그램이 온전하게 다운로드되지 않아 삭제했습니다. 다시 시도하세요.",
   "The ChatGPT connector couldn’t be downloaded. Check your internet connection.":
     "ChatGPT 연결 프로그램을 다운로드할 수 없습니다. 인터넷 연결을 확인하세요.",
+  "There isn’t enough free space for the GitHub Copilot connector.":
+    "GitHub Copilot 연결 프로그램을 설치할 공간이 부족합니다.",
+  "The GitHub Copilot connector didn’t arrive intact, so Opensky threw it away. Try again.":
+    "GitHub Copilot 연결 프로그램이 온전하게 다운로드되지 않아 삭제했습니다. 다시 시도하세요.",
+  "The GitHub Copilot connector couldn’t be downloaded. Check your internet connection.":
+    "GitHub Copilot 연결 프로그램을 다운로드할 수 없습니다. 인터넷 연결을 확인하세요.",
+  "Continue also downloads GitHub’s connector, about 110 MB.":
+    "‘계속’을 누르면 GitHub 연결 프로그램(약 110MB)도 다운로드합니다.",
   "Unexpected sign-in location.": "로그인 주소가 예상한 주소와 다릅니다.",
   "Sign-in timed out. Try again.":
     "로그인 시간이 초과되었습니다. 다시 시도하세요.",
@@ -289,6 +299,8 @@ const korean = {
     "{service}에서 요청을 거부했습니다. 접근 권한을 확인하거나 다시 시도하세요.",
   "This key can’t use that model. Choose another one.":
     "이 키로는 해당 모델을 사용할 수 없습니다. 다른 모델을 선택하세요.",
+  "GitHub doesn’t let this key use Copilot. Check your plan and the key’s “Copilot Requests” permission.":
+    "GitHub에서 이 키로 Copilot을 사용할 수 없습니다. 요금제와 키의 ‘Copilot Requests’ 권한을 확인하세요.",
   "This server needs a key, or didn’t accept the one you entered.":
     "이 서버에는 키가 필요하거나 입력한 키가 승인되지 않았습니다.",
   "This server didn’t list any models. Load one, or type its name.":
@@ -337,6 +349,11 @@ const korean = {
     "관리자 권한으로 실행 중인 앱이나 보안 프로그램 때문일 수 있습니다. 결과를 확인하고 이 단계를 직접 마친 뒤 계속하세요.",
   "ChatGPT needs a newer connector":
     "ChatGPT에 최신 연결 프로그램이 필요합니다",
+  "{service} needs its connector": "{service}에 연결 프로그램이 필요합니다",
+  "GitHub Copilot needs its connector.":
+    "GitHub Copilot에 연결 프로그램이 필요합니다.",
+  "Opensky adds it from GitHub. Your key is still saved.":
+    "Opensky가 GitHub에서 받아 추가합니다. 저장된 키는 그대로 유지됩니다.",
   "The one on {computer} is too old for this model. Opensky adds its own and leaves yours as it is.":
     "{computer}에 있는 프로그램은 이 모델을 쓰기에 너무 오래되었습니다. Opensky가 자체 프로그램을 추가하며 기존 프로그램은 그대로 둡니다.",
   "Add it": "추가",
@@ -352,6 +369,8 @@ const korean = {
     "ChatGPT에서 요금제를 업그레이드하거나 크레딧을 추가하세요. 다른 AI를 사용할 수도 있습니다. 빠른 명령은 계속 작동합니다.",
   "ChatGPT refused the request. It may not be available in your location or on your account.":
     "ChatGPT가 요청을 거부했습니다. 현재 지역이나 계정에서 사용할 수 없는 상태일 수 있습니다.",
+  "GitHub Copilot refused the request. Your plan or organization may not allow it.":
+    "GitHub Copilot이 요청을 거부했습니다. 요금제나 조직에서 허용하지 않을 수 있습니다.",
   "Your server reached its limit": "서버가 한도에 도달했습니다",
   "Check your credit there, or try again soon. Quick commands still work.":
     "서버의 크레딧을 확인하거나 잠시 후 다시 시도하세요. 빠른 명령은 계속 작동합니다.",
@@ -567,10 +586,10 @@ const korean = {
   "Private and free. One 1.9 GB download.":
     "비공개이며 무료입니다. 1.9GB를 한 번 다운로드합니다.",
   "API key": "API 키",
-  "OpenAI, Google, OpenRouter, Vercel and more":
-    "OpenAI, Google, OpenRouter, Vercel 등",
-  "OpenAI, Google, OpenRouter, Vercel and more.":
-    "OpenAI, Google, OpenRouter, Vercel 등을 지원합니다.",
+  "OpenAI, Google, GitHub Copilot and more":
+    "OpenAI, Google, GitHub Copilot 등",
+  "OpenAI, Google, GitHub Copilot and more.":
+    "OpenAI, Google, GitHub Copilot 등을 지원합니다.",
   "Your own server": "직접 운영하는 서버",
   "On your network or online": "내부 네트워크 또는 온라인",
   "Your current AI stays connected until the new one works.":
@@ -843,6 +862,10 @@ const korean = {
   "Choose Google for this key.": "이 키를 사용하려면 Google을 선택하세요.",
   "Use an OpenRouter key beginning with sk-or-.":
     "sk-or-로 시작하는 OpenRouter API 키를 사용하세요.",
+  "Choose GitHub Copilot for this key.":
+    "이 키를 사용하려면 GitHub Copilot을 선택하세요.",
+  "Use a fine-grained GitHub token beginning with github_pat_.":
+    "github_pat_로 시작하는 세분화된 GitHub 토큰을 사용하세요.",
   "Use a Gemini API key from Google AI Studio.":
     "Google AI Studio에서 발급받은 Gemini API 키를 사용하세요.",
   "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY.":
@@ -1183,6 +1206,8 @@ const simplifiedChinese = {
     "在你停止之前，声音和屏幕会持续发送给 {service}。可能会产生费用。",
   "Encrypted on {computer}. Only ever sent to Google. On its free plan, Google may use what you send to improve its products.":
     "在{computer}上加密保存。只会发送给 Google。使用免费版时，Google 可能会用你发送的内容改进其产品。",
+  "Encrypted on {computer}. Only ever sent to GitHub. On a personal plan, GitHub may train AI with what you send, unless you turn that off in its settings.":
+    "在{computer}上加密保存。只会发送给 GitHub。使用个人套餐时，除非你在 GitHub 设置中关闭，否则 GitHub 可能会用你发送的内容训练 AI。",
   "Stop what Opensky is doing, then check for updates again to restart.":
     "请先停止 Opensky 的操作，然后再次检查更新以重新启动。",
   "ChatGPT isn’t connected yet": "ChatGPT 尚未连接",
@@ -1352,6 +1377,14 @@ const simplifiedChinese = {
     "ChatGPT 连接器下载不完整，Opensky 已将其删除。请重试。",
   "The ChatGPT connector couldn’t be downloaded. Check your internet connection.":
     "无法下载 ChatGPT 连接器。请检查网络连接。",
+  "There isn’t enough free space for the GitHub Copilot connector.":
+    "可用空间不足，无法安装 GitHub Copilot 连接器。",
+  "The GitHub Copilot connector didn’t arrive intact, so Opensky threw it away. Try again.":
+    "GitHub Copilot 连接器下载不完整，Opensky 已将其删除。请重试。",
+  "The GitHub Copilot connector couldn’t be downloaded. Check your internet connection.":
+    "无法下载 GitHub Copilot 连接器。请检查网络连接。",
+  "Continue also downloads GitHub’s connector, about 110 MB.":
+    "点击“继续”还会下载 GitHub 的连接器，约 110 MB。",
   "Turn on Voice first.": "请先打开语音。",
   "That setting couldn’t be changed.": "无法更改此设置。",
   "Opensky couldn’t see the screen.": "Opensky 无法看到屏幕。",
@@ -1375,6 +1408,8 @@ const simplifiedChinese = {
     "{service} 未接受请求。请检查访问权限或重试。",
   "This key can’t use that model. Choose another one.":
     "此密钥无法使用该模型。请选择其他模型。",
+  "GitHub doesn’t let this key use Copilot. Check your plan and the key’s “Copilot Requests” permission.":
+    "GitHub 不允许此密钥使用 Copilot。请检查你的套餐和密钥的“Copilot Requests”权限。",
   "This server needs a key, or didn’t accept the one you entered.":
     "此服务器需要密钥，或未接受你输入的密钥。",
   "This server didn’t list any models. Load one, or type its name.":
@@ -1419,6 +1454,10 @@ const simplifiedChinese = {
   "An app running as administrator or a security program can cause this. Check the result and finish this step before you carry on.":
     "这可能是由以管理员身份运行的应用或安全软件造成的。请检查结果，手动完成这一步后再继续。",
   "ChatGPT needs a newer connector": "ChatGPT 需要更新的连接器",
+  "{service} needs its connector": "{service} 需要连接器",
+  "GitHub Copilot needs its connector.": "GitHub Copilot 需要连接器。",
+  "Opensky adds it from GitHub. Your key is still saved.":
+    "Opensky 会从 GitHub 添加它。你保存的密钥仍会保留。",
   "The one on {computer} is too old for this model. Opensky adds its own and leaves yours as it is.":
     "{computer}上的连接器太旧，无法使用此模型。Opensky 会添加自己的连接器，你原有的保持不变。",
   "Add it": "添加",
@@ -1434,6 +1473,8 @@ const simplifiedChinese = {
     "请在 ChatGPT 升级套餐或添加额度，也可以使用其他 AI。快捷指令仍然可用。",
   "ChatGPT refused the request. It may not be available in your location or on your account.":
     "ChatGPT 拒绝了请求。你所在的地区或你的账户可能无法使用它。",
+  "GitHub Copilot refused the request. Your plan or organization may not allow it.":
+    "GitHub Copilot 拒绝了请求。你的套餐或组织可能不允许使用。",
   "Your server reached its limit": "你的服务器已达到使用上限",
   "Check your credit there, or try again soon. Quick commands still work.":
     "请检查你在该服务器上的余额，或稍后重试。快捷指令仍然可用。",
@@ -1635,10 +1676,10 @@ const simplifiedChinese = {
   "Uses the plan you already have": "使用你已有的套餐",
   "Private and free. One 1.9 GB download.": "私密且免费。只需下载一次 1.9 GB。",
   "API key": "API 密钥",
-  "OpenAI, Google, OpenRouter, Vercel and more":
-    "OpenAI、Google、OpenRouter、Vercel 等",
-  "OpenAI, Google, OpenRouter, Vercel and more.":
-    "支持 OpenAI、Google、OpenRouter、Vercel 等。",
+  "OpenAI, Google, GitHub Copilot and more":
+    "OpenAI、Google、GitHub Copilot 等",
+  "OpenAI, Google, GitHub Copilot and more.":
+    "支持 OpenAI、Google、GitHub Copilot 等。",
   "Your own server": "你自己的服务器",
   "On your network or online": "在你的网络中或在线",
   "Your current AI stays connected until the new one works.":
@@ -2082,6 +2123,10 @@ const simplifiedChinese = {
   "Choose OpenRouter for this key.": "要使用此密钥，请选择 OpenRouter。",
   "Use an OpenRouter key beginning with sk-or-.":
     "请使用以 sk-or- 开头的 OpenRouter 密钥。",
+  "Choose GitHub Copilot for this key.":
+    "要使用此密钥，请选择 GitHub Copilot。",
+  "Use a fine-grained GitHub token beginning with github_pat_.":
+    "请使用以 github_pat_ 开头的 GitHub 细粒度令牌。",
   "Use a Gemini API key from Google AI Studio.":
     "请使用在 Google AI Studio 获取的 Gemini API 密钥。",
 
@@ -2259,6 +2304,8 @@ const traditionalChinese = {
     "在你停止之前，聲音和螢幕會持續傳送給 {service}。可能會產生費用。",
   "Encrypted on {computer}. Only ever sent to Google. On its free plan, Google may use what you send to improve its products.":
     "在{computer}上加密儲存。只會傳送給 Google。使用免費版時，Google 可能會用你傳送的內容改進其產品。",
+  "Encrypted on {computer}. Only ever sent to GitHub. On a personal plan, GitHub may train AI with what you send, unless you turn that off in its settings.":
+    "在{computer}上加密儲存。只會傳送給 GitHub。使用個人方案時，除非你在 GitHub 設定中關閉，否則 GitHub 可能會用你傳送的內容訓練 AI。",
   "Stop what Opensky is doing, then check for updates again to restart.":
     "請先停止 Opensky 的操作，然後再次檢查更新以重新啟動。",
   "ChatGPT isn’t connected yet": "ChatGPT 尚未連接",
@@ -2428,6 +2475,14 @@ const traditionalChinese = {
     "ChatGPT 連接器下載不完整，Opensky 已將其刪除。請重試。",
   "The ChatGPT connector couldn’t be downloaded. Check your internet connection.":
     "無法下載 ChatGPT 連接器。請檢查網路連線。",
+  "There isn’t enough free space for the GitHub Copilot connector.":
+    "可用空間不足，無法安裝 GitHub Copilot 連接器。",
+  "The GitHub Copilot connector didn’t arrive intact, so Opensky threw it away. Try again.":
+    "GitHub Copilot 連接器下載不完整，Opensky 已將其刪除。請重試。",
+  "The GitHub Copilot connector couldn’t be downloaded. Check your internet connection.":
+    "無法下載 GitHub Copilot 連接器。請檢查網路連線。",
+  "Continue also downloads GitHub’s connector, about 110 MB.":
+    "按一下「繼續」也會下載 GitHub 的連接器，約 110 MB。",
   "Turn on Voice first.": "請先開啟語音。",
   "That setting couldn’t be changed.": "無法更改此設定。",
   "Opensky couldn’t see the screen.": "Opensky 無法看到螢幕。",
@@ -2451,6 +2506,8 @@ const traditionalChinese = {
     "{service} 未接受要求。請檢查存取權限或重試。",
   "This key can’t use that model. Choose another one.":
     "此金鑰無法使用該模型。請選擇其他模型。",
+  "GitHub doesn’t let this key use Copilot. Check your plan and the key’s “Copilot Requests” permission.":
+    "GitHub 不允許此金鑰使用 Copilot。請檢查你的方案和金鑰的「Copilot Requests」權限。",
   "This server needs a key, or didn’t accept the one you entered.":
     "此伺服器需要金鑰，或未接受你輸入的金鑰。",
   "This server didn’t list any models. Load one, or type its name.":
@@ -2495,6 +2552,10 @@ const traditionalChinese = {
   "An app running as administrator or a security program can cause this. Check the result and finish this step before you carry on.":
     "這可能是以系統管理員身分執行的應用程式或安全軟體造成的。請檢查結果，手動完成這一步後再繼續。",
   "ChatGPT needs a newer connector": "ChatGPT 需要較新的連接器",
+  "{service} needs its connector": "{service} 需要連接器",
+  "GitHub Copilot needs its connector.": "GitHub Copilot 需要連接器。",
+  "Opensky adds it from GitHub. Your key is still saved.":
+    "Opensky 會從 GitHub 加入它。你儲存的金鑰仍會保留。",
   "The one on {computer} is too old for this model. Opensky adds its own and leaves yours as it is.":
     "{computer}上的連接器太舊，無法使用此模型。Opensky 會加入自己的連接器，你原有的保持不變。",
   "Add it": "加入",
@@ -2510,6 +2571,8 @@ const traditionalChinese = {
     "請在 ChatGPT 升級方案或新增額度，也可以使用其他 AI。快速指令仍然可用。",
   "ChatGPT refused the request. It may not be available in your location or on your account.":
     "ChatGPT 拒絕了要求。你所在的地區或你的帳號可能無法使用它。",
+  "GitHub Copilot refused the request. Your plan or organization may not allow it.":
+    "GitHub Copilot 拒絕了要求。你的方案或組織可能不允許使用。",
   "Your server reached its limit": "你的伺服器已達到使用上限",
   "Check your credit there, or try again soon. Quick commands still work.":
     "請檢查你在該伺服器上的餘額，或稍後重試。快速指令仍然可用。",
@@ -2711,10 +2774,10 @@ const traditionalChinese = {
   "Uses the plan you already have": "使用你現有的方案",
   "Private and free. One 1.9 GB download.": "私密且免費，只需下載一次 1.9 GB。",
   "API key": "API 金鑰",
-  "OpenAI, Google, OpenRouter, Vercel and more":
-    "OpenAI、Google、OpenRouter、Vercel 等",
-  "OpenAI, Google, OpenRouter, Vercel and more.":
-    "支援 OpenAI、Google、OpenRouter、Vercel 等。",
+  "OpenAI, Google, GitHub Copilot and more":
+    "OpenAI、Google、GitHub Copilot 等",
+  "OpenAI, Google, GitHub Copilot and more.":
+    "支援 OpenAI、Google、GitHub Copilot 等。",
   "Your own server": "你自己的伺服器",
   "On your network or online": "在你的網路中或線上",
   "Your current AI stays connected until the new one works.":
@@ -3159,6 +3222,10 @@ const traditionalChinese = {
   "Choose OpenRouter for this key.": "若要使用此金鑰，請選擇 OpenRouter。",
   "Use an OpenRouter key beginning with sk-or-.":
     "請使用以 sk-or- 開頭的 OpenRouter 金鑰。",
+  "Choose GitHub Copilot for this key.":
+    "若要使用此金鑰，請選擇 GitHub Copilot。",
+  "Use a fine-grained GitHub token beginning with github_pat_.":
+    "請使用以 github_pat_ 開頭的 GitHub 細粒度權杖。",
   "Use a Gemini API key from Google AI Studio.":
     "請使用從 Google AI Studio 取得的 Gemini API 金鑰。",
 

@@ -40,6 +40,7 @@ Opensky can click and type in apps with your desktop permissions. A model can mi
 | DeepSeek API | Whisper transcribes speech on this computer. For model requests, DeepSeek receives your text, recent conversation, tool results and a current screenshot. Your key is used to list models. Exact built-in commands bypass DeepSeek. |
 | OpenRouter API | OpenRouter and the providers it routes to receive text and screenshots. Whisper transcribes speech on this computer. If you connected it on Linux in 0.9.20 or earlier, they also receive voice clips if the model accepts audio, until you choose the model again. Opensky uses OpenRouter’s public catalog to list models. |
 | TrustedRouter API | Opensky uses TrustedRouter’s public model catalog without credentials. For model requests, TrustedRouter and the model provider receive your prompt or transcript, custom instructions, recent conversation, tool results and current screenshots. Whisper transcribes microphone audio on this computer. Exact built-in commands bypass the gateway. |
+| GitHub Copilot | Whisper transcribes speech on this computer. For model requests, GitHub and the company behind the model receive your text, recent conversation, tool results and a current screenshot. They go through [a program from GitHub](#github-copilot) on your computer. On a personal plan, [GitHub may use them to train AI](https://docs.github.com/en/copilot/how-tos/manage-your-account/manage-policies#model-training-and-improvements) unless you turn that off in your GitHub settings. It doesn’t for Copilot Business and Enterprise. Exact built-in commands bypass GitHub. |
 | Gemini Live · Google AI Studio | Google receives your microphone audio and updates from your selected screen throughout a listening session. |
 | Gemini Live · OpenRouter | OpenRouter and Google receive the same kinds of audio and screen updates. |
 
@@ -55,6 +56,17 @@ Only connect to a server you trust to see your screen and suggest desktop action
 
 Enter a key when you connect your server, if it needs one, or set both `OPENSKY_CUSTOM_BASE_URL` and `OPENSKY_CUSTOM_API_KEY` before starting Opensky. The environment key takes precedence only at the matching API root, until you enter a key for that address. Opensky never borrows a key from another provider. Changing the host, port, scheme or path clears the previous saved key and turns off automatic listening. A trailing slash makes no difference.
 
+### GitHub Copilot
+
+GitHub offers Copilot’s models to other apps through [its own program](https://docs.github.com/en/copilot/how-tos/copilot-sdk), the Copilot runtime, which runs on your computer. It’s made for coding and can do much more than answer, so Opensky limits it:
+
+- **The AI gets Opensky’s desktop tool and nothing else.** It can’t run commands, read or change files, or open web pages. Servers, plugins, skills, hooks, agents and memory are off. Whatever would need a permission is refused, because nobody would see the question. Every step goes through [the same checks](#when-opensky-asks-first) as with any other AI. If a reply holds several desktop calls, only the first can run.
+- **Conversations stay in memory.** The program would save each one to the disk, with every screenshot. Opensky gives it storage in memory instead, which ends with the request. The program does note your GitHub name, organizations, plan and limits in a small file in Opensky’s data folder, without the token.
+- **Your own Copilot stays separate.** Opensky doesn’t use its sign-in or its settings. It removes variables such as `GH_TOKEN`, `GITHUB_TOKEN` and those that begin with `COPILOT_` before it starts the program, and turns off the program’s usage reports. Rules that an organization set for Copilot on the computer still apply.
+- **The token can do one thing.** Opensky opens GitHub’s page with only the **Copilot Requests** permission chosen, and refuses to save another kind of token. Signing in through the browser would also open your private repositories. The program gets the token through a private pipe, never as an argument or in its environment. You can delete the token [on GitHub](https://github.com/settings/personal-access-tokens) at any time.
+
+The program is as trusted as GitHub is. Opensky limits what the AI can ask it to do, but doesn’t run it in a sandbox.
+
 ### Local connections
 
 The app includes a Whisper server. It starts when you first use voice, listens only on IPv4 loopback at a random port and secret path, and exits with Opensky. It needs no network access and doesn't save your audio. The local vision server in the macOS and Windows apps works the same way. It starts only if you choose **Keep it on this Mac** or **this PC**, and has no web page, no tools and no access to your files beyond the model.
@@ -65,7 +77,7 @@ Use [trusted local servers](docs/local.md). Disable Ollama cloud features and St
 
 Opensky trusts the certificates in Electron’s built-in list and the ones your system trusts, like your browser does. The CLI uses Node’s list and your system’s. Some antivirus programs and company networks check secure connections with a certificate they added to your computer. Without it, downloads and cloud connections would fail there. Whoever runs such a check can read what Opensky sends and receives, including keys and screenshots, just as they can in your browser. Opensky never adds a certificate to your system or turns the check off. A connection that neither list vouches for fails.
 
-If your system is set to use a proxy, Opensky’s downloads and online connections go through it, and so do those of the Codex program that it starts for ChatGPT. A proxy sees which servers Opensky contacts, but not what’s sent, unless it also checks secure connections as described above. Opensky asks the system which way to go and tells it only the server, not the whole address. Only encrypted connections use the proxy. Your own server on this computer is always reached directly, and so is one on your network without a secure connection, because a proxy could read those. Proxies that ask for a password or only support SOCKS aren’t supported yet.
+If your system is set to use a proxy, Opensky’s downloads and online connections go through it, and so do those of the programs that it starts for ChatGPT and GitHub Copilot. A proxy sees which servers Opensky contacts, but not what’s sent, unless it also checks secure connections as described above. Opensky asks the system which way to go and tells it only the server, not the whole address. Only encrypted connections use the proxy. Your own server on this computer is always reached directly, and so is one on your network without a secure connection, because a proxy could read those. Proxies that ask for a password or only support SOCKS aren’t supported yet.
 
 ### While Gemini Live is listening
 
@@ -214,12 +226,13 @@ It isn’t a password. Anyone in the room can say it, and so can a video, so tur
 
 ## What setup downloads
 
-Both downloads start only when you choose that AI in setup. Opensky checks the size and a digest built into the app before using a file, resumes after a lost connection and deletes anything that doesn’t match.
+These downloads start only when you choose that AI in setup. Opensky checks the size and a digest built into the app before using a file, resumes after a lost connection and deletes anything that doesn’t match.
 
 - **ChatGPT.** If Codex isn’t installed, doesn’t start or is older than 0.177, Opensky downloads one pinned version from the npm registry. It checks the archive’s SHA-512 digest and extracts only Codex and its desktop tool host (`codex-code-mode-host`) to its data folder. It runs no install scripts. Choosing ChatGPT in setup can repair a missing helper. A current CLI installation needs no download, and Opensky never changes or removes yours.
+- **GitHub Copilot.** One pinned version of GitHub’s Copilot runtime from the npm registry, about 110 MB. Opensky checks the archive’s SHA-512 digest and extracts only the program and its library (`copilot-runtime` and `runtime.node`) to its data folder. Other tools in the package, such as one that controls the computer, are left out. It runs no install scripts, and the program doesn’t update itself.
 - **Private on this computer.** The Qwen3-VL 2B model, 1.9 GB, from a Hugging Face repository owned by Qwen.
 
-**An API key is checked before it’s saved.** Opensky makes one request to the service the key belongs to. For most services it reads the model or account information. TrustedRouter shows its models to anyone, so Opensky sends it the word “Hi” instead, which can cost a fraction of a cent. If you pick the service yourself because the key could belong to several, only that one receives it.
+**An API key is checked before it’s saved.** Opensky makes one request to the service the key belongs to. For most services it reads the model or account information. For GitHub Copilot, GitHub’s program reads the models on your plan, also when you choose another one. TrustedRouter shows its models to anyone, so Opensky sends it the word “Hi” instead, which can cost a fraction of a cent. If you pick the service yourself because the key could belong to several, only that one receives it.
 
 ## Dependency checks
 
@@ -250,8 +263,8 @@ The updater checks the file against the SHA-512 digest in the release metadata. 
 ## Where keys and settings live
 
 - Opensky ships without provider keys. It encrypts saved keys with Electron’s `safeStorage`. On Linux, it won’t save a key if the only available backend is `basic_text`. You can also use [environment variables](README.md#choose-a-connection). A key you enter in Opensky while such a variable is set replaces it for that service. The preferences file remembers for which service, not which key.
-- On startup, Opensky keeps its provider credentials in the main process and removes variables ending in `_API_KEY` from the environment it passes to other apps. This leaves your shell unchanged. If an app needs its own key, launch it separately.
-- Both OpenRouter connections use the same key. Removing it affects both. TrustedRouter, Vercel AI Gateway, DeepSeek, Google and OpenAI each have their own key.
+- On startup, Opensky keeps its provider credentials in the main process and removes `COPILOT_GITHUB_TOKEN` and variables ending in `_API_KEY` from the environment it passes to other apps. This leaves your shell unchanged. If an app needs its own key, launch it separately.
+- Both OpenRouter connections use the same key. Removing it affects both. TrustedRouter, Vercel AI Gateway, DeepSeek, Google, OpenAI and GitHub Copilot each have their own key.
 - Opensky also stores how far you got in setup, your shortcut, where its icon appears and whether voice is on.
 - Opensky stores custom instructions and connection preferences in plain text in Electron’s user data directory. Keep secrets out of custom instructions.
 - To save settings, Opensky creates a temporary file named `preferences.json.<random ID>` in that directory with the same key encryption and owner-only file mode. It replaces `preferences.json` only after flushing the new file to the disk and closing it. A failed save removes the temporary file. An abrupt process exit can leave a temporary copy behind.

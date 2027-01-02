@@ -91,6 +91,12 @@ const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
 const { TrustedRouter, trustedRouterModels } = require("./trustedrouter");
 const {
+  Copilot,
+  copilotCatalog,
+  checkCopilot,
+  installCopilot,
+} = require("./copilot");
+const {
   takeProviderEnvironment,
   availableKey,
   modelSettings,
@@ -121,7 +127,11 @@ const { checkKey, inspectServer, localServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
 const { serviceName, isLive } = require("./ai");
 const { Hotkey, labels } = require("./hotkey");
-const { useConnectorFolder, installConnector } = require("./connector");
+const {
+  useConnectorFolder,
+  installConnector,
+  copilot: copilotConnector,
+} = require("./connector");
 const codex = require("./codex");
 const { OnDevice } = require("./on-device");
 const { Setup } = require("./setup-window");
@@ -1121,6 +1131,7 @@ function settings() {
     wake: !!config.wake,
     waits: (earOpen = waits()),
     onboarded: !!config.onboarded,
+    copilotReady: !!copilotConnector.path(),
     setupStep: config.setupStep || "",
     platform: process.platform,
     hypr: !!driver.hypr,
@@ -1248,17 +1259,19 @@ handle("setup", async (action, value) => {
 });
 // ChatGPT's own sign-in program. People who already have one keep it, and
 // Opensky uses its own copy instead if theirs doesn't start or is too old.
+function connectorProgress(connection) {
+  let last = 0;
+  return (done, total) => {
+    if (done < total && Date.now() - last < 150) return;
+    last = Date.now();
+    setup.send("connector", { connection, done, total });
+  };
+}
 handle("connector", async () => {
   const { works, outdated } = await codex.inspect();
   if (works && !outdated) return;
-  let last = 0;
-  await installConnector({
-    progress: (done, total) => {
-      if (done < total && Date.now() - last < 150) return;
-      last = Date.now();
-      setup.send("connector", { done, total });
-    },
-  }).catch((error) => {
+  const progress = connectorProgress("chatgpt");
+  await installConnector({ progress }).catch((error) => {
     // An older Codex can still have a model that works.
     if (works) return;
     throw Error(
@@ -1299,7 +1312,7 @@ handle("shortcut", async (action, value) => {
 let connectionRequest = 0;
 handle("connect", async (choice) => {
   const request = ++connectionRequest;
-  const { connection, model, key = "", address } = choice || {};
+  const { connection, model, key = "", address, visit } = choice || {};
   if (typeof key !== "string" || typeof model !== "string")
     throw Error("Choose a model first.");
   const same = connection === provider() && config.provider;
@@ -1336,14 +1349,17 @@ handle("connect", async (choice) => {
   if (
     checkModel ||
     checkLocal ||
+    // Each plan has its own models, so a new choice is always checked.
+    connection === "copilot" ||
     (slots[connection] && connection !== "custom" && (key || !same))
   ) {
-    // A pasted key belongs to one choice on one visit to the page.
+    // A choice on the key page counts for one visit, also with a saved key.
     const keyWindow = setup?.window;
     const revision = keyRevision;
     const current = () =>
       request === connectionRequest &&
-      (!key || (!keyWindow?.isDestroyed() && revision === keyRevision));
+      (!(key || visit) ||
+        (!keyWindow?.isDestroyed() && revision === keyRevision));
     try {
       if (checkModel) {
         const available = await account(false);
@@ -1362,6 +1378,14 @@ handle("connect", async (choice) => {
         );
         if (models[0]?.id !== model || !models[0].sees)
           throw Error(tr("Can’t see pictures, so it can’t help on screen."));
+      } else if (connection === "copilot") {
+        // Only the key page says what it downloads and shows how far it is.
+        if (visit) {
+          await installCopilot({ progress: connectorProgress("copilot") });
+          refreshSettings();
+          if (!current()) return null;
+        }
+        await checkCopilot(model, secret);
       } else await checkKey(connection, model, secret);
     } catch (error) {
       if (!current()) return null;
@@ -1434,6 +1458,7 @@ handle("models", async () => {
     deepseek: async () =>
       deepseekModels(readKey("deepseek", config, safeStorage, providerEnv)),
     chatgpt: () => account(false),
+    copilot: () => copilotCatalog(apiKey()),
     ollama: async () =>
       (await discover("ollama", fetch, false)).models.map((id) => ({ id })),
     custom: async () =>
@@ -1444,7 +1469,11 @@ handle("models", async () => {
         )
       ).models.filter((m) => m.sees !== false && !m.busy),
   }[id];
-  return list ? (await list()).map((m) => ({ id: m.id })) : [];
+  if (!list) return [];
+  const models = await list().catch((error) => {
+    throw error.text ? Error(tr(error.text, error.values)) : error;
+  });
+  return models.map(({ id, name }) => ({ id, ...(name && { name }) }));
 });
 const openMicrophone = () =>
   shell.openExternal(
@@ -3571,6 +3600,7 @@ function connect() {
     minicpm: MiniCPM,
     openrouter: config.routerAudio ? OpenRouter : OpenRouterText,
     trustedrouter: TrustedRouter,
+    copilot: Copilot,
     vercel: Vercel,
     deepseek: DeepSeek,
     custom: CustomGateway,
@@ -3917,6 +3947,9 @@ const links = {
     "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys",
   deepseek: "https://platform.deepseek.com/api_keys",
   trustedrouter: "https://trustedrouter.com/console/api-keys",
+  // GitHub fills in the only permission that Opensky needs.
+  copilot:
+    "https://github.com/settings/personal-access-tokens/new?name=Opensky&description=Lets+Opensky+use+your+Copilot+plan&expires_in=90&user_copilot_requests=read",
   voiceGuide:
     "https://github.com/saadkamal/opensky/blob/main/docs/local.md#add-voice-with-whisper",
 };
@@ -4088,13 +4121,14 @@ async function startListening(requested, automatic, again) {
   settle();
   return { capture: !compositor, rate: client.rate || 24000 };
 }
-// Prepare the local CLI during typing. No microphone, frames or prompt are sent.
+// Prepare the local program during typing. No microphone, frames or prompt are
+// sent.
 ipcMain.on("warm", () => {
   if (lesson || waylandOnly) return;
   // Stop ended the reader that tells where keys go. Starting it reads nothing.
   guard.access.warm?.();
-  if (!configured() || provider() !== "chatgpt" || live || busy || voice)
-    return;
+  const starts = ["chatgpt", "copilot"].includes(provider());
+  if (!configured() || !starts || live || busy || voice) return;
   try {
     const candidate = connect();
     idleTimer = setTimeout(() => {
@@ -4728,6 +4762,7 @@ else
     }
     packagedWhisper();
     useConnectorFolder(path.join(app.getPath("userData"), "connector"));
+    copilotConnector.use(path.join(app.getPath("userData"), "copilot"));
     // Voice works with every model here. Keep the choice of anyone who made one.
     if (whisper) config = { localVoice: true, ...config };
     session.defaultSession.setDisplayMediaRequestHandler((req, callback) => {

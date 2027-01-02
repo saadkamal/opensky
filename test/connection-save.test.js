@@ -19,6 +19,7 @@ function session(initial = {}, env = {}, file) {
   const installs = [];
   const clients = [];
   const codex = { works: true, outdated: false };
+  const copilot = { models: [] };
   const ipcMain = new EventEmitter();
   ipcMain.handle = (name, fn) => (handlers[name] = fn);
   const mocks = {
@@ -67,6 +68,24 @@ function session(initial = {}, env = {}, file) {
         installs.push(1);
         progress(150e6, 150e6);
         if (codex.download) throw codex.download;
+      },
+    },
+    "./copilot": {
+      async installCopilot({ progress }) {
+        installs.push("copilot");
+        progress(107e6, 107e6);
+        if (copilot.download) throw copilot.download;
+      },
+      checkCopilot(...args) {
+        const check = Promise.withResolvers();
+        check.args = args;
+        checks.push(check);
+        return check.promise;
+      },
+      async copilotCatalog(key) {
+        copilot.key = key;
+        if (copilot.refused) throw copilot.refused;
+        return copilot.models;
       },
     },
     "./updates": { Updates: class {} },
@@ -127,6 +146,7 @@ function session(initial = {}, env = {}, file) {
     connect,
     catalogs,
     codex,
+    copilot,
     installs,
     clients,
     settings,
@@ -269,6 +289,103 @@ test("setup replaces a missing, broken or old Codex and keeps a current one", as
   delete codex.download;
   await invoke("connector");
   assert.equal(installs.length, 6);
+});
+
+test("GitHub Copilot replaces the current AI only after its connector and key work", async () => {
+  const { Refused } = require("../app/connections");
+  const { invoke, writes, checks, installs, copilot, setup } = session();
+  const key = "github_pat_synthetic";
+  const connect = (more) =>
+    invoke("connect", {
+      connection: "copilot",
+      model: "gpt-6.1-terra",
+      key,
+      visit: true,
+      ...more,
+    });
+  // A token that also opens repositories isn't even tried.
+  await assert.rejects(connect({ key: "ghp_synthetic" }), /github_pat_/);
+  assert.deepEqual([installs.length, checks.length], [0, 0]);
+  copilot.download = new Refused("The connector couldn’t be downloaded.");
+  await assert.rejects(connect(), /couldn’t be downloaded/);
+  assert.equal(checks.length, 0);
+  delete copilot.download;
+  const sent = [];
+  setup.send = (name, { connection }) => sent.push(connection ?? name);
+  const refused = connect();
+  await new Promise(setImmediate);
+  // Setup knows that the connector arrived before the key can be refused.
+  assert.deepEqual(sent, ["copilot", "prefs"]);
+  checks[0].reject(new Refused("{service} said no.", { service: "GitHub" }));
+  await assert.rejects(refused, { message: "GitHub said no." });
+  // Going back while it downloads or checks keeps the AI they have.
+  const left = connect();
+  await invoke("setup", "cancelKey");
+  assert.equal(await left, null);
+  assert.equal(checks.length, 1);
+  assert.equal(writes.length, 0);
+  const accepted = connect();
+  await new Promise(setImmediate);
+  assert.deepEqual(checks[1].args, ["gpt-6.1-terra", key]);
+  checks[1].resolve();
+  assert.equal((await accepted).provider, "copilot");
+  assert.equal(writes.at(-1).models.copilot, "gpt-6.1-terra");
+  assert.equal(
+    Buffer.from(writes.at(-1).copilotSecret, "base64").toString(),
+    key,
+  );
+});
+
+test("leaving the key page keeps the model, also when only the connector was missing", async () => {
+  const { invoke, writes, checks, installs, setup } = session({
+    provider: "copilot",
+    models: { copilot: "gpt-6.1-terra" },
+    copilotSecret: Buffer.from("github_pat_saved").toString("base64"),
+  });
+  const choice = { connection: "copilot", model: "claude-haiku-5.5", key: "" };
+  const left = invoke("connect", { ...choice, visit: true });
+  await invoke("setup", "cancelKey");
+  assert.equal(await left, null);
+  setup.window = { isDestroyed: () => setup.gone };
+  const closed = invoke("connect", { ...choice, visit: true });
+  await new Promise(setImmediate);
+  setup.gone = true;
+  checks.at(-1).resolve();
+  assert.equal(await closed, null);
+  assert.equal(writes.length, 0);
+  // Settings has nowhere to say what it downloads, even while setup is open.
+  const before = installs.length;
+  setup.active = true;
+  invoke("connect", choice).catch(() => {});
+  await new Promise(setImmediate);
+  assert.equal(installs.length, before);
+});
+
+test("another Copilot model is checked in Settings, which downloads nothing", async () => {
+  const { Refused } = require("../app/connections");
+  const { invoke, writes, checks, installs, copilot } = session({
+    provider: "copilot",
+    models: { copilot: "gpt-6.1-terra" },
+    copilotSecret: Buffer.from("github_pat_saved").toString("base64"),
+  });
+  const choose = (model) => invoke("connect", { connection: "copilot", model });
+  const missing = choose("not-on-this-plan");
+  checks[0].reject(new Refused("This key can’t use that model."));
+  await assert.rejects(missing, /can’t use that model/);
+  assert.equal(writes.length, 0);
+  const chosen = choose("claude-opus-5.6");
+  assert.deepEqual(checks[1].args, ["claude-opus-5.6", "github_pat_saved"]);
+  checks[1].resolve();
+  assert.equal((await chosen).model, "claude-opus-5.6");
+  assert.equal(installs.length, 0);
+  copilot.models = [{ id: "claude-opus-5.6", name: "Claude Opus 5.6" }];
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(await invoke("models"))),
+    copilot.models,
+  );
+  assert.equal(copilot.key, "github_pat_saved");
+  copilot.refused = new Refused("Not {service}.", { service: "today" });
+  await assert.rejects(invoke("models"), { message: "Not today." });
 });
 
 test("a partial settings write or failed replacement preserves the saved preferences", async (t) => {
