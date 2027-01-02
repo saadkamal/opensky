@@ -124,10 +124,11 @@ class Redraw {
 class Visibility {
   // `leaving` hears about it right before the bar hides, and whether the bar
   // has been there long enough to be in the latest picture.
-  constructor(win, driver, leaving = () => {}) {
+  constructor(win, driver, leaving = () => {}, place = () => {}) {
     this.win = win;
     if (driver?.hypr) this.hypr = driver;
     this.leaving = leaving;
+    this.place = place;
     this.shown = this.left = -Infinity;
   }
   hide() {
@@ -139,6 +140,7 @@ class Visibility {
   }
   show() {
     this.shown = performance.now();
+    this.place();
     this.win.showInactive();
   }
   cancelFocus() {
