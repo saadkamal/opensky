@@ -1030,7 +1030,7 @@ If you close Settings while Opensky checks a choice in **More models**, the comm
 | **SET-3** | A setting that doesn’t do anything for you isn’t shown. |
 | **SET-4** | Anything that changes who gets your voice, screen or words says so on the same page. |
 | **SET-5** | An update never changes something you chose, unless it tells you. |
-| **SET-6** | One window only remembers the restriction across restarts. Each new selection needs a typed command and a unique native window. Stop forgets the selection. A missing or ambiguous source, a move or a change of focus cannot authorize a display or another window. |
+| **SET-6** | One window only remembers the restriction across restarts. Each new selection needs a typed command and a unique native window. On a Mac, the shortcut remembers which app should get the keyboard back, even if you just switched apps. Stop forgets the selection. A missing or ambiguous source, a move or a change of focus cannot authorize a display or another window. |
 | **SET-7** | A name you say in Settings does the same as a click on it. Only the whole sentence counts, and only after you opened Settings by voice. If a word was misheard, the closest name on the page counts when no other is near. A language, an AI, **Never** and **Set up again** need their exact name, and turning voice off needs “Turn off”. Nothing you say there goes to an AI or does anything on the desktop. “Turn on” never turns something off. The wave and Stop stay in sight while Opensky listens. If a change ends listening, it goes on afterwards, but never with an AI that hears you directly. |
 
 ### Screens

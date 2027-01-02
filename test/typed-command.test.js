@@ -106,7 +106,7 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
     stub("../app/controls/front", {
       ...require("../app/controls/front"),
       frontWindow: options.frontWindow,
-      frontApp: () => null,
+      frontApp: options.frontApp ?? (() => null),
     });
     stub("../app/controls/window-mac", options.macSource);
   }
@@ -171,6 +171,7 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
       `
       bar=fakeBar;
       visibility={park(){},restore(){}};
+      if (fakeBar.options.activate) lastApp.activate = fakeBar.options.activate;
       if (!fakeBar.options.media) guard.read=async()=>"same";
       if (fakeBar.options.foreground || fakeBar.options.frontWindow) {
         config = { oneWindow:true, reviewMode:"all", shareControls:true };
@@ -1674,6 +1675,48 @@ test("Try again keeps the recognized request after background noise", async (t) 
   assert.equal(submit.last().notice.right.act, "retry");
   await submit.retry();
   assert.deepEqual(events, ["Open a draft", "Open a draft"]);
+});
+
+test("a Mac shortcut can choose a window before its app switch is announced", async (t) => {
+  const editor = process.pid + 2;
+  let front = process.pid + 1;
+  const activated = [];
+  const submit = loadCommand(t, null, {}, undefined, {
+    platform: "darwin",
+    frontApp: () => ({ pid: front }),
+    frontWindow: () => front + ":1",
+    activate(pid) {
+      activated.push(pid);
+      front = pid;
+      return true;
+    },
+    access: {
+      close() {},
+      focus: async () => ({
+        window: "local",
+        frame: { x: 0, y: 0, width: 600, height: 480 },
+      }),
+    },
+    macSource: (pid) => (pid === editor ? "941" : null),
+    desktopCapturer: { getSources: async () => [{ id: "window:941:0" }] },
+  });
+  t.after(submit.stop);
+  // The bar takes the keyboard before the activation notification arrives.
+  front = editor;
+  const { bar } = submit;
+  bar.focus = () => (front = process.pid);
+  bar.isFocused = () => front === process.pid;
+  bar.blur = () => {};
+  await bar.showFromShortcut();
+  await submit({}, "use this window");
+  assert.deepEqual(activated, [editor]);
+  assert.equal(submit.last().text, "Using this window only.");
+  assert.equal(bar.selection().pid, editor);
+  assert.deepEqual(await bar.source(), { video: { id: "window:941:0" } });
+  // Another app in front must still prevent a read.
+  front = process.pid + 1;
+  assert.equal(await bar.source(), null);
+  assert.deepEqual(activated, [editor]);
 });
 
 for (const platform of ["darwin", "win32", "linux"]) {

@@ -1689,6 +1689,9 @@ async function show({ listen = true } = {}) {
       ).catch(() => null);
       // They may have pressed the shortcut again, and the bar is already open.
       if (bar.isDestroyed() || token !== epoch || bar.isFocused()) return;
+      // The shortcut can beat the Mac's notification that the app changed.
+      // Remember where to give the keyboard back before the bar takes it.
+      if (mac && intended) lastApp.look();
       candidate = intended;
     }
     if (waylandOnly) {
