@@ -564,9 +564,12 @@ async function transcribe(wav, request, signal, language, tr, clip) {
       patience,
     ]);
     // Our own server got sound that it can read, so it is what's broken.
-    const failed = (text) => {
+    const failed = (text, options) => {
       server?.restart(url);
-      return Error(server ? "Voice stopped unexpectedly. Try again." : text);
+      return Error(
+        server ? "Voice stopped unexpectedly. Try again." : text,
+        options,
+      );
     };
     const timeout = (error) => {
       // Its own limit says nothing about how fast this computer reads a clip.
@@ -577,10 +580,12 @@ async function transcribe(wav, request, signal, language, tr, clip) {
         // or takes too long again, is stuck.
         const { crowded, inferenceMs } = server;
         const slow = crowded || inferenceMs >= limit / 4;
-        if (!slow || inferenceMs >= limit) return failed();
+        // Keep the timeout cause so Speech never retries this clip.
+        if (!slow || inferenceMs >= limit)
+          return failed(undefined, { cause: error });
         server.inferenceMs = limit;
         // Starting it again would take even longer.
-        if (crowded) return Error(memoryFull);
+        if (crowded) return Error(memoryFull, { cause: error });
       }
       return timeoutError(
         error,

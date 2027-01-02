@@ -5,7 +5,7 @@ const { join } = require("node:path");
 const { Subscription } = require("../app/codex");
 const { longPause } = require("../app/commands");
 const { Speech } = require("../app/speech");
-const { endpoint } = require("../app/local-services");
+const { endpoint, usePackagedWhisper } = require("../app/local-services");
 const { setImmediate: tick } = require("node:timers/promises");
 class Mock {
   messages = [];
@@ -566,6 +566,38 @@ test("ChatGPT reports a local Whisper deadline without starting another request"
   assert.deepEqual(events, ["Whisper: 30"]);
   assert(!bot.server.messages.some((m) => m.method === "turn/start"));
 });
+
+for (const crowded of [false, true])
+  test(
+    "a timed-out clip stays dropped when the speech program " +
+      (crowded ? "stays open" : "restarts"),
+    async (t) => {
+      t.after(() => usePackagedWhisper(null));
+      // The deadline can arrive either before or after the clip is handed off.
+      for (const quiet of [13, 60]) {
+        const restarts = [];
+        usePackagedWhisper({
+          start: async () => endpoint("whisper"),
+          restart: (url) => restarts.push(url),
+          inferenceMs: 100,
+          crowded,
+        });
+        const { bot, events, signals, push } = withWhisper((attempt) => {
+          if (attempt === 1) throw new DOMException("deadline", "TimeoutError");
+          return "Scroll down.";
+        });
+        await bot.voiceReady();
+        push(10, true);
+        push(quiet);
+        await tick();
+        assert.equal(signals.length, 1);
+        assert.deepEqual(restarts, crowded ? [] : [endpoint("whisper")]);
+        assert.equal(events.length, 1);
+        assert.match(events[0], crowded ? /memory is full/ : /Voice stopped/);
+        assert(!bot.server.messages.some((m) => m.method === "turn/start"));
+      }
+    },
+  );
 
 test("a locally transcribed workflow bypasses the model turn", async () => {
   const { bot, events } = withWhisper(() => "List workflows.");
