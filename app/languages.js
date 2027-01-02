@@ -26,6 +26,56 @@ const writingSystems = {
   "pa-Arab": "Punjabi (Shahmukhi)",
   "az-Arab": "Azerbaijani (Arabic script)",
 };
+// Not every computer that runs Opensky has a name for every language in the
+// list. Its language data can be older or smaller, and then a code has no
+// name at all. These are the names for the codes that some computers leave
+// out, so the picker never shows a bare code such as "ab".
+const unnamed = {
+  ab: "Abkhazian",
+  ace: "Acehnese",
+  awa: "Awadhi",
+  ba: "Bashkir",
+  bal: "Baluchi",
+  ban: "Balinese",
+  bem: "Bemba",
+  bo: "Tibetan",
+  brx: "Bodo",
+  cv: "Chuvash",
+  dyo: "Jola-Fonyi",
+  dz: "Dzongkha",
+  ff: "Fula",
+  fon: "Fon",
+  gsw: "Swiss German",
+  hil: "Hiligaynon",
+  kab: "Kabyle",
+  kam: "Kamba",
+  kg: "Kongo",
+  ki: "Kikuyu",
+  kr: "Kanuri",
+  ks: "Kashmiri",
+  lu: "Luba-Katanga",
+  lua: "Luba-Lulua",
+  luo: "Luo",
+  mos: "Mossi",
+  nd: "North Ndebele",
+  nds: "Low German",
+  new: "Newari",
+  os: "Ossetic",
+  pcm: "Nigerian Pidgin",
+  raj: "Rajasthani",
+  rn: "Rundi",
+  sat: "Santali",
+  sc: "Sardinian",
+  scn: "Sicilian",
+  se: "Northern Sami",
+  sg: "Sango",
+  ss: "Swati",
+  syr: "Syriac",
+  ve: "Venda",
+  wal: "Wolaytta",
+  za: "Zhuang",
+  zgh: "Standard Moroccan Tamazight",
+};
 const aliases = { fil: "tl", jv: "jw", nb: "no" };
 const supported = new Set([...whisperCodes, ...otherCodes]);
 for (const code of ["tl", "jw", "no"]) supported.delete(code);
@@ -33,7 +83,8 @@ const english = new Intl.DisplayNames("en", {
   type: "language",
   fallback: "none",
 });
-const name = (code) => writingSystems[code] || english.of(code) || code;
+const name = (code) =>
+  writingSystems[code] || english.of(code) || unnamed[code] || code;
 function languageCode(value) {
   return supported.has(value) ? value : "auto";
 }
@@ -244,10 +295,13 @@ function languageCatalog() {
   catalog ??= [...supported]
     .map((id) => {
       const label = name(id);
-      const native = new Intl.DisplayNames(id, {
-        type: "language",
-        fallback: "none",
-      }).of(id);
+      // Its own name, in the language itself. A computer may not know one, and
+      // then the English name above stands in for it.
+      const native =
+        new Intl.DisplayNames(id, {
+          type: "language",
+          fallback: "none",
+        }).of(id) || label;
       const row = phrases[phraseId(id)];
       const examples =
         row &&

@@ -60,6 +60,35 @@ test("only supported language IDs reach prompts and saved preferences", () => {
   assert.match(languageInstructions(saved.language), /Traditional Chinese/);
 });
 
+// A language name is shown to the person picking it. On a computer whose
+// language data has no name for a code, the list still needs one.
+test("every language has a name of its own, never a bare code", () => {
+  for (const { id, label, native } of languageCatalog()) {
+    assert.ok(native && native.trim(), id);
+    assert.ok(label && label.trim(), id);
+    // A code is not a name: "ab" tells the person nothing.
+    assert.notEqual(native, id, id);
+    assert.notEqual(label, id, id);
+    // And a name never stretches over a whole sentence.
+    assert.ok(native.length <= 60, id + ": " + native);
+    assert.ok(label.length <= 60, id + ": " + label);
+  }
+  const list = languageCatalog();
+  const named = list.find((l) => l.id === "zh-Hant");
+  assert.equal(named.label, "Traditional Chinese");
+  const arabic = list.find((l) => l.id === "az-Arab");
+  assert.equal(arabic.label, "Azerbaijani (Arabic script)");
+  // A name that the computer does have is kept as it is: its own name, in its
+  // own script, with the English one beside it.
+  const hebrew = list.find((l) => l.id === "he");
+  assert.equal(hebrew.native, "עברית");
+  assert.equal(hebrew.label, "Hebrew");
+  // Where the computer knows no name, the English one stands in for it.
+  const abkhaz = list.find((l) => l.id === "ab");
+  assert.equal(abkhaz.label, "Abkhazian");
+  assert.equal(abkhaz.native, abkhaz.label);
+});
+
 test("every localized shortcut is exact in automatic and explicit language modes", () => {
   const steps = {
     up: { action: "scroll", dy: -600 },
