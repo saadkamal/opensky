@@ -431,12 +431,37 @@ function sureness({ segments }) {
     sum += Math.log(Math.max(probability, 1e-4));
   return sum / tokens.length;
 }
+// Legacy or picker-omitted primary codes mapped to a supported language ID.
+const whisperAliases = {
+  __proto__: null,
+  no: "nb",
+  tl: "fil",
+  jw: "jv",
+  iw: "he",
+  in: "id",
+  ji: "yi",
+};
+const localeTag = (tag) =>
+  typeof tag === "string" ? tag.trim().replace(/[.@].*$/, "") : "";
+const whisperToken = (tag) => {
+  const base = tag.split(/[-_]/)[0].toLowerCase();
+  const token = whisperLanguage(whisperAliases[base] || base);
+  return token && token !== "auto" ? token : null;
+};
 // The languages this computer is set to, as Whisper names them.
 let own = [];
-function expectLanguages(tags) {
-  const known = tags.map((tag) => whisperLanguage(tag.split("-")[0]));
-  own = [...new Set(known)].filter((token) => token && token !== "auto");
-  const tag = tags.find((tag) => /^zh\b/i.test(tag));
+function expectLanguages(tags = [], fallback) {
+  let list = (Array.isArray(tags) ? tags : []).map(localeTag).filter(Boolean);
+  let known = [...new Set(list.map(whisperToken).filter(Boolean))];
+  if (!known.length) {
+    const extra = localeTag(fallback);
+    if (extra) {
+      list = [extra];
+      known = [whisperToken(extra)].filter(Boolean);
+    }
+  }
+  own = known;
+  const tag = list.find((tag) => /^zh(?:[-_]|$)/i.test(tag));
   chinese = tag && interfaceLanguage(tag);
 }
 // The small model easily takes a short request for another language: it hears

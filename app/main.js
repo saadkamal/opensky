@@ -4696,8 +4696,9 @@ else
     startedAtLogin = login.launchedAtLogin();
     if (!waylandOnly) login.repair();
     const systemLanguages = app.getPreferredSystemLanguages();
-    locale = language(systemLanguages[0] || app.getLocale());
-    expectLanguages(systemLanguages);
+    const systemLocale = app.getLocale();
+    locale = language(systemLanguages?.find(Boolean) || systemLocale);
+    expectLanguages(systemLanguages, systemLocale);
     configPath = path.join(app.getPath("userData"), "preferences.json");
     if (driver.gnome) {
       const file = path.join(app.getPath("userData"), "gnome-session");

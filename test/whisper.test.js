@@ -1124,6 +1124,100 @@ test("Chinese comes in the characters of the computer or the chosen language", a
   }
 });
 
+test("expectLanguages handles POSIX, uppercase, alias and fallback system locales", async (t) => {
+  const vm = require("node:vm");
+  const { language: interfaceLanguage } = require("../app/i18n");
+  t.after(() => {
+    usePackagedWhisper(null);
+    expectLanguages([]);
+  });
+  const texts = {
+    pl: "A w rekrym",
+    es: "Abre Chrome",
+    ko: "크롬 열어줘",
+    no: "Åpne Chrome",
+    tl: "Buksan ang Chrome",
+    zh: "打开浏览器",
+  };
+  const simplified = /浏览器、标签页/;
+  const traditional = /瀏覽器、分頁/;
+  for (const [tags, fallback, expected, hintPattern] of [
+    [["es_ES"], undefined, "es", null],
+    [["ES-ES"], undefined, "es", null],
+    [["es_ES.UTF-8@euro"], undefined, "es", null],
+    [["KO_KR.UTF-8"], undefined, "ko", /데스크톱/],
+    [["no_NO"], undefined, "no", null],
+    [["nb_NO"], undefined, "no", null],
+    [["tl-PH"], undefined, "tl", null],
+    [["fil_PH"], undefined, "tl", null],
+    [[null, "", "constructor", "es_ES"], undefined, "es", null],
+    [["zh_CN"], undefined, "zh", simplified],
+    [["zh_TW"], undefined, "zh", traditional],
+    [["zh_HK.UTF-8"], undefined, "zh", traditional],
+    [["ZH_HANT_TW"], undefined, "zh", traditional],
+    [["zh_Hans_HK"], undefined, "zh", simplified],
+    [[], "es_ES", "es", null],
+    [["", null], "zh_TW.UTF-8", "zh", traditional],
+    [["C"], "ko_KR", "ko", /데스크톱/],
+  ]) {
+    const { server } = fixture();
+    t.after(() => server.close());
+    usePackagedWhisper(server);
+    expectLanguages(tags, fallback);
+    const { passes, request } = spoken(
+      { pl: 0.41, [expected]: 0.2, en: 0.05 },
+      texts,
+    );
+    const { signal } = new AbortController();
+    const label = JSON.stringify({ tags, fallback });
+    const text = await transcribe(wav, request, signal, "auto");
+    assert.equal(text, texts[expected], label);
+    assert.equal(passes.at(-1).language, expected, label);
+    if (hintPattern) assert.match(passes.at(-1).hint, hintPattern, label);
+    else assert.equal(passes.at(-1).hint, null, label);
+  }
+  // A recognized preferred language list does not adopt the fallback locale.
+  {
+    const { server } = fixture();
+    t.after(() => server.close());
+    usePackagedWhisper(server);
+    expectLanguages(["en-US"], "zh-TW");
+    const { passes, request } = spoken({ zh: 0.98 }, texts);
+    await transcribe(wav, request, new AbortController().signal, "auto");
+    assert.equal(passes.at(-1).language, "zh");
+    assert.equal(passes.at(-1).hint, null);
+  }
+  // Startup passes app.getLocale() when preferred system languages are empty.
+  {
+    const main = fs.readFileSync(
+      path.join(__dirname, "../app/main.js"),
+      "utf8",
+    );
+    const match = main.match(
+      /const systemLanguages = app\.getPreferredSystemLanguages\(\);[\s\S]*?expectLanguages\([^)]*\);/,
+    );
+    assert.ok(match, "startup locale block in app/main.js");
+    const sandbox = {
+      app: {
+        getPreferredSystemLanguages: () => [],
+        getLocale: () => "zh_TW",
+      },
+      locale: "",
+      language: interfaceLanguage,
+      expectLanguages,
+    };
+    vm.runInNewContext(match[0], sandbox);
+    assert.equal(sandbox.locale, "zh-Hant");
+    const { server } = fixture();
+    t.after(() => server.close());
+    usePackagedWhisper(server);
+    const { passes, request } = spoken({ pl: 0.41, zh: 0.2, en: 0.05 }, texts);
+    await transcribe(wav, request, new AbortController().signal, "auto");
+    assert.equal(passes.at(-1).language, "zh");
+    assert.match(passes.at(-1).hint, traditional);
+  }
+});
+
 test("a sound without a voice counts as words only if it's heard twice", async (t) => {
   t.after(() => {
     usePackagedWhisper(null);
