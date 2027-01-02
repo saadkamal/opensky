@@ -9,6 +9,7 @@ const {
   windowsClick,
   countPresses,
   countStrokes,
+  foreground,
   typeWindowsText,
   waitForApprovalRelease,
   waitForEnterRelease,
@@ -81,6 +82,50 @@ test("Windows types one line break for each, however the text writes it", async 
   assert.equal(typed.join(""), "a\nb\nc\n\nd");
 });
 
+test("Windows ignores a transient foreground window when the target returns", async () => {
+  let active = 2n,
+    checks = 0;
+  const target = await foreground(
+    () => active,
+    () => checks++,
+    (ms) => {
+      active = 1n;
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    },
+    { expected: 1n },
+  );
+  assert.equal(target, 1n);
+  assert.equal(checks, 1);
+});
+
+test("Windows reports a different foreground window only after it stays changed", async () => {
+  let checks = 0;
+  const started = performance.now();
+  const target = await foreground(
+    () => 2n,
+    () => checks++,
+    (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    { expected: 1n },
+  );
+  assert.equal(target, 2n);
+  assert(performance.now() - started >= 190);
+  assert(checks > 10);
+});
+
+test("Windows checks for cancellation during a sustained focus change", async () => {
+  await assert.rejects(
+    foreground(
+      () => 2n,
+      () => {
+        throw Error("Cancelled");
+      },
+      (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      { expected: 1n },
+    ),
+    { message: "Cancelled" },
+  );
+});
+
 test("Stop or takeover during a Windows typing pause prevents further input", async () => {
   for (const reason of ["Cancelled", "You took control"]) {
     const typed = [];
@@ -127,8 +172,12 @@ test("Windows never sends the rest of a string to another window", async () => {
   }
   for (const target of [null, undefined, 1n]) {
     const driver = { active: () => 2n, type: assert.fail };
+    const delay =
+      target === 1n
+        ? (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+        : assert.fail;
     await assert.rejects(
-      typeWindowsText("abc", driver, () => {}, assert.fail, target),
+      typeWindowsText("abc", driver, () => {}, delay, target),
       /target changed/,
     );
   }

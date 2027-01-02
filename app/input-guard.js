@@ -193,7 +193,8 @@ function countStrokes(held) {
 // isn't a person taking over, so look again for a moment. Nothing may be sent
 // until a window is back, and the caller decides if it's the right one. `check`
 // runs after every pause and throws if someone takes over meanwhile. `passing`
-// tells which windows only pass through, unless it's the `expected` one.
+// tells which windows only pass through, unless it's the `expected` one. A
+// different window must stay in front for 200 ms before it is returned.
 async function foreground(
   active,
   check,
@@ -201,13 +202,18 @@ async function foreground(
   { expected, passing = () => false } = {},
 ) {
   const deadline = performance.now() + 400;
+  const hold = 200;
+  let awaySince;
   for (;;) {
     const window = active();
-    if (
-      (window && (window === expected || !passing(window))) ||
-      performance.now() >= deadline
-    )
-      return window;
+    const now = performance.now();
+    if (expected != null && window === expected) return window;
+    if (window && !passing(window)) {
+      if (expected == null) return window;
+      if (awaySince === undefined) awaySince = now;
+      else if (now - awaySince >= hold) return window;
+    }
+    if (now >= deadline) return window;
     await delay(5);
     await check();
   }
