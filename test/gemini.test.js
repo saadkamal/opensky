@@ -623,6 +623,53 @@ test("a live conversation goes on after a pause and knows that the request was c
   await flush();
   assert.deepEqual(actions, []);
 });
+test("a spoken pause keeps the conversation from before speech ended", async (t) => {
+  const { bot, actions } = setup(t);
+  const ws = await start(bot);
+  bot.audio(Buffer.alloc(640));
+  await flush();
+  ws.message(known("before"));
+  ws.message({ voiceActivity: { type: "ACTIVITY_START" } });
+  // Google can stop offering a handle before the spoken request begins.
+  ws.message(known());
+  ws.message({ voiceActivity: { type: "ACTIVITY_END" } });
+  bot.interrupt();
+  assert.notEqual(bot.ws, ws);
+  bot.ws.open();
+  assert.deepEqual(resumes(bot.ws), { handle: "before" });
+  bot.ws.message({ setupComplete: {} });
+  assert(warned(bot.ws));
+  ws.message({ toolCall: { functionCalls: [call] } });
+  bot.ws.message({ toolCall: { functionCalls: [call] } });
+  await flush();
+  assert.deepEqual(actions, []);
+});
+
+test("a session refresh after an interruption keeps the earlier conversation", async (t) => {
+  for (const early of [true, false]) {
+    const { bot, actions } = setup(t);
+    const ws = await start(bot);
+    ws.message(known("before"));
+    await bot.ask("Switch windows");
+    ws.message(known());
+    const renew = { goAway: { timeLeft: "10s" } };
+    if (early) ws.message(renew);
+    assert.equal(bot.ws, ws);
+    ws.message({ serverContent: { interrupted: true } });
+    if (!early) {
+      // The last update can arrive after the interruption, too.
+      ws.message(known());
+      ws.message(renew);
+    }
+    assert.notEqual(bot.ws, ws);
+    bot.ws.open();
+    assert.deepEqual(resumes(bot.ws), { handle: "before" });
+    bot.ws.message({ setupComplete: {} });
+    assert(warned(bot.ws));
+    assert.deepEqual(actions, []);
+  }
+});
+
 test("a pause in a step keeps the conversation", async (t) => {
   const { bot, errors } = setup(t, "gemini", {
     act: async () => {

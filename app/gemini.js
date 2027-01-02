@@ -457,7 +457,12 @@ class Gemini {
     return readWords(frame, signal);
   }
   async receive(e) {
-    if (e.resume) this.handle = e.resume.resumable ? e.resume.newHandle : null;
+    if (e.resume) {
+      // Speech can make the session temporarily unavailable for resumption
+      // before the end of the utterance starts the turn.
+      if (!this.turn && this.handle) this.before = this.handle;
+      this.handle = e.resume.resumable ? e.resume.newHandle : null;
+    }
     if (e.renew) {
       this.renew = true;
       return this.renewIfIdle();
@@ -573,7 +578,7 @@ class Gemini {
   }
   renewIfIdle() {
     if (!this.renew || this.turn || this.speaking || this.closed) return;
-    this.renew = false;
+    if (this.cut) this.handle ??= this.before;
     this.disconnect();
     this.connect().catch((err) => this.fail(err.message));
   }
@@ -773,10 +778,12 @@ class Gemini {
     if (!this.turn) return;
     this.turn.controller.abort();
     this.turn = null;
+    this.handle = this.before;
     this.cut = true;
     clearTimeout(this.timer);
     this.cancel();
     this.done("Listening…");
+    this.renewIfIdle();
   }
   interrupt() {
     this.turn?.controller.abort();
@@ -791,6 +798,7 @@ class Gemini {
     }
   }
   disconnect({ keepDeadline = false } = {}) {
+    this.renew = false;
     clearTimeout(this.timeout);
     if (!keepDeadline) clearTimeout(this.timer);
     this.screen?.close();
