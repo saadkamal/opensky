@@ -137,13 +137,13 @@ const korean = {
     "{computer}에 암호화되어 저장됩니다. 키를 발급한 서비스로만 전송됩니다.",
   "A few services use keys like this. Which one is yours from?":
     "이런 형식의 키를 쓰는 서비스가 여러 곳 있습니다. 어디에서 발급받으셨나요?",
-  "Opensky doesn’t recognize this key. It works with keys from":
-    "Opensky에서 인식할 수 없는 키입니다. 다음 서비스의 키를 지원합니다",
+  "Opensky doesn’t recognize this key. Which service is it from?":
+    "Opensky에서 인식할 수 없는 키입니다. 어느 서비스의 키인가요?",
   "Works with keys from these. Choose one to get a key.":
     "다음 서비스의 키를 지원합니다. 선택하면 키를 발급받을 수 있습니다.",
   "Paste your API key": "API 키를 붙여넣으세요",
-  "Opensky works out who it’s from and suggests a model. You’ll find more in Settings.":
-    "Opensky가 발급처를 확인하고 모델을 추천합니다. 설정에서 더 많은 모델을 볼 수 있습니다.",
+  "Opensky suggests a model after you choose the service. You’ll find more in Settings.":
+    "서비스를 선택하면 Opensky가 모델을 추천합니다. 설정에서 더 많은 모델을 볼 수 있습니다.",
   "Server address": "서버 주소",
   "Enter a base URL like https://gateway.example.com/v1 without credentials, a query or a fragment.":
     "https://gateway.example.com/v1 같은 기본 주소를 입력하세요. 로그인 정보와 ? 또는 #으로 시작하는 부분은 제외하세요.",
@@ -1114,6 +1114,8 @@ const korean = {
     "OpenRouter의 모델 목록을 가져올 수 없습니다.",
   "TrustedRouter model list unavailable.":
     "TrustedRouter의 모델 목록을 가져올 수 없습니다.",
+  "Fluence model list unavailable.":
+    "Fluence의 모델 목록을 가져올 수 없습니다.",
   "Vercel AI Gateway model list unavailable.":
     "Vercel AI Gateway의 모델 목록을 가져올 수 없습니다.",
   "DeepSeek model list unavailable.":
@@ -1238,13 +1240,13 @@ const simplifiedChinese = {
     "在{computer}上加密保存。只会发送给它所属的服务。",
   "A few services use keys like this. Which one is yours from?":
     "有几个服务使用这种密钥。你的来自哪一个？",
-  "Opensky doesn’t recognize this key. It works with keys from":
-    "Opensky 无法识别这个密钥。它支持以下服务的密钥",
+  "Opensky doesn’t recognize this key. Which service is it from?":
+    "Opensky 无法识别这个密钥。它来自哪个服务？",
   "Works with keys from these. Choose one to get a key.":
     "支持以下服务的密钥。选择一个即可获取密钥。",
   "Paste your API key": "粘贴你的 API 密钥",
-  "Opensky works out who it’s from and suggests a model. You’ll find more in Settings.":
-    "Opensky 会识别它的来源并推荐模型。设置中还有更多选择。",
+  "Opensky suggests a model after you choose the service. You’ll find more in Settings.":
+    "选择服务后，Opensky 会推荐模型。设置中还有更多选择。",
   "Server address": "服务器地址",
   "Key, only if your server needs one": "密钥（仅当服务器需要时）",
   Connect: "连接",
@@ -2190,6 +2192,7 @@ const simplifiedChinese = {
   "OpenRouter model list unavailable.": "无法获取 OpenRouter 的模型列表。",
   "TrustedRouter model list unavailable.":
     "无法获取 TrustedRouter 的模型列表。",
+  "Fluence model list unavailable.": "无法获取 Fluence 的模型列表。",
   "Vercel AI Gateway model list unavailable.":
     "无法获取 Vercel AI Gateway 的模型列表。",
   "DeepSeek model list unavailable.": "无法获取 DeepSeek 的模型列表。",
@@ -2314,13 +2317,13 @@ const traditionalChinese = {
     "在{computer}上加密儲存。只會傳送給它所屬的服務。",
   "A few services use keys like this. Which one is yours from?":
     "有幾個服務使用這種金鑰。你的來自哪一個？",
-  "Opensky doesn’t recognize this key. It works with keys from":
-    "Opensky 無法辨識這個金鑰。它支援以下服務的金鑰",
+  "Opensky doesn’t recognize this key. Which service is it from?":
+    "Opensky 無法辨識這個金鑰。它來自哪個服務？",
   "Works with keys from these. Choose one to get a key.":
     "支援以下服務的金鑰。選擇一個即可取得金鑰。",
   "Paste your API key": "貼上你的 API 金鑰",
-  "Opensky works out who it’s from and suggests a model. You’ll find more in Settings.":
-    "Opensky 會辨識它的來源並建議模型。設定中還有更多選擇。",
+  "Opensky suggests a model after you choose the service. You’ll find more in Settings.":
+    "選擇服務後，Opensky 會建議模型。設定中還有更多選擇。",
   "Server address": "伺服器位址",
   "Key, only if your server needs one": "金鑰（僅當伺服器需要時）",
   Connect: "連接",
@@ -3267,6 +3270,7 @@ const traditionalChinese = {
   "OpenRouter model list unavailable.": "無法取得 OpenRouter 的模型清單。",
   "TrustedRouter model list unavailable.":
     "無法取得 TrustedRouter 的模型清單。",
+  "Fluence model list unavailable.": "無法取得 Fluence 的模型清單。",
   "Vercel AI Gateway model list unavailable.":
     "無法取得 Vercel AI Gateway 的模型清單。",
   "DeepSeek model list unavailable.": "無法取得 DeepSeek 的模型清單。",

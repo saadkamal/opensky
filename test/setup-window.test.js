@@ -765,6 +765,25 @@ function keyPage() {
   return { page, submit, prefs, checks, cancelled };
 }
 
+test("an unfamiliar key can be assigned to Fluence before it is sent", async () => {
+  const { page, checks } = keyPage();
+  const element = page.h;
+  let fluence;
+  page.h = (tag, props, ...rest) => {
+    if (tag === "button" && rest[0] === "Fluence") fluence = props.onclick;
+    return element(tag, props, ...rest);
+  };
+  page.field.value = "synthetic-fluence-key";
+  page.field.oninput();
+  assert.equal(page.button.disabled, true);
+  fluence();
+  assert.equal(page.button.disabled, false);
+  page.button.onclick();
+  assert.equal(checks[0].choice.connection, "fluence");
+  assert.equal(checks[0].choice.model, "anthropic/claude-haiku-5.5");
+  assert.equal(checks[0].choice.key, "synthetic-fluence-key");
+});
+
 test("an older key check cannot clear the new key or advance setup", async () => {
   const { page, submit, checks, prefs } = keyPage();
   const first = submit("sk-proj-synthetic-first");

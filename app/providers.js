@@ -32,6 +32,7 @@ const names = {
   custom: "OpenAI-compatible API",
   openrouter: "OpenRouter",
   trustedrouter: "TrustedRouter",
+  fluence: "Fluence",
   routerlive: "OpenRouter",
   gemini: "Google",
 };
@@ -45,6 +46,7 @@ const slots = {
   custom: "customSecret",
   openrouter: "routerSecret",
   trustedrouter: "trustedRouterSecret",
+  fluence: "fluenceSecret",
   routerlive: "routerSecret",
   gemini: "geminiSecret",
 };
@@ -57,6 +59,7 @@ const variables = {
   custom: "OPENSKY_CUSTOM_API_KEY",
   openrouter: "OPENROUTER_API_KEY",
   trustedrouter: "TRUSTEDROUTER_API_KEY",
+  fluence: "FLUENCE_API_KEY",
   routerlive: "OPENROUTER_API_KEY",
   gemini: "GEMINI_API_KEY",
 };
@@ -91,6 +94,7 @@ const defaults = {
   custom: "",
   openrouter: "openai/gpt-6.1-terra",
   trustedrouter: "anthropic/claude-haiku-5.5",
+  fluence: "anthropic/claude-haiku-5.5",
   gemini: liveModels.gemini[0],
   routerlive: liveModels.routerlive[0],
   here: "qwen3-vl-2b",
@@ -109,6 +113,7 @@ function availableKey(config, env = process.env) {
     "vercel",
     "deepseek",
     "trustedrouter",
+    "fluence",
   ].find((id) => env[variables[id]] || config[slots[id]]);
 }
 function modelSettings(config, env = process.env) {
@@ -250,12 +255,14 @@ function saveConfig(config, prefs, storage, env = process.env) {
       if (id === "vercel" && /^(sk-|AIza|AQ\.|vcp_)/.test(key))
         throw Error("Use a Vercel AI Gateway API key.");
       if (
-        ["openai", "api", "deepseek", "trustedrouter"].includes(id) &&
+        ["openai", "api", "deepseek", "trustedrouter", "fluence"].includes(
+          id,
+        ) &&
         key.startsWith("sk-or-")
       )
         throw Error("Choose OpenRouter for this key.");
       if (
-        ["deepseek", "trustedrouter"].includes(id) &&
+        ["deepseek", "trustedrouter", "fluence"].includes(id) &&
         key.startsWith("sk-proj-")
       )
         throw Error("Choose OpenAI for this key.");
@@ -264,7 +271,9 @@ function saveConfig(config, prefs, storage, env = process.env) {
       if (["gemini", "google"].includes(id) && key.startsWith("sk-"))
         throw Error("Use a Gemini API key from Google AI Studio.");
       if (
-        ["openai", "api", "deepseek", "trustedrouter"].includes(id) &&
+        ["openai", "api", "deepseek", "trustedrouter", "fluence"].includes(
+          id,
+        ) &&
         /^(AIza|AQ\.)/.test(key)
       )
         throw Error("Choose Google for this key.");

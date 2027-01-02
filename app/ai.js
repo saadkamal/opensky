@@ -138,9 +138,27 @@ const services = [
       },
     ],
   },
+  {
+    name: "Fluence",
+    keyPage: "fluence",
+    models: [
+      {
+        connection: "fluence",
+        id: "anthropic/claude-haiku-5.5",
+        name: "Claude Haiku 5.5",
+        detail: terra,
+      },
+    ],
+  },
 ];
 // Services whose whole catalogue can be browsed one level down.
-const browsable = ["openrouter", "vercel", "deepseek", "trustedrouter"];
+const browsable = [
+  "openrouter",
+  "vercel",
+  "deepseek",
+  "trustedrouter",
+  "fluence",
+];
 const chatModels = [
   {
     id: "gpt-6.1-terra",
@@ -165,7 +183,7 @@ function recognize(value) {
   const found = services.find((s) => s.key?.test(key));
   if (found) return { service: found.name };
   if (key.startsWith("sk-") && key.length > 8)
-    return { ask: ["OpenAI", "DeepSeek"] };
+    return { ask: ["OpenAI", "DeepSeek", "Fluence"] };
   return { unknown: key.length > 8 };
 }
 const serviceFor = (connection) =>

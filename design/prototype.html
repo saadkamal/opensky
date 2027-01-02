@@ -3482,7 +3482,7 @@
         },
         key() {
           view(
-            `${copy("Paste your API key", "Opensky works out who it’s from and suggests a model. You’ll find more in Settings.", "top")}<div class="card glass in d2"><div class="keyw"><input class="key" id="k" aria-label="API key" placeholder="Paste a key" autocomplete="off" spellcheck="false"><span class="tag" id="tag"></span></div><div class="safe" id="safe"></div><div id="kb"></div></div><div class="foot in d3"><button class="back" data-a="back" aria-label="Back">${I.back}</button>${[
+            `${copy("Paste your API key", "Opensky suggests a model after you choose the service. You’ll find more in Settings.", "top")}<div class="card glass in d2"><div class="keyw"><input class="key" id="k" aria-label="API key" placeholder="Paste a key" autocomplete="off" spellcheck="false"><span class="tag" id="tag"></span></div><div class="safe" id="safe"></div><div id="kb"></div></div><div class="foot in d3"><button class="back" data-a="back" aria-label="Back">${I.back}</button>${[
               ["Google", "AIza-sample-key"],
               ["OpenAI", "sk-proj-sample-key"],
               ["OpenRouter", "sk-or-sample-key"],
@@ -4626,6 +4626,11 @@
         ],
         [
           /^$/,
+          "Fluence",
+          [["Claude Haiku 5.5", "Sees your screen, and answers quickly."]],
+        ],
+        [
+          /^$/,
           "DeepSeek",
           [["DeepSeek Flash", "Sees your screen, and answers quickly."]],
         ],
@@ -4664,8 +4669,8 @@
         }
         $("#kb").innerHTML =
           v.startsWith("sk-") && v.length > 8
-            ? `<div class="from">A few services use keys like this. Which one is yours from?<div class="chips">${["OpenAI", "DeepSeek"].map((n) => `<button data-from="${n}">${n}</button>`).join("")}</div></div>`
-            : `<div class="from">${v.length > 8 ? "Opensky doesn’t recognize this key. It works with keys from" : "Works with keys from"}<div class="chips">${["OpenAI", "Google", "OpenRouter", "Vercel", "DeepSeek", "TrustedRouter"].map((n) => `<span>${n}</span>`).join("")}</div></div>`;
+            ? `<div class="from">A few services use keys like this. Which one is yours from?<div class="chips">${["OpenAI", "DeepSeek", "Fluence"].map((n) => `<button data-from="${n}">${n}</button>`).join("")}</div></div>`
+            : `<div class="from">${v.length > 8 ? "Opensky doesn’t recognize this key. Which service is it from?" : "Works with keys from"}<div class="chips">${["OpenAI", "Google", "OpenRouter", "Vercel", "DeepSeek", "TrustedRouter", "Fluence"].map((n) => (v.length > 8 ? `<button data-from="${n}">${n}</button>` : `<span>${n}</span>`)).join("")}</div></div>`;
       }
       function addr() {
         const u = $("#u").value.trim(),
