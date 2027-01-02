@@ -1,0 +1,266 @@
+:root {
+  --color-surface-top: #1d2850f5;
+  --color-surface-bottom: #10152df5;
+  --color-surface-solid: #171f3b;
+  --color-well: #080e22b8;
+  --color-line: #b9c9ff24;
+  --color-fill: #dce5ff12;
+  --color-fill-hover: #dce5ff22;
+  --color-accent: #786bff;
+  --color-sky: #64c9ff;
+  --color-ice: #a7e5ff;
+  --color-glow: #8b83ff55;
+  --radius-window: 26px;
+  --radius-sheet: 25px;
+  --radius-card: 19px;
+  --radius-tile: 15px;
+  --radius-control: 12px;
+  --motion-quick: 180ms;
+  --motion-move: 340ms;
+}
+
+#bar {
+  border-radius: var(--radius-sheet);
+  background:
+    radial-gradient(120% 150% at 0% 0%, #657cff28 0%, transparent 58%),
+    linear-gradient(145deg, #1d2850f7, #10152df7);
+  box-shadow:
+    0 18px 54px #02061775,
+    0 2px 10px #02061755,
+    inset 0 1px 0 #ffffff20,
+    inset 0 0 0 1px #b9c9ff2b;
+  isolation: isolate;
+}
+
+#command {
+  gap: 10px;
+  height: 48px;
+  padding: 0 8px;
+}
+
+#command img {
+  border-radius: 10px;
+  height: 30px;
+  width: 30px;
+  filter: drop-shadow(0 2px 7px #7c8dff38);
+}
+
+#prompt {
+  font-size: 14px;
+  letter-spacing: -0.015em;
+}
+
+#prompt::placeholder {
+  color: #c6d1f4a8;
+}
+
+#gear,
+#go,
+#stop,
+#close-reply {
+  height: 32px;
+  width: 32px;
+  transition:
+    background var(--motion-quick) ease,
+    box-shadow var(--motion-quick) ease,
+    transform var(--motion-quick) ease;
+}
+
+#gear:hover,
+#close-reply:hover {
+  background: #ffffff20;
+  box-shadow: inset 0 0 0 1px #ffffff12;
+}
+
+#go.mic {
+  background: linear-gradient(145deg, #8b80ff, #4c9dff 58%, #57c8ef);
+  box-shadow: 0 3px 14px #587cff55, inset 0 1px 0 #ffffff50;
+}
+
+#go.mic:hover {
+  box-shadow: 0 4px 18px #587cff80, inset 0 1px 0 #ffffff65;
+  transform: translateY(-1px);
+}
+
+#go.stop,
+#stop {
+  background: #f3f5ff;
+  color: #171d3a;
+  box-shadow: 0 2px 10px #00000020;
+}
+
+#rec {
+  box-shadow: 0 0 0 4px #ff8d8520;
+}
+
+#sheet,
+#settings {
+  padding: 6px 17px 17px;
+  scrollbar-color: #9aa8d955 transparent;
+  scrollbar-width: thin;
+}
+
+.head {
+  height: 48px;
+  font-size: 16px;
+  letter-spacing: -0.025em;
+}
+
+.head .rnd {
+  background: #ffffff0c;
+  box-shadow: inset 0 0 0 1px #ffffff12;
+}
+
+.reply {
+  color: #f2f5ff;
+  font-size: 14px;
+  line-height: 1.6;
+  max-height: 300px;
+}
+
+.reply a {
+  color: #9bdfff;
+  text-decoration-color: #9bdfff66;
+  text-underline-offset: 3px;
+}
+
+.reply code {
+  background: #ffffff12;
+  border-radius: 6px;
+  padding: 2px 5px;
+}
+
+.cmds > div {
+  border-color: #ffffff12;
+  padding: 10px 2px;
+}
+
+.ln {
+  border-radius: 13px;
+  min-height: 48px;
+  padding: 10px 11px;
+  transition:
+    background var(--motion-quick) ease,
+    transform var(--motion-quick) ease;
+}
+
+.ln + .ln::before {
+  display: none;
+}
+
+button.ln {
+  margin: 2px -8px;
+  width: calc(100% + 16px);
+}
+
+button.ln:hover:not(:disabled) {
+  background: #ffffff10;
+}
+
+button.ln:active:not(:disabled),
+.md:active:not(:disabled),
+.btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.ln small,
+.md small {
+  color: #c3cdecba;
+}
+
+.ln .r {
+  color: #d5def6c9;
+}
+
+.md {
+  border-radius: 14px;
+  min-height: 52px;
+  padding: 9px 11px;
+  transition:
+    background var(--motion-quick) ease,
+    transform var(--motion-quick) ease;
+}
+
+.md[aria-checked="true"] {
+  background: #8b80ff18;
+  box-shadow: inset 0 0 0 1px #9d95ff55;
+}
+
+.md[aria-checked="true"] > i {
+  background: #a69cff;
+  box-shadow: inset 0 0 0 5px #a69cff;
+}
+
+.btn {
+  min-height: 38px;
+  transition:
+    background var(--motion-quick) ease,
+    transform var(--motion-quick) ease,
+    box-shadow var(--motion-quick) ease;
+}
+
+.btn.pri {
+  background: linear-gradient(135deg, #f5f4ff, #dce7ff);
+  box-shadow: 0 3px 12px #02061720;
+}
+
+.btn.sec {
+  background: #ffffff12;
+  box-shadow: inset 0 0 0 1px #ffffff14;
+}
+
+.btn.sec:hover,
+.chips button:hover {
+  background: #ffffff20;
+}
+
+.field,
+.area,
+.find {
+  background: #080e22a8;
+  box-shadow: inset 0 0 0 1px #aebeff24;
+}
+
+.field:focus,
+.area:focus,
+.find:focus {
+  box-shadow: inset 0 0 0 1.5px #9cafff, 0 0 0 3px #8d8aff20;
+}
+
+.safe {
+  border-radius: 12px;
+  background: #ffffff08;
+  padding: 12px;
+}
+
+.problem {
+  background: #ff8d8512;
+  border: 1px solid #ff8d8530;
+  border-radius: 11px;
+  padding: 10px 12px;
+}
+
+.st.ok {
+  box-shadow: 0 0 0 4px #4fe0b018;
+}
+
+.st.no {
+  box-shadow: 0 0 0 4px #ffc86118;
+}
+
+:focus-visible {
+  outline-color: #a9c5ff;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #gear,
+  #go,
+  #stop,
+  #close-reply,
+  .ln,
+  .md,
+  .btn {
+    transition: none;
+  }
+}
